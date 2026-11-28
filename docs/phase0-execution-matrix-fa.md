@@ -29,11 +29,11 @@
 | **P0-PRD-02 — OPEN** | بستن OPENهای محصول بدون حدس؛ تصمیم انسانی/مستندسازی | مالک محصول و owner هر موضوع | `UNASSIGNED` | مالک محصول برای گردآوری | صاحب اختیار هر حوزه، جداگانه | P0 منبعی صریح ندارد؛ استفاده از PRD-01 به‌عنوان پیش‌نیاز کامل `PROPOSED DEPENDENCY` | تصمیم نسخه‌دار، scope، دلیل و owner هر مورد | تمام OPENها تصمیم معتبر یا خروج scope پذیرفته‌شده داشته باشند | فهرست OPEN و اختیار تصمیم‌گیرها مشخص شود | ثبت تصمیم‌های معتبر؛ موارد حل‌نشده باز بمانند |
 | **P0-DOC-01 — BLOCKED** | هم‌ترازی اسناد API/Security/Phase 0 با وضعیت واقعی؛ مستندسازی | مالک اسناد و فنی | `UNASSIGNED` | مالک اسناد | Security و مالک سند | پیش‌نیازهای متنی منبع: PRD، Guard، Audit review؛ شناسهٔ P0: `PROPOSED DEPENDENCY` | اسناد جاری سازگار یا برچسب تاریخی/non-authoritative؛ پیوند ادعا به مدرک | هیچ ادعای تاریخی/بی‌مدرک به‌عنوان وضعیت جاری عرضه نشود | baseline و مجوز مستندسازی | review حوزه‌ها؛ سند به‌تنهایی کنترل اجرایی را نمی‌بندد |
 | **P0-CL-01 — PASS محدود** | حفظ deny-by-default؛ کنترل/بازبینی منفی | فنی/QA | `UNASSIGNED` | Security owner | Clinical + Security | پیش‌نیاز منبعی برای CL-02؛ **SOURCE-BACKED DEPENDENCY:** CL-01→CL-02 | evidence منفی موجود در منبع و ثبت حفظ Guard | فقط رد درخواست غیرمجاز در scope آزموده‌شده؛ دسترسی مثبت از آن نتیجه نمی‌شود | فقط review/آزمون منفی با مجوز | پذیرش محدود به کنترل deny؛ هر تغییر Guard نیازمند approval و Gate جدید |
-| **P0-CL-02 — BLOCKED** | تعریف/اثبات دسترسی مثبت مبتنی بر assignment؛ policy، design، اجرا و آزمون پس از مجوز | فنی/QA | `UNASSIGNED` | مالک محصول برای scope | Clinical + Security | **SOURCE-BACKED DEPENDENCY:** CL-01، RBAC-01، Audit؛ assignment policy نیز پیش‌نیاز متنی منبع است | source-of-truth، lifecycle، scope CRUD/multi-care و evidence enforcement/test | فقط دسترسی/عملیات مصوب؛ مثبت‌تست پیش از approval = شکست | policy و approvals؛ مجوز کد و آزمون جداگانه | شواهد مجاز مثبت/منفی و تأییدهای لازم؛ تا آن زمان Guard بسته |
+| **P0-CL-02 — BLOCKED** | تعریف/اثبات دسترسی مثبت مبتنی بر assignment؛ policy، design، اجرا و آزمون پس از مجوز | فنی/QA | `UNASSIGNED` | مالک محصول برای scope | Clinical + Security | منبع بخش ۴: **SOURCE-BACKED DEPENDENCY** به CL-01، RBAC و Audit (Audit به‌صورت مفهومی آمده، نه P0 ID مشخص)؛ assignment policy نیز پیش‌نیاز متنی منبع است. نگاشت مفهومی RBAC به P0-RBAC-01 و Audit به P0-AUD-01 برای گراف، هر دو **PROPOSED DEPENDENCY** هستند؛ منبع dependency را با نام حوزه می‌آورد، نه با P0 ID دقیق. | source-of-truth، lifecycle، scope CRUD/multi-care و evidence enforcement/test | فقط دسترسی/عملیات مصوب؛ مثبت‌تست پیش از approval = شکست | policy و approvals؛ مجوز کد و آزمون جداگانه | شواهد مجاز مثبت/منفی و تأییدهای لازم؛ تا آن زمان Guard بسته |
 | **P0-CL-03 — BLOCKED** | revoke دسترسی پس از تغییر assignment؛ طراحی، پیاده‌سازی و آزمون آینده | فنی/QA | `UNASSIGNED` | مالک policy assignment | Clinical + Security | منبع: assignment policy؛ شناسهٔ P0 معین نشده. اتصال به CL-02/AUD-01 **PROPOSED DEPENDENCY** | inventory مسیر session/token/cache/API؛ آزمون revoke و Audit event | inventory/endpoint/token/cache/lifecycle در منبع کامل نیست: `OPEN`; هیچ threshold تازه‌ای تعیین نمی‌شود | policy مصوب، inventory معتبر، مجوز کد/DB/Runtime Test حسب scope | همهٔ مسیرهای مصوب پس از revoke رد و evidence قابل‌راستی‌آزمایی باشد |
 | **P0-CL-04 — BLOCKED** | تعریف و اثبات emergency access، علت/انقضا/review؛ تصمیم، design و آزمون آینده | فنی/QA | `UNASSIGNED` | Clinical owner | Clinical + Security + Privacy | متن منبع: identity/role mapping و Audit design؛ رابطه با RBAC/AUD-01 **PROPOSED DEPENDENCY** | policy، مسیر مجاز/مردود و رویداد synthetic | فقط actor/علت/مدت و رویداد مصوب؛ هیچ استنباط از موارد SUPERSEDED | صاحب اختیار و policy تعیین شوند | approvals و evidence سناریوهای مصوب؛ تا آن زمان دسترسی بسته |
 | **P0-CL-05 — OPEN** | تعیین scope مدیر و فیلدهای summary؛ تصمیم انسانی/design | Product + Clinical | `UNASSIGNED` | مالک محصول | Clinical + Security؛ Privacy/Legal حسب داده | منبع متنی: حقوق/حریم خصوصی؛ شناسهٔ P0 پیش‌نیاز مصوب ندارد | فهرست فیلد و role/data/action matrix | فقط فیلد و scope امضاشده؛ unresolved scope = شکست | گزینه‌ها و صاحبان اختیار مشخص | تصمیم/approval حوزه‌ای ثبت شود |
-| **P0-LEGAL-01 — BLOCKED** | تصویب retention/deletion/legal hold؛ تصمیم/design/آزمون | Legal/Privacy | `UNASSIGNED` | Legal owner | Legal + Privacy؛ Clinical حسب پرونده | متن منبع: retention rules و data inventory؛ رابطه به AUD-02/03 **PROPOSED DEPENDENCY** | policy دسته‌محور، مبنا/مدت/استثنا و آزمون synthetic | همهٔ کپی‌ها/backup/hold در scope policy پوشش یابند؛ مدت نامصوب = شکست | صاحبان اختیار و inventory داده | امضای معتبر و evidence رفتار؛ تا آن زمان deletion خودکار خاموش طبق منبع |
+| **P0-LEGAL-01 — BLOCKED** | تصویب retention/deletion/legal hold؛ تصمیم/design/آزمون | Legal/Privacy | `UNASSIGNED` | Legal owner | Legal + Privacy؛ Clinical حسب پرونده | متن منبع: retention rules و data inventory؛ رابطه به AUD-02/03 **PROPOSED DEPENDENCY** | policy دسته‌محور، مبنا/مدت/استثنا و آزمون synthetic | همهٔ کپی‌ها/backup/hold در scope policy پوشش یابند؛ مدت نامصوب = شکست | صاحبان اختیار و inventory داده | امضای معتبر و evidence رفتار؛ تا آن زمان retention/deletion خودکار خاموش طبق منبع |
 | **P0-LEGAL-02 — OPEN** | consent/guardian، متن/نسخه/مدرک/withdrawal؛ تصمیم/design/approval | Product/فنی | `UNASSIGNED` | Legal owner | Legal + Privacy | منبع متنی: فرم/identity flow؛ dependency P0 صریح نیست | policy و workflow تأییدشده و آزمون synthetic | مبنای قانونی، سن/صلاحیت، version و withdrawal تعیین شده باشد | Legal/Privacy owner و scope معلوم | approval و evidence جریان؛ بدون آن OPEN |
 | **P0-RBAC-01 — BLOCKED** | least privilege، scope، جداسازی وظایف و جلوگیری از escalation؛ design/اجرا/آزمون آینده | Security/فنی | `UNASSIGNED` | Security owner | Security؛ Product/Clinical برای scope | متن منبع: policy نهایی و assignment؛ P0های وابسته در منبع CL-02 ذکر می‌شود | ماتریس role/resource/action و آزمون‌های مجاز | هیچ نقش/ترکیب نقشی از policy تجاوز نکند | policy نهایی، owner و مجوزها | evidence enforcement/review کامل |
 | **P0-AUD-01 — BLOCKED** | Event Catalog، coverage و failure/alert policy؛ design/تصمیم | Security + Clinical + Privacy | `UNASSIGNED` | Security owner | Security و صاحبان داده | متن منبع: event scope/retention؛ اتصال پیش از implementation **PROPOSED DEPENDENCY** | catalog و trace به مسیرها | رویدادهای مصوب در scope پوشش یابند؛ فیلد/مسیر نامعلوم `OPEN` | scope و minimization با صاحبان داده تعیین شود | catalog تأییدشده و evidence coverage |
@@ -84,7 +84,7 @@
 
 ### 4.1 گراف P0
 
-جهت یال‌های وابستگی: **پیش‌نیاز → کار وابسته**. پیکان‌های P0 به Gate فقط **evidence review** هستند. یال‌های `SOURCE-BACKED DEPENDENCY` از dependencyهای صریح بخش ۴ گزارش اصلی گرفته شده‌اند؛ هر یال کاری دیگر در این گراف `PROPOSED DEPENDENCY` است.
+جهت یال‌های وابستگی: **پیش‌نیاز → کار وابسته**. پیکان‌های P0 به Gate فقط **evidence review** هستند. یال‌های `SOURCE-BACKED DEPENDENCY` از dependencyهای صریح بخش ۴ گزارش اصلی گرفته شده‌اند؛ بعضی dependencyها در منبع نام مفهومی دارند و P0 ID دقیق ندارند، پس گرهٔ بدون P0 ID نشان داده شده است. نگاشت چنین گره‌ای به یک P0 مشخص، اگر وجود داشته باشد، جداگانه `PROPOSED DEPENDENCY` است. هر یال کاری دیگر نیز پیشنهادی است.
 
 ```mermaid
 flowchart LR
@@ -121,8 +121,26 @@ flowchart LR
   HUM2["P0-HUM-02"]
   HUM3["P0-HUM-03"]
   GATE["P0-GATE-01"]
+  RBACREQ["RBAC requirement<br/>source names RBAC; no P0 ID stated"]
+  AUDITREQ["Audit requirement<br/>source names Audit; no P0 ID stated"]
+  RETENTION["Retention policy<br/>non-P0 prerequisite"]
+  COMPOSEENV["Compose/environment<br/>non-P0 prerequisite"]
+  MIGRATION["Migration readiness<br/>non-P0 prerequisite"]
+  VENDOR["Vendor review<br/>non-P0 prerequisite"]
 
   CL1 -->|"SOURCE-BACKED DEPENDENCY"| CL2
+  RBACREQ -->|"SOURCE-BACKED DEPENDENCY"| CL2
+  AUDITREQ -->|"SOURCE-BACKED DEPENDENCY"| CL2
+  RBAC -. "PROPOSED DEPENDENCY: P0 mapping for source RBAC" .-> RBACREQ
+  AUD1 -. "PROPOSED DEPENDENCY: P0 mapping for generic Audit" .-> AUDITREQ
+  RETENTION -->|"SOURCE-BACKED DEPENDENCY"| AUD2
+  VENDOR -->|"SOURCE-BACKED DEPENDENCY"| AUD3
+  COMPOSEENV -->|"SOURCE-BACKED DEPENDENCY"| DB1
+  COMPOSEENV -->|"SOURCE-BACKED DEPENDENCY"| INT1
+  MIGRATION -->|"SOURCE-BACKED DEPENDENCY"| INT1
+  COMPOSEENV -->|"SOURCE-BACKED DEPENDENCY"| NET1
+  COMP1 -. "PROPOSED DEPENDENCY: P0 mapping to Compose/environment" .-> COMPOSEENV
+  MIGRATION -. "PROPOSED DEPENDENCY: P0-DB-01 mapping" .-> DB1
   AUD1 -->|"SOURCE-BACKED DEPENDENCY"| AUD2
   AUD1 -->|"SOURCE-BACKED DEPENDENCY"| AUD3
   AUD2 -->|"SOURCE-BACKED DEPENDENCY"| AUD3
