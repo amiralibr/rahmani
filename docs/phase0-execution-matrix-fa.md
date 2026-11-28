@@ -17,7 +17,7 @@
 - **`UNASSIGNED`**: شخص صاحب اختیار/Accountable/Approver که در منبع به‌طور معتبر تعیین نشده است.
 - **`PASS محدود`**: فقط نتیجه‌ای معتبر در scope/version/محیط ثبت‌شده؛ نه قبولی کامل شرط و نه Phase 0.
 
-**قاعدهٔ Gate:** یال از هر P0 به `P0-GATE-01` فقط به‌معنای ارائهٔ evidence برای بازبینی است، نه پیش‌نیاز اجرای آن P0. استثنا از شرط فقط وقتی قابل بررسی است که رسمی، مستند، محدود به scope، دارای مسئول/ریسک مشخص و با تأیید صاحب اختیار همان حوزه باشد؛ توضیح در سند یا تغییر صوری status به‌تنهایی کافی نیست.
+**قاعدهٔ Gate:** دقیقاً ۳۲ شرط P0، یعنی همهٔ شناسه‌ها به‌جز خود `P0-GATE-01`، دارای یال مستقیم `evidence review` به Gate هستند. این یال فقط به‌معنای ارائهٔ evidence برای بازبینی است، نه پیش‌نیاز اجرای آن P0. استثنا از شرط فقط وقتی قابل بررسی است که رسمی، مستند، محدود به scope، دارای مسئول/ریسک مشخص و با تأیید صاحب اختیار همان حوزه باشد؛ توضیح در سند یا تغییر صوری status به‌تنهایی کافی نیست.
 
 ## 2. ماتریس کامل ۳۳ شرط P0
 
@@ -33,7 +33,7 @@
 | **P0-CL-03 — BLOCKED** | revoke دسترسی پس از تغییر assignment؛ طراحی، پیاده‌سازی و آزمون آینده | فنی/QA | `UNASSIGNED` | مالک policy assignment | Clinical + Security | منبع: assignment policy؛ شناسهٔ P0 معین نشده. اتصال به CL-02/AUD-01 **PROPOSED DEPENDENCY** | inventory مسیر session/token/cache/API؛ آزمون revoke و Audit event | inventory/endpoint/token/cache/lifecycle در منبع کامل نیست: `OPEN`; هیچ threshold تازه‌ای تعیین نمی‌شود | policy مصوب، inventory معتبر، مجوز کد/DB/Runtime Test حسب scope | همهٔ مسیرهای مصوب پس از revoke رد و evidence قابل‌راستی‌آزمایی باشد |
 | **P0-CL-04 — BLOCKED** | تعریف و اثبات emergency access، علت/انقضا/review؛ تصمیم، design و آزمون آینده | فنی/QA | `UNASSIGNED` | Clinical owner | Clinical + Security + Privacy | متن منبع: identity/role mapping و Audit design؛ رابطه با RBAC/AUD-01 **PROPOSED DEPENDENCY** | policy، مسیر مجاز/مردود و رویداد synthetic | فقط actor/علت/مدت و رویداد مصوب؛ هیچ استنباط از موارد SUPERSEDED | صاحب اختیار و policy تعیین شوند | approvals و evidence سناریوهای مصوب؛ تا آن زمان دسترسی بسته |
 | **P0-CL-05 — OPEN** | تعیین scope مدیر و فیلدهای summary؛ تصمیم انسانی/design | Product + Clinical | `UNASSIGNED` | مالک محصول | Clinical + Security؛ Privacy/Legal حسب داده | منبع متنی: حقوق/حریم خصوصی؛ شناسهٔ P0 پیش‌نیاز مصوب ندارد | فهرست فیلد و role/data/action matrix | فقط فیلد و scope امضاشده؛ unresolved scope = شکست | گزینه‌ها و صاحبان اختیار مشخص | تصمیم/approval حوزه‌ای ثبت شود |
-| **P0-LEGAL-01 — BLOCKED** | تصویب retention/deletion/legal hold؛ تصمیم/design/آزمون | Legal/Privacy | `UNASSIGNED` | Legal owner | Legal + Privacy؛ Clinical حسب پرونده | متن منبع: retention rules و data inventory؛ رابطه به AUD-02/03 **PROPOSED DEPENDENCY** | policy دسته‌محور، مبنا/مدت/استثنا و آزمون synthetic | همهٔ کپی‌ها/backup/hold در scope policy پوشش یابند؛ مدت نامصوب = شکست | صاحبان اختیار و inventory داده | امضای معتبر و evidence رفتار؛ تا آن زمان retention/deletion خودکار خاموش طبق منبع |
+| **P0-LEGAL-01 — BLOCKED** | تصویب retention/deletion/legal hold؛ تصمیم/design/آزمون | Legal/Privacy | `UNASSIGNED` | Legal owner | Legal + Privacy؛ Clinical حسب پرونده | متن منبع: retention rules و data inventory؛ رابطه به AUD-02/03 **PROPOSED DEPENDENCY** | policy دسته‌محور، مبنا/مدت/استثنا و آزمون synthetic | همهٔ کپی‌ها/backup/hold در scope policy پوشش یابند؛ مدت نامصوب = شکست | صاحبان اختیار و inventory داده | امضای معتبر و evidence رفتار؛ تا زمان تصویب سیاست نگهداری و حذف، حذف خودکار داده‌ها فعال نشود. |
 | **P0-LEGAL-02 — OPEN** | consent/guardian، متن/نسخه/مدرک/withdrawal؛ تصمیم/design/approval | Product/فنی | `UNASSIGNED` | Legal owner | Legal + Privacy | منبع متنی: فرم/identity flow؛ dependency P0 صریح نیست | policy و workflow تأییدشده و آزمون synthetic | مبنای قانونی، سن/صلاحیت، version و withdrawal تعیین شده باشد | Legal/Privacy owner و scope معلوم | approval و evidence جریان؛ بدون آن OPEN |
 | **P0-RBAC-01 — BLOCKED** | least privilege، scope، جداسازی وظایف و جلوگیری از escalation؛ design/اجرا/آزمون آینده | Security/فنی | `UNASSIGNED` | Security owner | Security؛ Product/Clinical برای scope | متن منبع: policy نهایی و assignment؛ P0های وابسته در منبع CL-02 ذکر می‌شود | ماتریس role/resource/action و آزمون‌های مجاز | هیچ نقش/ترکیب نقشی از policy تجاوز نکند | policy نهایی، owner و مجوزها | evidence enforcement/review کامل |
 | **P0-AUD-01 — BLOCKED** | Event Catalog، coverage و failure/alert policy؛ design/تصمیم | Security + Clinical + Privacy | `UNASSIGNED` | Security owner | Security و صاحبان داده | متن منبع: event scope/retention؛ اتصال پیش از implementation **PROPOSED DEPENDENCY** | catalog و trace به مسیرها | رویدادهای مصوب در scope پوشش یابند؛ فیلد/مسیر نامعلوم `OPEN` | scope و minimization با صاحبان داده تعیین شود | catalog تأییدشده و evidence coverage |
@@ -201,7 +201,7 @@ flowchart LR
   HUM3 -. "evidence review" .-> GATE
 ```
 
-گراف شامل هر ۳۳ شناسه است و هر کدام مسیر مستقیم evidence review به Gate دارد. هیچ چرخهٔ P0 در گراف وجود ندارد؛ دو وابستگی چرخه‌ساز بالقوه به نمودار مرحله‌ای جدا منتقل شده‌اند. روابط خط‌چین مصوبه نیستند.
+گراف شامل هر ۳۳ شناسه است؛ دقیقاً ۳۲ شرط غیر از خود `P0-GATE-01` دارای یال مستقیم `evidence review` به Gate هستند. `P0-GATE-01` گرهٔ مقصد است و به خودش یال ندارد. هیچ چرخهٔ P0 در گراف وجود ندارد؛ دو وابستگی چرخه‌ساز بالقوه به نمودار مرحله‌ای جدا منتقل شده‌اند. روابط خط‌چین مصوبه نیستند.
 
 ### 4.2 فعالیت‌های مستقل پیشنهادی AUD/DB
 
