@@ -52,16 +52,18 @@
 
 این جدول دربارهٔ حذف مستقیم DB یا عملیات مدیریتی خارج از مسیرهای مرورشده هشدار می‌دهد؛ هیچ حذف واقعی در برنامه/DB اجرا نشد. در کدهای مرورشده endpoint مستقیم حذف پرونده، درخواست تماس، درخواست لغو، receipt، inquiry، ثبت‌نام یا حساب مراجع دیده نشد. برخی عملیات نام‌گذاری‌شدهٔ DELETE در API در واقع soft action هستند: `branches.ts` شعبه را `active=false` می‌کند و `availability.ts` slot را `withdrawn=true` می‌کند؛ این‌ها جایگزین آرشیو برای هشت رکورد بالا نیستند. غیرفعال‌سازی staff و حذف sessionهای منقضی نیز معادل حذف سوابق یا پوشش روابط این Migration نیست.
 
-## ۳. موارد نیازمند تأیید انسانی
+## ۳. تصمیم پروژه، ارزیابی کمکی و بازبینی مستقل
 
-| حوزه | شرط برای بررسی/تصمیم | وضعیت |
-|---|---|---|
-| DBA / Platform | تطبیق روابط و constraintهای واقعی محیط هدف؛ تأیید preflight، migration transaction، forward-only/rollback، روش recovery و پیامد عملیاتی `RESTRICT` برای deleteهای دستی/ابزارهای بیرونی | `OPEN — NOT APPROVED` |
-| Security | تأیید کفایت حفظ history و کنترل عدم تضعیف امنیت؛ بررسی دسترسی privileged، مسیرهای خارج از API و حدود تضمین immutability | `OPEN — NOT APPROVED` |
-| Clinical | تأیید چرخهٔ عمر پرونده، نگهداری access history، archive/حذف مجاز و اثر محدودشدن حذف parent؛ هیچ دسترسی بالینی با این بسته فعال نمی‌شود | `OPEN — NOT APPROVED` |
-| Privacy / Legal | تعیین retention، erasure/rectification، legal hold و نحوهٔ حل تعارض حذف قانونی با `RESTRICT` و سوابق وابسته | `OPEN — NOT APPROVED` |
+کاربر در دستور انتشار اعلام کرده اختیار تصمیم‌گیری پروژه دربارهٔ نتایج این چهار حوزه را بر عهده می‌گیرد. این اعلام اختیار پروژه از بازبینی تخصصی مستقل جداست؛ هویت و سمت کاربر مستقلاً راستی‌آزمایی نشده و نام/امضا/تأییدیهٔ سازمانی ثبت نمی‌شود. نتایج زیر ارزیابی کمکی ChatGPT بر مبنای شواهد فنی و شروط همین سند هستند، نه امضای DBA، Security، Clinical یا وکیل. تاریخ واقعی این ارزیابی/ثبت `2026-11-19` است. تاریخ `2026-11-29` که در نسخهٔ پیشین درخواست شده بود، نسبت به تاریخ محیط آینده بود و به‌عنوان تاریخ انجام‌شده استفاده نمی‌شود.
 
-هیچ نام، امضا، تاریخ یا تأییدی از طرف reviewerها در این بسته ساخته یا ثبت نشده است. پیشنهاد `RESTRICT` به‌تنهایی سیاست نگهداری مصوب محسوب نمی‌شود.
+| حوزه | ارزیابی کمکی ChatGPT | تصمیم در چارچوب اختیار پروژهٔ اعلام‌شده توسط کاربر | بازبینی تخصصی مستقل |
+|---|---|---|---|
+| DBA / Platform | `APPROVED WITH CONDITIONS` | پذیرش مشروطِ نتیجه اعلام‌شده؛ بدون مجوز اجرای Migration | `OPEN — NOT PROVIDED` |
+| Security | `APPROVED WITH CONDITIONS` | پذیرش مشروطِ نتیجه اعلام‌شده؛ بدون ادعای immutability یا مجوز استقرار | `OPEN — NOT PROVIDED` |
+| Clinical | `APPROVED WITH CONDITIONS`؛ فقط اثر فنی محدود Migration | پذیرش مشروطِ همین محدوده؛ نه تأیید چرخهٔ کامل بالینی یا دسترسی مثبت | `OPEN — NOT PROVIDED` |
+| Privacy / Legal | `NOT APPROVED`؛ شواهد برای تأیید کافی نیست | عدم تأیید در چارچوب تصمیم پروژه؛ این حکمِ غیرقانونی‌بودن نیست | `OPEN — NOT PROVIDED` |
+
+پذیرش تصمیم پروژه، بازبینی تخصصی مستقل را انجام‌شده نمی‌کند. نام/سمت/امضا/تأییدیهٔ سازمانی متخصصان برای هر چهار حوزه ارائه نشده است. `RESTRICT` به‌تنهایی سیاست نگهداری مصوب یا مجوز استقرار محسوب نمی‌شود.
 
 ## ۴. مرز شواهد و وضعیت پذیرش
 
@@ -76,63 +78,106 @@
 - Branch: `arena/e637f31c-rahmani`؛ HEAD: `ac91dc1b7892334f89d2aab60a6b332880e0da40`.
 - وضعیت Git شامل تغییرات tracked و untracked پیشین متعدد است؛ این گزارش آن‌ها را بازنویسی یا حذف نمی‌کند.
 - در میان تغییرات قبلی مرتبط: `apps/api/src/contact.ts` شامل import/ثبت `HistoryProtection1795046400035`؛ Migration در `apps/api/src/history-protection.ts` و تست native در `apps/api/tests/history-protection-native.mjs` untracked هستند. تست PGlite قبلی نیز موجود است.
-- فایل جدید این مرحله فقط `docs/history-protection-acceptance-fa.md` است. هیچ فایل موجودی در این مرحله ویرایش نشده است؛ هیچ commit، push یا deploy انجام نشده است.
+- **Snapshot زمان تهیهٔ نسخهٔ قبلی این بسته:** فایل `docs/history-protection-acceptance-fa.md` تازه و untracked بود و در آن مرحله فایل دیگری ویرایش/commit/push/deploy نشد.
+- **به‌روزرسانی Git:** سپس فقط همین سند در commit `cad9b3f9759f0be080ba157d670e41c1a4b7f53a` با پیام `docs: publish history protection acceptance evidence` روی همان branch منتشر شد؛ remote آن زمان به همین commit به‌روزرسانی شد.
+- **بازنگری جاری:** در آغاز این بازنگری HEAD برابر `cad9b3f9759f0be080ba157d670e41c1a4b7f53a` بود. تغییر محتوایی این بازنگری محدود به همین سند است؛ وضعیت و تغییرات فایل‌های دیگر دست‌کاری نشده‌اند.
 
-## ۶. بازبینی تخصصی پیش از تصمیم استقرار — وضعیت واقعی
+## ۶. ارزیابی کمکی چهار حوزه و وضعیت بازبینی واقعی
 
-**محدودیت اختیار:** این مرحله دسترسی به DBA، مسئول Security، مسئول Clinical، وکیل یا مسئول Privacy/Legal واقعی و پاسخ/امضای آن‌ها فراهم نکرد. بنابراین هیچ‌یک از بازبینی‌های تخصصی زیر به‌عنوان انجام‌شده، تأییدشده یا امضاشده ثبت نمی‌شود. موارد فنی زیر صرفاً صورت‌بندی شواهد موجود و چک‌لیست تصمیم برای reviewer واقعی است؛ نظر تخصصی/حقوقی یا پذیرش انسانی نیست.
+**انتساب، اختیار و تاریخ:** کاربر اعلام کرده اختیار تصمیم‌گیری پروژه دربارهٔ نتایج چهار حوزه را می‌پذیرد؛ این اعلام در سطح پروژه ثبت می‌شود، نه به‌عنوان امضای متخصص یا بازبینی مستقل. هویت/سمت کاربر مستقلاً راستی‌آزمایی نشده و نام/امضا/تأییدیهٔ سازمانی از او ثبت نمی‌شود. ChatGPT بازبین انسانی، DBA، متخصص امنیت سازمان، مسئول بالینی یا وکیل نیست. ارزیابی کمکی و ثبت این تصمیم‌ها در تاریخ واقعی `2026-11-19` انجام شده است. تاریخ `2026-11-29` در نسخهٔ قبلی درخواست شده بود، اما در تاریخ محیط آینده است و تاریخ ارزیابی محسوب نمی‌شود. برای هر چهار حوزه، نام و سمت مسئول تخصصی واقعی، تاریخ بازبینی مستقل، امضا و تأییدیهٔ سازمانی: `NOT PROVIDED`; وضعیت بازبینی مستقل: `OPEN — NOT PROVIDED`.
 
 ### ۶.۱ DBA / Platform
 
-- **نتیجهٔ reviewer:** ارائه نشده؛ یکی از `APPROVED`, `APPROVED WITH CONDITIONS`, `REJECTED` به نام DBA ثبت نمی‌شود.
-- **وضعیت:** `OPEN`; بازبینی انسانی انجام‌نشده. شواهد آزمون PostgreSQL native 18.6 در بخش ۱، اجرای زنجیرهٔ فعلی و رفتار Runner را در همان نسخه/محیط نشان می‌دهد؛ تأیید schema یا roleهای محیط هدف نیست.
-- **یافتهٔ فنی برای تطبیق reviewer:** هشت FK در اجرای مصنوعی با `RESTRICT` دیده شدند؛ migration در فهرست TypeORM پس از `Clinical1795046400034` ثبت است. `down()` عمداً throw می‌کند. این حفاظت فقط در برابر حذف عادی parent از راه FK است؛ DDL/owner می‌تواند constraint را تغییر دهد یا حذف کند. Migration اجرای قبلی را idempotent نمی‌کند؛ تکرار باید از طریق history واقعی Runner انجام شود.
-- **ریسک‌های باز:** قفل و زمان اجرای DDL در حجم واقعی، بار هشت preflight query و scanهای `count(*)`، concurrency، مجوزهای DDL، تفاوت schemaهای هدف، روش recovery پس از خطای محیطی، و اثر حذف‌های دستی/ابزارهای DBA بررسی نشده‌اند. اجرای startup با `migrationsRun: true` می‌تواند Migration را هنگام بالا آمدن برنامه اجرا کند؛ پنجرهٔ اجرا و کنترل تغییر باید تعیین شود.
-- **شروط دقیق پیشنهادی برای reviewer (OPEN):** (۱) در schema snapshot محیط هدف، نام/ستون/action هر هشت FK با DDL مورد انتظار تطبیق داده و خروجی ثبت شود؛ (۲) role اجرای Migration و حداقل مجوزهای لازم ثبت و تأیید شود؛ (۳) روی snapshot مصنوعی هم‌نسخه، Runner گزارش زمان/قفل موردقبول owner و نتیجهٔ عدم orphan را ثبت کند؛ (۴) اجرای Migration فقط در پنجرهٔ تغییر مصوب، پس از backup قابل‌بازیابی و با مسئول rollback/forward-recovery مشخص انجام شود؛ (۵) معیار پذیرش شامل ثبت Migration، نبود orphan، هشت action مورد انتظار، و سناریوی توقف/بازیابی باشد. حدود زمانی/حجمی را DBA باید پیش از آزمون تعیین کند؛ عددی مفروض نشده است.
-- **مدرک/آزمون باقیمانده:** DBA باید ماتریس schema/constraint، role grants، ارزیابی lock/performance، change plan و طرح forward-recovery را امضا/تأیید کند؛ بررسی اجراشدهٔ synthetic جایگزین این مدارک نیست.
-- **مسئول اقدام:** DBA / Platform owner واقعی، نام و سمت `NOT PROVIDED`؛ تاریخ/امضا `NOT PROVIDED`.
+- **تصمیم در چارچوب اختیار پروژهٔ اعلام‌شده توسط کاربر:** `APPROVED WITH CONDITIONS`؛ این تصمیم، امضا یا تأیید تخصصی مستقل نیست.
+
+- **ارزیابی کمکی ChatGPT:** `APPROVED WITH CONDITIONS`؛ این برچسب ارزیابی کمکی است و تأیید DBA یا اجازهٔ اجرا نیست.
+- **مبنای ارزیابی:** زنجیرهٔ Migrationهای واقعی برنامه طبق گزارش بخش ۱ روی PostgreSQL native 18.6 موقت و دادهٔ مصنوعی از مسیر Nest/TypeORM اجرا شد؛ ثبت Migration، رفتار Runner، اجرای مجدد بدون اجرای دوباره، رد orphan، rollback تراکنشی در شکست مصنوعی و رفتار هشت FK با `RESTRICT` گزارش شده‌اند. `down()` عمداً از بازگرداندن رفتار مخرب قبلی خودداری می‌کند.
+- **شروط باز و آزمون‌پذیر:**
+  1. DBA هر هشت FK را با schema snapshot واقعی محیط هدف تطبیق دهد و نام constraint، ستون‌ها و action قبل/بعد را ثبت کند.
+  2. role و حداقل مجوز لازم برای اجرای Migration مستند و بازبینی شود؛ اجرای آن با هویت مجاز و محدود آزموده شود.
+  3. DBA lock، performance و زمان DDL را در محیط مصنوعی هم‌نسخه ارزیابی کند؛ معیار زمان/بار را خود DBA پیش از آزمون تعیین کند و نتیجهٔ اندازه‌گیری ثبت شود.
+  4. migration window مصوب و ترتیب اجرای کنترل‌شده تعیین شود؛ تأیید change record پیش‌شرط اجرا باشد.
+  5. backup قابل‌بازیابی تهیه و restore آن در محیط مجاز آزموده شود؛ صرف وجود backup کافی نیست.
+  6. مسئول و روش forward-recovery پس از شکست یا اجرای جزئی تعیین و به‌صورت rehearsal مستند شود؛ `down()` مسیر بازگشت محسوب نمی‌شود.
+  7. اثر `RESTRICT` بر حذف دستی DBA و ابزارهای خارج از API با سناریوهای synthetic بررسی و رویهٔ مجاز برخورد با FK violation ثبت شود.
+- **مدرک پذیرش شرطی:** خروجی تطبیق schema، grants، گزارش lock/performance، migration window مصوب، مدرک restore موفق و runbook/rehearsal forward-recovery؛ هر مورد باید مالک‌دار باشد.
+- **وضعیت انسانی:** `OPEN — NOT PROVIDED`. نام/سمت/امضا/تأییدیهٔ سازمانی: `NOT PROVIDED`.
+- **مسئول اقدام:** DBA / Platform owner واقعی؛ نام و سمت ارائه نشده است.
 
 ### ۶.۲ Security
 
-- **نتیجهٔ reviewer:** ارائه نشده؛ پذیرش Security انجام‌نشده.
-- **وضعیت:** `OPEN`.
-- **یافته‌های فنی برای بازبینی:** `RESTRICT` در آزمون مانع حذف parent از مسیر FK شد و از cascade ناخواستهٔ childها جلوگیری کرد. این تغییر حذف مستقیم child را منع نمی‌کند، در برابر `ALTER/DROP`, superuser/DBA، restore جایگزین، یا privileged SQL تضمین immutability نمی‌دهد. Migration با همان DataSource/credential اجرای Migration برنامه استفاده می‌کند؛ سطح دسترسی جدیدی در DDL افزوده نشده، اما اصل least privilege و جداسازی credential در محیط واقعی بررسی نشده است. `ClinicalGuard` تغییر نکرده و `DENY-BY-DEFAULT` باقی است.
-- **ریسک‌ها:** role قدرتمند می‌تواند constraint یا جدول را تغییر دهد؛ اجرای Migration در startup مستلزم credential دارای DDL است؛ failure/logging و alert در محیط هدف آزموده نشده‌اند. این Migration Audit Store مستقل، WORM یا Hash Chain ایجاد نمی‌کند.
-- **شروط دقیق پیشنهادی برای reviewer (OPEN):** (۱) threat review شامل app role، migration role، DBA/superuser و restore operator؛ (۲) آزمون منفی synthetic که app role نتواند DDL/drop یا حذف مستقیم تاریخچه را انجام دهد، و ثبت اینکه کدام roleهای مجاز همچنان قادرند؛ (۳) آزمون ثبت/alert شکست Migration و rollback تراکنشی در pipeline کنترل‌شده؛ (۴) تطبیق کد/پیکربندی تأیید کند ClinicalGuard همچنان deny-by-default است. پذیرش فقط با گزارش آزمون و risk owner مکتوب.
-- **مدرک/آزمون باقیمانده:** privileged-role matrix، آزمون bypass/DDL و تأیید threat model؛ تست فعلی فقط FK action و Runner را پوشش داده است.
-- **مسئول اقدام:** Security owner واقعی، نام و سمت `NOT PROVIDED`؛ تاریخ/امضا `NOT PROVIDED`.
+- **تصمیم در چارچوب اختیار پروژهٔ اعلام‌شده توسط کاربر:** `APPROVED WITH CONDITIONS`؛ این تصمیم، امضا یا تأیید تخصصی مستقل نیست.
+
+- **ارزیابی کمکی ChatGPT:** `APPROVED WITH CONDITIONS`؛ نه تأیید سازمانی Security و نه ادعای immutability.
+- **مبنای ارزیابی:** `RESTRICT` حذف cascade‌شدهٔ child را هنگام حذف parent از مسیر FK متوقف می‌کند. حفاظت برابر حذف مستقیم child، DDL، تغییر constraint، superuser/DBA یا restore جایگزین تضمین نمی‌دهد. Migration به‌تنهایی Audit Store مستقل، WORM یا Hash Chain ایجاد نمی‌کند. شواهد موجود می‌گویند `ClinicalGuard` تغییر نکرده و باید `DENY-BY-DEFAULT` بماند.
+- **شروط باز و آزمون‌پذیر:**
+  1. threat review مستند برای app role، migration role، DBA/superuser و restore operator تکمیل شود.
+  2. privileged-role matrix شامل مجوزهای DML/DDL و مسئولیت هر هویت تهیه و تأیید شود.
+  3. آزمون منفی synthetic نشان دهد app role قادر به DDL/DROP یا حذف مستقیم history نیست؛ خروجی آزمون ضمیمه شود.
+  4. نقش‌هایی که همچنان توان bypass (از جمله DBA/superuser) دارند صریحاً ثبت و برای residual risk مالک تعیین شود؛ ادعای حفاظت در برابر آنان نشود.
+  5. شکست Migration در pipeline مجاز ثبت و alert شود؛ گزارش آزمون نشان دهد alert به مقصد مسئول رسیده است.
+  6. بازبینی کد/پیکربندی و تست منفی تأیید کند `ClinicalGuard` همچنان `DENY-BY-DEFAULT` است و مسیر بالینی/اضطراری فعال نشده.
+- **مدرک پذیرش شرطی:** threat review، privileged-role matrix، نتایج آزمون app-role و bypass، شواهد alert و کنترل deny-by-default.
+- **وضعیت انسانی:** `OPEN — NOT PROVIDED`. نام/سمت/امضا/تأییدیهٔ سازمانی: `NOT PROVIDED`.
+- **مسئول اقدام:** Security owner واقعی؛ نام و سمت ارائه نشده است.
 
 ### ۶.۳ Clinical
 
-- **نتیجهٔ reviewer:** ارائه نشده؛ بازبینی مسئول بالینی انجام‌نشده.
-- **وضعیت:** `OPEN`.
-- **یافته‌های فنی برای بازبینی:** FK پرونده به access log پس از Migration حذف پروندهٔ دارای log را رد می‌کند؛ در اجرای مصنوعی child باقی ماند. هیچ endpoint حذف/آرشیو پرونده در مسیر بررسی‌شده یافت نشد. انتقال assignment و revoke دسترسی قبلی موضوع این FK نیست و در این اقدام تغییری نکرده است. `ClinicalGuard` همچنان `DENY-BY-DEFAULT` است؛ هیچ emergency access یا دسترسی بالینی فعال نشده.
-- **ریسک‌ها:** وجود log می‌تواند حذف مستقیم پرونده را متوقف کند؛ اگر چرخهٔ قانونی archive/erasure لازم باشد مسیر اجرایی مصوب در این checkout مشاهده نشده است. fail شدن حذف parent می‌تواند کار DBA/پشتیبانی را متوقف کند، اما آزمون workflow بالینی یا ایمنی بیمار انجام نشده.
-- **شروط دقیق پیشنهادی برای reviewer (OPEN):** (۱) چرخهٔ پرونده و رویدادهای دسترسی لازم را تعریف و مکتوب کند؛ (۲) archive، محدودسازی دسترسی و حذف مجاز را در آزمون synthetic بدون پاک‌شدن log بررسی کند؛ (۳) سناریوی انتقال و revoke متخصص قبلی را جداگانه با شواهد آزمون کند؛ (۴) اثر عدم امکان حذف بر workflow مجاز را ارزیابی و مالک/فرایند escalation مشخص کند. هیچ دسترسی مثبت یا اضطراری با این شرط‌ها مجاز نمی‌شود.
-- **مدرک/آزمون باقیمانده:** سیاست lifecycle بالینی نسخه‌دار، تست انتقال/revoke و archive/retention synthetic، نظر کتبی مسئول بالینی.
-- **مسئول اقدام:** Clinical owner واقعی، نام و سمت `NOT PROVIDED`؛ تاریخ/امضا `NOT PROVIDED`.
+- **تصمیم در چارچوب اختیار پروژهٔ اعلام‌شده توسط کاربر:** `APPROVED WITH CONDITIONS`؛ این تصمیم، امضا یا تأیید تخصصی مستقل نیست.
+
+- **ارزیابی کمکی ChatGPT:** `APPROVED WITH CONDITIONS`؛ محدوده صرفاً اثر فنی Migration بر جلوگیری از حذف ناخواستهٔ history وابسته به پرونده است، نه تأیید چرخهٔ عمر بالینی یا ایمنی کامل workflow درمان.
+- **مبنای ارزیابی:** جلوگیری از حذف پروندهٔ دارای access log برای حفظ سابقهٔ دسترسی محافظه‌کارانه است؛ تست synthetic باقی‌ماندن child را پس از رد حذف parent نشان داده است. مسیر مصوب archive/erasure در شواهد موجود ارائه نشده. انتقال assignment و revoke متخصص قبلی با این Migration پوشش داده نمی‌شود. هیچ دسترسی بالینی یا اضطراری فعال نشده است.
+- **شروط باز و آزمون‌پذیر:**
+  1. lifecycle پرونده و رویدادهای دسترسی موردنیاز تدوین و توسط مسئول بالینی تصویب شود.
+  2. مسیر archive و محدودسازی دسترسی بدون حذف ناخواستهٔ history تعریف شود؛ آزمون synthetic نشان دهد archive دسترسی را محدود می‌کند و access log باقی می‌ماند.
+  3. پایان درمان و غیرفعال‌سازی بدون اتکا به hard delete تعریف و سناریوی آن آزموده شود.
+  4. انتقال assignment و revoke دسترسی متخصص قبلی، شامل session/token/cache در صورت کاربرد، با آزمون و evidence جداگانه پوشش داده شود؛ این Migration به‌تنهایی آن رفتار را اثبات نمی‌کند.
+  5. برای عملیات مجاز متوقف‌شده توسط `RESTRICT`، مسیر escalation و مسئول تصمیم مشخص شود.
+  6. retention و erasure با Privacy/Legal هماهنگ و مکتوب شود.
+  7. `ClinicalGuard` در همهٔ این مراحل `DENY-BY-DEFAULT` بماند؛ هیچ مجوزی برای دسترسی مثبت یا emergency access ایجاد نمی‌شود.
+- **مدرک پذیرش شرطی:** سیاست lifecycle امضاشده، تست archive/پایان درمان و assignment-revoke، مسیر escalation و تأیید هم‌راستایی با retention/erasure.
+- **وضعیت انسانی:** `OPEN — NOT PROVIDED`. نام/سمت/امضا/تأییدیهٔ سازمانی: `NOT PROVIDED`.
+- **مسئول اقدام:** Clinical owner واقعی؛ نام و سمت ارائه نشده است.
 
 ### ۶.۴ Privacy / Legal
 
-- **نتیجهٔ reviewer:** ارائه نشده؛ وکیل یا مسئول Privacy/Legal بازبینی نکرده است. این متن **نظر حقوقی ایران نیست**.
-- **وضعیت:** `OPEN`.
-- **نکات نیازمند نظر متخصص:** `RESTRICT` حذف parent را تا تعیین تکلیف child متوقف می‌کند؛ این رفتار به‌تنهایی نگهداری قانونی را اثبات نمی‌کند و می‌تواند با درخواست erasure/rectification یا محدودسازی پردازش تعارض عملیاتی پیدا کند. سوابق بالینی، مالی (رسید/تصمیم)، تماس/عملیاتی و access/audit باید جداگانه دسته‌بندی شوند؛ مدت واحد یا مبنای مدت برای آن‌ها از این Migration قابل استنتاج نیست. امکان archive یا soft-delete نیز سیاست حذف قانونی را جایگزین نمی‌کند. pseudonymization/anonymization، legal hold و حذف از backup/restore در Migration پیاده نشده‌اند.
-- **شروط دقیق پیشنهادی برای reviewer (OPEN):** (۱) وکیل واجد صلاحیت برای حوزهٔ قضایی ایران، مبنای قانونی و مدت نگهداری را به تفکیک دسته و trigger مکتوب کند؛ (۲) فرایند درخواست، احراز، تصمیم، erasure/rectification، legal hold و نسخه‌های backup را تعریف کند؛ (۳) بررسی کند آیا و در چه شرایطی حفظ FK-linked history مجاز است و آیا حذف/ناشناس‌سازی رویداد یا کلید linkage لازم است؛ (۴) تأثیر محرمانگی و دسترسی به تاریخچه را با دادهٔ حداقلی ارزیابی کند. پذیرش فقط با نظر حقوقی/Privacy مکتوب و ownerدار؛ هیچ نتیجهٔ حقوقی در این سند مفروض نیست.
-- **مدرک/آزمون باقیمانده:** Legal Opinion ایران، retention matrix دسته‌بندی‌شده، erasure/rectification و legal-hold procedure، data minimization/pseudonymization review.
-- **مسئول اقدام:** Privacy owner و وکیل واقعی؛ نام/سمت `NOT PROVIDED`؛ تاریخ/امضا `NOT PROVIDED`.
+- **تصمیم در چارچوب اختیار پروژهٔ اعلام‌شده توسط کاربر:** `NOT APPROVED`؛ این تصمیم، امضا یا تأیید تخصصی مستقل نیست.
 
-## ۷. جمع‌بندی واحد پذیرش و شروط باقی‌مانده
+- **ارزیابی کمکی ChatGPT:** `NOT APPROVED`؛ این فقط نشان می‌دهد شواهد ارائه‌شده برای تأیید این حوزه کافی نیست. به معنی غیرقانونی‌بودن Migration نیست و نظر حقوقی ایران محسوب نمی‌شود.
+- **دلایل:** مبنای حقوقی نگهداری داده در حوزهٔ قضایی ایران در شواهد موجود تعیین نشده؛ مدت نگهداری بالینی، مالی، تماس و access/audit به تفکیک مشخص نیست؛ فرایند اجرایی erasure، rectification و legal hold ارائه نشده؛ تکلیف backup و restore نامشخص است. از شواهد فنی Migration نمی‌توان انطباق حقوقی با قوانین ایران را نتیجه گرفت.
+- **شروط بازبینی مجدد:**
+  1. نظر مکتوب وکیل واجد صلاحیت در حوزهٔ قضایی ایران دریافت شود؛ هیچ ماده یا نتیجهٔ حقوقی در این سند حدس زده نمی‌شود.
+  2. retention matrix برای هر دستهٔ داده، همراه با مبنا و trigger نگهداری تدوین و مالک آن مشخص شود.
+  3. فرایند احراز، ثبت و اجرای درخواست‌های erasure و rectification تعریف شود.
+  4. سیاست legal hold و اختیار/چرخهٔ رفع hold مشخص شود.
+  5. اثر backup/restore و دادهٔ بازیابی‌شده بر erasure، retention و hold تعیین و آزمون مصنوعی طراحی شود.
+  6. data minimization و pseudonymization به تفکیک رویداد/شناسه بررسی شود؛ pseudonymization ناشناس‌سازی فرض نشود.
+  7. مالک مسئول هر تصمیم و شواهد approval مشخص شود.
+- **مدرک بازبینی مجدد:** Legal Opinion مکتوب، retention matrix، رویهٔ erasure/rectification و legal hold، برنامهٔ backup/restore و ارزیابی minimization/pseudonymization.
+- **وضعیت انسانی:** `OPEN — NOT PROVIDED`; ارزیابی کمکی `NOT APPROVED`. نام/سمت/امضا/تأییدیهٔ سازمانی: `NOT PROVIDED`.
+- **مسئول اقدام:** Privacy owner و وکیل واجد صلاحیت واقعی؛ نام و سمت ارائه نشده است.
 
-| حوزه | وضعیت بازبینی واقعی | نتیجه/تصمیم ثبت‌شده | شروط/مدرک حل‌نشده | مسئول اقدام |
+## ۷. جمع‌بندی تصمیم، شروط و وضعیت نهایی
+
+| حوزه | ارزیابی کمکی ChatGPT | تصمیم پروژه بر اساس اختیار اعلام‌شدهٔ کاربر | بازبینی تخصصی مستقل | وضعیت پذیرش |
 |---|---|---|---|---|
-| DBA / Platform | `OPEN — reviewer review not provided` | هیچ‌یک از سه نتیجهٔ رسمی ثبت نشده | schema/constraint و grants هدف؛ lock/performance؛ migration window؛ backup و forward-recovery؛ معیارهای سنجش مصوب | DBA / Platform owner |
-| Security | `OPEN — reviewer review not provided` | تأیید Security وجود ندارد | privileged bypass/DDL test؛ role matrix؛ threat review؛ failure/alert evidence؛ تأیید استمرار deny-by-default | Security owner |
-| Clinical | `OPEN — reviewer review not provided` | تأیید Clinical وجود ندارد | lifecycle، archive/erasure، assignment transfer/revoke test، workflow impact review | Clinical owner |
-| Privacy / Legal | `OPEN — counsel/privacy review not provided` | نظر حقوقی یا تأیید رسمی وجود ندارد | نظر وکیل ایران؛ retention/erasure/legal hold؛ دسته‌بندی داده و بررسی pseudonymization/confidentiality | Privacy owner + وکیل |
-| آزمون‌های فنی باقیمانده | شواهد native 18.6 محدود به محیط موقت synthetic | آزمون‌های گزارش‌شدهٔ بخش ۱ PASS؛ محیط هدف ناآزموده | اجرای policy/privilege و workflow tests در محیط پذیرش مجاز؛ آزمون بار/قفل طبق معیار DBA؛ هیچ تستی روی DB واقعی بدون مجوز | DBA + Security + مالکان حوزه |
+| DBA / Platform | `APPROVED WITH CONDITIONS` | پذیرفته‌شده به‌صورت مشروط؛ نام/امضا ثبت نشده | `OPEN — NOT PROVIDED` | مشروط؛ اجرای محیط هدف مجاز نشده |
+| Security | `APPROVED WITH CONDITIONS` | پذیرفته‌شده به‌صورت مشروط؛ نام/امضا ثبت نشده | `OPEN — NOT PROVIDED` | مشروط؛ privileged bypass همچنان ممکن است |
+| Clinical | `APPROVED WITH CONDITIONS` فقط برای اثر فنی محدود Migration | پذیرفته‌شده به‌صورت مشروط در همین محدوده؛ نام/امضا ثبت نشده | `OPEN — NOT PROVIDED` | مشروط؛ چرخهٔ کامل بالینی یا دسترسی مثبت تأیید نشده |
+| Privacy / Legal | `NOT APPROVED`؛ شواهد کافی نیست، نه حکم غیرقانونی بودن | عدم تأیید پروژه؛ نام/امضا ثبت نشده | `OPEN — NOT PROVIDED` | تأیید نشده |
 
-**وضعیت کلی:** شواهد فنی موجود برای تصمیم‌گیری مشروط قابل ارائه است، اما چون هیچ‌یک از چهار مسئول واقعی اینجا بازبینی/تأیید نکرده‌اند، **پذیرش نهایی ممکن نیست** و هر چهار حوزه `OPEN` هستند. این سند پذیرش یا مجوز استقرار صادر نمی‌کند. Phase 0 طبق Gate رسمی خود باقی می‌ماند؛ Phase 1 شروع نشده است.
+### شروط حل‌نشده و مدرک لازم
 
-**ثبت reviewerها:** نام و سمت مسئولان واقعی، تاریخ بازبینی و امضا برای هر چهار حوزه `NOT PROVIDED`; هیچ امضا یا تأییدی جعل نشده است.
+- **DBA / Platform:** تطبیق هر هشت FK با schema هدف؛ role و least privilege؛ اندازه‌گیری lock/performance/زمان DDL با معیار از پیش تعیین‌شدهٔ DBA؛ migration window مصوب؛ backup و restore آزموده؛ مسئول و روش forward-recovery؛ سنجش اثر `RESTRICT` بر حذف دستی و ابزارهای بیرونی.
+- **Security:** threat review برای app/migration/DBA/superuser/restore؛ privileged-role matrix؛ آزمون منفی synthetic برای DDL و حذف مستقیم history با app role؛ ثبت roleهای دارای bypass و residual risk owner؛ آزمون log/alert شکست Migration؛ تأیید حفظ `DENY-BY-DEFAULT`.
+- **Clinical:** lifecycle و رویدادهای دسترسی مصوب؛ archive/محدودسازی و پایان درمان بدون hard delete، با آزمون حفظ history؛ آزمون transfer/revoke assignment شامل session/token/cache در صورت کاربرد؛ escalation برای حذف متوقف‌شده؛ هماهنگی retention/erasure با Privacy/Legal؛ حفظ `DENY-BY-DEFAULT`.
+- **Privacy / Legal:** نظر مکتوب وکیل واجد صلاحیت ایران؛ retention matrix دسته‌بندی‌شده با مبنا و trigger؛ فرایند erasure/rectification؛ سیاست legal hold؛ تکلیف backup/restore؛ بررسی data minimization و pseudonymization؛ مالک هر تصمیم.
+- **آزمون‌ها/شواهد مشترک باقیمانده:** آزمون‌های policy/privilege و workflow در محیط synthetic مجاز، evidence رسمی ownerها، و بررسی شرایط محیط هدف؛ داده/DB واقعی استفاده نشود مگر در فرایند مجاز جداگانه. تست‌های قبلی PostgreSQL native 18.6 فقط همان محیط موقت synthetic را پوشش داده‌اند.
+
+**نتیجهٔ کلی:** `READY WITH CONDITIONS — TECHNICAL EVIDENCE REVIEWED; DEPLOYMENT NOT AUTHORIZED`
+
+این وضعیت نتیجهٔ تصمیم پروژه بر اساس اختیار اعلام‌شدهٔ کاربر و ارزیابی کمکی است، نه بازبینی تخصصی مستقل. DBA، Security و Clinical مشروط پذیرفته شده‌اند؛ Privacy / Legal تأیید نشده است؛ بازبینی تخصصی مستقل هر چهار حوزه `OPEN — NOT PROVIDED` است. پذیرش رسمی تخصصی کامل حاصل نشده؛ هیچ مجوز اجرای Migration روی DB هدف، Deploy یا فعال‌سازی دسترسی بالینی صادر نشده است. `ClinicalGuard` باید `DENY-BY-DEFAULT` بماند. Phase 0 تابع Gate رسمی خودش است و در این سند تغییر نمی‌کند؛ Phase 1 شروع نشده است.
+
+**ثبت اختیار و reviewerها:** کاربر اختیار تصمیم‌گیری پروژه را اعلام کرده؛ نام/سمت مستقلاً راستی‌آزمایی نشده و نام/امضا/تأییدیهٔ سازمانی ثبت نشده است. نام/سمت/امضا/تأییدیهٔ DBA، Security، Clinical، Privacy/Legal و وکیل نیز `NOT PROVIDED` است. ارزیابی کمکی به هیچ بازبینی تخصصی یا حقوقی نسبت داده نمی‌شود.
 
 </div>
