@@ -39,8 +39,9 @@
 ### تقویم و شعب — `/api/v1/availability`, `/api/v1/branches`
 `GET /availability` (عمومی)، `POST`/`DELETE` (پذیرش)، `GET /branches` (عمومی)، `POST`/`DELETE` (پذیرش؛ حذف = بایگانی).
 
-### پروندهٔ بالینی — `/api/v1/clinical` (فقط نقش `specialist`؛ 503 بدون `CLINICAL_KEY`)
-`POST /records` `{slot_id, record_type: session|intake|note, content≤4000}` (فقط جلسات قطعی؛ audit `create`)، `GET /records?slot_id=` (فقط متاداده)، `GET /records/:id` (متن رمزگشایی‌شده؛ audit `read`). همهٔ دسترسی‌ها در `clinical.access_log` ثبت می‌شود. مدیر/پذیرش/مراجع `403`.
+### پروندهٔ بالینی — وضعیت اجرایی فعلی: بسته (`ClinicalGuard` = `DENY-BY-DEFAULT`)
+
+در checkout و شواهد Phase 0، `ClinicalGuard` به‌صورت unconditional `ForbiddenException` می‌دهد؛ بنابراین مسیرهای بالینی فعال/قابل‌استفاده نیستند. توضیح زیر فقط مسیرهای تعریف‌شده در کد را توصیف می‌کند و قرارداد دسترسی عملیاتی یا مجوز استفاده نیست: `POST /records` با `record_type: session|intake|note`، `GET /records?slot_id=` و `GET /records/:id`. handlerهای تعریف‌شده برای create/list/read تلاش به درج همان رویدادها در `clinical.access_log` دارند؛ این امر نه پوشش کامل Audit را ثابت می‌کند و نه immutability را. گزارش `docs/audit-architecture-review-fa.md`، بخش‌های 2.1، 2.4 و 3، cascade به‌دنبال حذف parent و شکاف رویدادهای emergency/assignment/admin را ثبت می‌کند. آزمون‌های منفی ثبت‌شده در `docs/phase0-readiness-fa.md` و `docs/phase0-gate-review-fa.md`، دسترسی مثبت را تأیید نمی‌کنند. هرگونه فعال‌سازی منوط به policy، approvals، پیاده‌سازی و آزمون مجاز آینده است.
 
 ### پذیرش — `/api/v1/reception` (گارد پذیرش؛ نوشتن فقط `reception`)
 صف درخواست‌ها `GET /`، جزئیات/تاریخچه `:id/history`، تغییر وضعیت `PATCH /:id`، گزارش `GET /report`، جلسات و حضور `sessions*`، مالی لغو و بازپرداخت `sessions/finance*` (جداسازی وظایف: ثبت‌کننده ≠ تأییدکننده).

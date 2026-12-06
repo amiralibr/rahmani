@@ -1,33 +1,66 @@
 services:
   web:
-    build: .
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN}}
+        CMS_API_ORIGIN: ${CMS_API_ORIGIN:-}
     restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
     ports:
-      - '127.0.0.1:8080:8080'
+      - '127.0.0.1:${PORT:-8080}:8080'
     environment:
-      STAFF_MFA_KEY: ${STAFF_MFA_KEY:-}
-      ACADEMY_CHECKOUT: ${ACADEMY_CHECKOUT:-disabled}
-      HOLD_MINUTES: ${HOLD_MINUTES:-10}
-      ZARINPAL_MERCHANT_ID: ${ZARINPAL_MERCHANT_ID:-}
-      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
+      NODE_ENV: production
+      PORT: '8080'
+      WEB_ROOT: /app/public
+      HOME: /tmp
+      XDG_CACHE_HOME: /tmp/.cache
       PGHOST: db
-      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      PGPORT: '5432'
+      PGDATABASE: ${POSTGRES_DB:-rahmani}
+      PGUSER: ${POSTGRES_USER:-rahmani}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in ops/.env}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN}
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-${PUBLIC_ORIGIN}}
+      CMS_API_ORIGIN: ${CMS_API_ORIGIN:-}
+      PRIVATE_UPLOAD_DIR: /var/lib/rahmani/private-uploads
+      STAFF_MFA_KEY: ${STAFF_MFA_KEY:?Set STAFF_MFA_KEY}
+      CLINICAL_KEY: ${CLINICAL_KEY:?Set CLINICAL_KEY}
+      ACADEMY_CHECKOUT: ${ACADEMY_CHECKOUT:-disabled}
+      ZARINPAL_MERCHANT_ID: ${ZARINPAL_MERCHANT_ID:-}
+      HOLD_MINUTES: ${HOLD_MINUTES:-10}
+      NOTIFICATION_MODE: ${NOTIFICATION_MODE:-provider}
+      NOTIFICATION_API_URL: ${NOTIFICATION_API_URL:?Set NOTIFICATION_API_URL to your HTTPS messaging adapter}
+      NOTIFICATION_API_TOKEN: ${NOTIFICATION_API_TOKEN:?Set NOTIFICATION_API_TOKEN}
+      PHASE1_WORKER: ${PHASE1_WORKER:-enabled}
+    volumes:
+      - private_uploads:/var/lib/rahmani/private-uploads
     depends_on:
       db:
         condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+
   db:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: rahmani
-      POSTGRES_USER: rahmani
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-rahmani}
+      POSTGRES_USER: ${POSTGRES_USER:-rahmani}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in ops/.env}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U rahmani -d rahmani']
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
       interval: 5s
       timeout: 3s
       retries: 12
+    security_opt:
+      - no-new-privileges:true
+
 volumes:
   pgdata:
+  private_uploads:

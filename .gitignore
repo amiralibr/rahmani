@@ -4,6 +4,12 @@ out/
 *.tsbuildinfo
 apps/api/dist/
 .env
+.env.*
+!.env.example
+ops/.env
+private-uploads/
+apps/api/private-uploads/
+*.log
 
 # Never commit backup material
 *.dump.cms
