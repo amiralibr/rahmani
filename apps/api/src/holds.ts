@@ -9,7 +9,7 @@ export class Holds1795046400006 implements MigrationInterface {
 const hash=(token:string)=>createHash('sha256').update(token).digest('hex');
 function owner(header?:string){if(!header||!/^Bearer [a-f0-9]{64}$/.test(header))throw new NotFoundException();return hash(header.slice(7));}
 @Controller('api/v1/holds') export class HoldsController {
- private readonly minutes=Number(process.env.HOLD_MINUTES??10);
+ private readonly minutes=Number(process.env.HOLD_MINUTES??30);
  constructor(@Inject(DataSource) private db:DataSource){if(!Number.isInteger(this.minutes)||this.minutes<1||this.minutes>30)throw Error('HOLD_MINUTES must be 1..30');}
  @Post(':slot') @Header('Cache-Control','no-store') async create(@Param('slot',ParseUUIDPipe) slot:string){
  const token=randomBytes(32).toString('hex');const [row]=await this.db.query(`WITH claimed AS (UPDATE appointment_slots SET held_by=NULL,hold_hash=$2,hold_until=least(starts_at,now()+$3 * interval '1 minute') WHERE id=$1 AND confirmed_quote IS NULL AND NOT withdrawn AND starts_at>now() AND (hold_until IS NULL OR hold_until<=now()) RETURNING id,service,mode,starts_at,ends_at,fee_irr,hold_until,${branchInfo}) SELECT * FROM claimed`,[slot,hash(token),this.minutes]);if(!row)throw new ConflictException('Slot no longer available');return {...row,token};}

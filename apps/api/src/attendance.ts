@@ -2,7 +2,7 @@ import {compareStatement,StatementInput} from './statement';
 import {inquiryStep,claimMismatch,recordFinding} from './mismatch';
 import {refundReport} from './refund-report';
 import {recordReceipt,authorizeRecommendation,financialCases,finishReview,startReview} from './finance-review';
-import {decideCancellation,acknowledgeCancellation} from './cancellation';
+import {decideCancellation,acknowledgeCancellation,requestInstitutionCancellation} from './cancellation';
 import {alternatives,MoveInput,reschedule} from './reschedule';
 import {BadRequestException,Body,ConflictException,Controller,Get,Header,Inject,Param,ParseUUIDPipe,Post,HttpCode,Patch,Query,Req,UseGuards} from '@nestjs/common';
 import {Matches,IsIn,IsInt,IsUUID,Max,Min} from 'class-validator';
@@ -20,6 +20,7 @@ class Receipt extends Recommendation { @Matches(/^[a-zA-Z0-9-]{4,64}$/) referenc
 class CloseInquiry { @Matches(/^[1-9][0-9]{0,18}$/) reply!:string; }
 class Decision { @IsUUID() quote!:string; @IsIn(['approved','declined']) decision!:'approved'|'declined'; }
 class Mark { @IsIn(allowed) status!:string; @IsInt() @Min(0) revision!:number; }
+class ProviderCancellation { @IsUUID() quote!:string; }
 @Controller('api/v1/reception/sessions') @UseGuards(ReceptionGuard) export class AttendanceController{
  constructor(@Inject(DataSource) private db:DataSource){}
  @Get() @Header('Cache-Control','no-store') async sessions(@Query('period') period='upcoming',@Query('page') page='0'){
@@ -36,6 +37,7 @@ class Mark { @IsIn(allowed) status!:string; @IsInt() @Min(0) revision!:number; }
  @Patch('finance/:quote/authorization') authorize(@Param('quote',ParseUUIDPipe) quote:string,@Body() body:Authorization,@Req() req:{staff:{id:string}}){return authorizeRecommendation(this.db,quote,req.staff.id,body.decision);}
  @Patch('finance/:quote/result') finish(@Param('quote',ParseUUIDPipe) quote:string,@Body() body:Recommendation,@Req() req:{staff:{id:string}}){return finishReview(this.db,quote,req.staff.id,body.amount);}
  @Patch('finance/:quote') start(@Param('quote',ParseUUIDPipe) quote:string,@Req() req:{staff:{id:string}}){return startReview(this.db,quote,req.staff.id);}
+ @Post(':id/provider-cancellation') providerCancellation(@Param('id',ParseUUIDPipe) id:string,@Body() body:ProviderCancellation,@Req() req:{staff:{id:string}}){return requestInstitutionCancellation(this.db,id,body.quote,req.staff.id);}
  @Get(':id/alternatives') @Header('Cache-Control','no-store') alternatives(@Param('id',ParseUUIDPipe) id:string){return alternatives(this.db,id);}
  @Patch(':id/acknowledge-cancellation') acknowledge(@Param('id',ParseUUIDPipe) quote:string,@Req() req:{staff:{id:string}}){return acknowledgeCancellation(this.db,quote,req.staff.id);}
  @Patch(':id/cancellation-decision') decide(@Param('id',ParseUUIDPipe) id:string,@Body() body:Decision,@Req() req:{staff:{id:string}}){return decideCancellation(this.db,id,body.quote,body.decision,req.staff.id);}

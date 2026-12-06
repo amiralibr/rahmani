@@ -13,7 +13,7 @@ export class ReceptionSchema1795046400001 implements MigrationInterface {
  async canActivate(ctx:ExecutionContext){const req=ctx.switchToHttp().getRequest();const header=req.headers.authorization;
  if(typeof header!=='string'||!/^Bearer [a-f0-9]{64}$/.test(header))throw new UnauthorizedException();
  const [staff]=await this.db.query('SELECT a.id,a.role FROM staff_accounts a JOIN staff_sessions s ON s.staff_id=a.id WHERE a.active AND s.expires_at>now() AND s.token_hash=$1',[digest(header.slice(7))]);
- if(!staff)throw new UnauthorizedException();if(!['GET','HEAD'].includes(req.method)&&staff.role!=='reception')throw new ForbiddenException();req.staff=staff;return true;}
+ if(!staff)throw new UnauthorizedException();if(!['GET','HEAD'].includes(req.method)&&!['reception','super_admin'].includes(staff.role))throw new ForbiddenException();if(req.path?.startsWith('/api/v1/assignments')&&!['reception','super_admin'].includes(staff.role))throw new ForbiddenException();req.staff=staff;return true;}
 }
 class UpdateStatus { @IsIn(states) previous!:string; @IsIn(states) status!:string; }
 @Controller('api/v1/reception') @UseGuards(ReceptionGuard)

@@ -6,7 +6,7 @@ export class Payments1795046400012 implements MigrationInterface {
  async down(q:QueryRunner){await q.query('ALTER TABLE appointment_slots DROP COLUMN confirmed_quote');await q.query('DROP TABLE gateway_payments');}
 }
 const bank='https://payment.zarinpal.com/pg/v4/payment/';export const startPay='https://www.zarinpal.com/pg/StartPay/';
-export function paymentEnabled(){return !!process.env.ZARINPAL_MERCHANT_ID && /^https:\/\/[a-zA-Z0-9.-]+(:\d+)?$/.test(process.env.PUBLIC_ORIGIN||'')}
+export function paymentEnabled(){return process.env.RAHMANI_TEST_MODE!=='1' && !!process.env.ZARINPAL_MERCHANT_ID && /^https:\/\/[a-zA-Z0-9.-]+(:\d+)?$/.test(process.env.PUBLIC_ORIGIN||'')}
 export async function gateway(action:'request'|'verify',payload:Record<string,unknown>){
  if(!paymentEnabled())throw new ServiceUnavailableException('Gateway not configured');
  try{const r=await fetch(bank+action+'.json',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({merchant_id:process.env.ZARINPAL_MERCHANT_ID,...payload}),redirect:'error',signal:AbortSignal.timeout(8000)});const body=await r.json();if(!r.ok||!body?.data)throw Error();return body.data;}catch{throw new BadGatewayException('Gateway did not confirm the request')}
@@ -23,7 +23,7 @@ export async function reconcile(db:DataSource,authority:string){
  return db.transaction(async m=>{const [p]=await m.query(`SELECT p.state,q.* FROM gateway_payments p JOIN booking_quotes q ON q.id=p.quote_id WHERE p.authority=$1 FOR UPDATE OF p`,[authority]);if(!p)throw new NotFoundException();if(p.state!=='pending')return p.state;
  const v=await gateway('verify',{amount:p.amount_irr,authority});if(![100,101].includes(v.code)||!/^\d{1,24}$/.test(String(v.ref_id))||String(v.ref_id)==='0')throw new BadGatewayException('Payment not verified');
  const updated=await m.query(`WITH booked AS (UPDATE appointment_slots SET confirmed_quote=$1,hold_until=NULL,hold_hash=NULL,held_by=NULL WHERE id=$2 AND hold_hash=$3 AND held_by=$4 AND NOT withdrawn AND confirmed_quote IS NULL AND hold_until>clock_timestamp() RETURNING id) SELECT id FROM booked`,[p.id,p.slot_id,p.hold_key,p.client_id]);
- const state=updated.length?'confirmed':'review';await m.query('UPDATE gateway_payments SET state=$1,reference=$2,verified_at=now() WHERE authority=$3',[state,String(v.ref_id),authority]);return state;
+ const state=updated.length?'confirmed':'review';await m.query('UPDATE gateway_payments SET state=$1,reference=$2,verified_at=now() WHERE authority=$3',[state,String(v.ref_id),authority]);if(state==='confirmed')await m.query("UPDATE discount_redemptions SET status='redeemed' WHERE quote_id=$1 AND status='applied'",[p.id]);return state;
  });
 }
 @Controller('api/v1/payments') export class GatewayController {

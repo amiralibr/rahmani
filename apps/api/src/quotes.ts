@@ -21,6 +21,6 @@ export async function issueQuote(db:DataSource,client:string,slot:string){
    if(!row)throw new ConflictException('Hold expired');return row;
  });
 }
-export function recentQuotes(db:DataSource,client:string){return db.query(`SELECT p.state AS payment_state,p.reference,p.verified_at,q.id,q.slot_id,q.amount_irr,q.issued_at,q.expires_at,s.service,s.mode,s.starts_at,
+export function recentQuotes(db:DataSource,client:string){return db.query(`SELECT p.state AS payment_state,p.reference,p.verified_at,q.id,q.slot_id,q.amount_irr,q.gross_amount_irr,q.discount_code_id,q.discount_irr,d.code AS discount_code,q.issued_at,q.expires_at,s.service,s.mode,s.starts_at,
  CASE WHEN q.expires_at<=now() THEN 'expired' WHEN s.hold_hash IS DISTINCT FROM q.hold_key OR s.held_by IS DISTINCT FROM q.client_id OR s.withdrawn THEN 'inactive' ELSE 'active' END AS state
- FROM booking_quotes q LEFT JOIN gateway_payments p ON p.quote_id=q.id JOIN appointment_slots s ON s.id=q.slot_id WHERE q.client_id=$1 ORDER BY q.issued_at DESC,q.id DESC LIMIT 20`,[client]);}
+ FROM booking_quotes q LEFT JOIN gateway_payments p ON p.quote_id=q.id LEFT JOIN discount_codes d ON d.id=q.discount_code_id JOIN appointment_slots s ON s.id=q.slot_id WHERE q.client_id=$1 ORDER BY q.issued_at DESC,q.id DESC LIMIT 20`,[client]);}
