@@ -2,7 +2,7 @@
 .journal-hero{position:relative;isolation:isolate;background:radial-gradient(760px 420px at 84% -10%,rgba(198,162,113,.22),transparent 60%),linear-gradient(155deg,#1d4436,#122b22 58%,#0e241c);color:#eef3e8;overflow:hidden;border-bottom:2px solid var(--gold)}
 .journal-grid{display:grid;grid-template-columns:1.45fr 1fr;align-items:center;gap:9%;padding-block:clamp(36px,5vw,60px)}
 .journal-hero h1{font-size:clamp(1.75rem,3.8vw,3rem);margin:.1em 0}
-.journal-kicker{font-size:12px;letter-spacing:.14em;color:#c6a271}
+.journal-kicker{font-size:12px;letter-spacing:.14em;color:#c8860a}
 .journal-hero p{color:#c3d2bd;line-height:1.95;max-width:46ch}
 
 .paper-art{position:relative;direction:ltr;justify-self:center;width:min(215px,78%);aspect-ratio:1.42;display:grid;align-content:space-between;padding:20px;color:#2c4029;background:linear-gradient(120deg,#e9e4d3,#f7f4e9 30%,#ddd6c2);border-radius:4px 14px 14px 4px;border-left:8px solid #8a785b;box-shadow:var(--shadow-lg);border:1px solid #d5cfbd;transform:rotate(-2deg)}

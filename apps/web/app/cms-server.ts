@@ -1,0 +1,1 @@
+export async function cmsEntryIsPublic(kind:'service'|'article'|'course',slug:string):Promise<boolean>{const base=(process.env.CMS_API_ORIGIN||process.env.TEST_URL||'').replace(/\/+$/,'');if(!base)return true;try{const response=await fetch(`${base}/cms/${kind}/${encodeURIComponent(slug)}`,{cache:'no-store'});return response.status!==404}catch{return true}}

@@ -1,6 +1,6 @@
 /* Contact + staff desk — same calm professional system as globals.css */
 .contact-top{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(700px 380px at 82% -12%,rgba(198,162,113,.22),transparent 60%),linear-gradient(150deg,#1d4436,#122b22 58%,#0e241c);color:#eef3e8;padding:52px 0;border-bottom:2px solid var(--gold)}
-.contact-top span{color:#c6a271;letter-spacing:.14em;font-size:12px}
+.contact-top span{color:#c8860a;letter-spacing:.14em;font-size:12px}
 .contact h1{font-size:clamp(1.8rem,3.6vw,2.8rem)}
 .contact-grid{display:grid;grid-template-columns:1fr 1.6fr;gap:22px;padding-block:40px 64px;align-items:start}
 .contact-grid>*{padding:clamp(18px,3vw,32px);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-sm);background:var(--card)}
