@@ -13,12 +13,39 @@ export interface NotificationProvider {sendSms(message:NotificationMessage):Prom
  private readonly mock=new MockNotificationProvider();
  private async send(kind:'sms'|'email',m:NotificationMessage){
   if(process.env.NODE_ENV!=='production'||process.env.NOTIFICATION_MODE==='mock')return kind==='sms'?this.mock.sendSms(m):this.mock.sendEmail(m);
+  if(kind==='sms'&&process.env.SMS_PROVIDER==='smsir'&&process.env.SMSIR_API_KEY)return new SmsIrProvider().sendSms(m);
   const endpoint=process.env.NOTIFICATION_API_URL,token=process.env.NOTIFICATION_API_TOKEN;
   if(!endpoint||!token)throw new Error('Notification provider is not configured');
   const response=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json',authorization:`Bearer ${token}`},body:JSON.stringify({kind,...m}),redirect:'error',signal:AbortSignal.timeout(8000)});
   if(!response.ok)throw new Error(`Notification provider returned ${response.status}`);
  }
  sendSms(m:NotificationMessage){return this.send('sms',m)} sendEmail(m:NotificationMessage){return this.send('email',m)}
+}
+
+/** sms.ir adapter. Credentials come only from env; no secrets in the repo. */
+@Injectable() export class SmsIrProvider implements NotificationProvider {
+ private readonly log=new Logger('SmsIrProvider');
+ private readonly templates:Record<string,number>={
+  client_login_otp:Number(process.env.SMSIR_OTP_TEMPLATE_ID||0),
+  appointment_reminder_24h:Number(process.env.SMSIR_REMINDER_TEMPLATE_ID||0)
+ };
+ async sendEmail(m:NotificationMessage){new MockNotificationProvider().sendEmail(m)}
+ async sendSms(m:NotificationMessage){
+  const key=process.env.SMSIR_API_KEY, line=process.env.SMSIR_LINE_NUMBER, base=(process.env.SMSIR_BASE_URL||'https://api.sms.ir').replace(/\/+$/,'');
+  const templateId=this.templates[m.template];
+  if(!key||!line)throw new Error('sms.ir is not configured (SMSIR_API_KEY / SMSIR_LINE_NUMBER)');
+  const numbers=m.to.replace(/^\+/, '');
+  if(templateId){
+   const params=Object.entries(m.data||{}).map(([name,value])=>({name,value:String(value)}));
+   const r=await fetch(base+'/v1/send/verify',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,Accept:'text/plain'},body:JSON.stringify({mobile:numbers,templateId,parameters:params}),redirect:'error',signal:AbortSignal.timeout(8000)});
+   if(!r.ok)throw new Error('sms.ir verify returned '+r.status);
+   return;
+  }
+  const text=`${String(m.data?.code??m.data?.starts_at??'')}`.trim();
+  const r=await fetch(base+'/v1/send/sms',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,Accept:'text/plain'},body:JSON.stringify({lineNumber:line,messageText:text||m.template,mobiles:[numbers]}),redirect:'error',signal:AbortSignal.timeout(8000)});
+  if(!r.ok)throw new Error('sms.ir send returned '+r.status);
+  this.log.log(`sms.ir accepted template=${m.template}`);
+ }
 }
 @Injectable() export class Phase1Worker implements OnModuleInit,OnModuleDestroy {
  private timer?:NodeJS.Timeout;

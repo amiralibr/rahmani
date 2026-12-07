@@ -36,6 +36,12 @@ services:
       NOTIFICATION_API_URL: ${NOTIFICATION_API_URL:?Set NOTIFICATION_API_URL to your HTTPS messaging adapter}
       NOTIFICATION_API_TOKEN: ${NOTIFICATION_API_TOKEN:?Set NOTIFICATION_API_TOKEN}
       PHASE1_WORKER: ${PHASE1_WORKER:-enabled}
+      SMS_PROVIDER: ${SMS_PROVIDER:-}
+      SMSIR_API_KEY: ${SMSIR_API_KEY:-}
+      SMSIR_LINE_NUMBER: ${SMSIR_LINE_NUMBER:-}
+      SMSIR_BASE_URL: ${SMSIR_BASE_URL:-https://api.sms.ir}
+      SMSIR_OTP_TEMPLATE_ID: ${SMSIR_OTP_TEMPLATE_ID:-}
+      SMSIR_REMINDER_TEMPLATE_ID: ${SMSIR_REMINDER_TEMPLATE_ID:-}
     volumes:
       - private_uploads:/var/lib/rahmani/private-uploads
     depends_on:
