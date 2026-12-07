@@ -1,5 +1,5 @@
 /* Academy — same calm professional system as globals.css */
-.study-hero{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(780px 440px at 84% -10%,rgba(198,162,113,.22),transparent 60%),linear-gradient(150deg,#1d4436,#122b22 58%,#0e241c);color:#eef3e8;padding:clamp(48px,6vw,74px) 0;border-bottom:2px solid var(--gold)}
+.study-hero{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(780px 440px at 84% -10%,rgba(198,162,113,.22),transparent 60%),var(--hero-surface);color:#eef3e8;padding:clamp(48px,6vw,74px) 0;border-bottom:2px solid var(--gold)}
 .study-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:7%;align-items:center}
 .study-label,.study-hero p{color:#c3d2bd}
 .study-label{font-size:12px;letter-spacing:.14em;color:#c8860a}
