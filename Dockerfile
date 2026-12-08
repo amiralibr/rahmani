@@ -3,7 +3,7 @@ WORKDIR /app
 COPY apps/web/package*.json ./
 RUN npm ci
 COPY apps/web/ ./
-ARG NEXT_PUBLIC_SITE_URL=http://localhost:8080
+ARG NEXT_PUBLIC_SITE_URL=https://saba-aramesh.ir
 ARG CMS_API_ORIGIN=
 ENV NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL} CMS_API_ORIGIN=${CMS_API_ORIGIN}
 RUN npm run build

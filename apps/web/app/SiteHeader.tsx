@@ -50,7 +50,7 @@ export default function SiteHeader({en,active,switchHref,minimal=false}:{en:bool
       </a>
       {!minimal&&nav('nav-desktop')}
       <div className="bar-actions">
-        <a className="phone-link" dir="ltr" href="tel:+989022770662" aria-label={t('تماس با مرکز: ۰۹۰۲۲۷۷۰۶۶۲','Call the centre: 09022770662')}>
+        <a className="phone-link" dir="ltr" href="tel:09022770662" aria-label={t('تماس با مرکز: ۰۹۰۲۲۷۷۰۶۶۲','Call the centre: 09022770662')}>
           <Icon id="phone"/><span className="phone-number">09022770662</span><span className="phone-label">{t('تماس','Call')}</span>
         </a>
         <a className="lang" href={langTarget} hrefLang={en?'fa':'en'} aria-label={en?'Switch to Persian':'Switch to English'} title={en?'Switch to Persian':'Switch to English'}>

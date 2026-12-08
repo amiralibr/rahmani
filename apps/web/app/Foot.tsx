@@ -21,7 +21,7 @@ export default function Foot({en,switchHref}:{en:boolean;switchHref?:string}){
         </div>
         <p className="foot-note">{t('فضایی امن و حرفه‌ای برای گفت‌وگو، درمان و یادگیری؛ حضوری و آنلاین.','A safe, professional space for conversation, care and learning — in person and online.')}</p>
         <div className="foot-contact">
-          <a dir="ltr" href="tel:+989022770662"><svg aria-hidden="true"><use href="/icons.svg#phone"/></svg>09022770662</a>
+          <a dir="ltr" href="tel:09022770662"><svg aria-hidden="true"><use href="/icons.svg#phone"/></svg>09022770662</a>
           <a href="https://instagram.com/psycho_a49" target="_blank" rel="noopener noreferrer">Instagram @psycho_a49</a>
           <a href="https://eitaa.com/psycho_a49" target="_blank" rel="noopener noreferrer">{t('ایتا','Eitaa')} @psycho_a49</a>
           <a href="https://ble.ir/psycho_a49" target="_blank" rel="noopener noreferrer">{t('بله','Bale')} @psycho_a49</a>
