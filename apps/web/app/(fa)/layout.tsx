@@ -1,6 +1,7 @@
 import "../globals.css";
 import "../assessment-print.css";
 import "../ux-polish.css";
+import "../depth-design.css";
 const site=(process.env.NEXT_PUBLIC_SITE_URL||'https://saba-aramesh.ir').replace(/\/+$/,'');
 const jsonLd={"@context":"https://schema.org","@type":"Organization",name:"مؤسسه روان‌شناسی آموزشی و خدمات تحصیلی آرامش بادصبا",url:site,logo:site+"/assets/aramesh-badsaba-logo.svg"};
 export const metadata={metadataBase:new URL(site),title:{default:"مؤسسه روان‌شناسی آموزشی و خدمات تحصیلی آرامش بادصبا",template:"%s"},description:"مؤسسه روان‌شناسی آموزشی و خدمات تحصیلی آرامش بادصبا · دکتر ابوالفضل رحمانی · 09022770662 · @psycho_a49",openGraph:{type:"website",siteName:"مؤسسه روان‌شناسی آموزشی و خدمات تحصیلی آرامش بادصبا",title:"مؤسسه روان‌شناسی آموزشی و خدمات تحصیلی آرامش بادصبا",description:"مؤسسه روان‌شناسی آموزشی و خدمات تحصیلی آرامش بادصبا · دکتر ابوالفضل رحمانی · 09022770662 · @psycho_a49",images:["/assets/aramesh-badsaba-logo.svg"],locale:"fa_IR"},robots:{index:true,follow:true}};
