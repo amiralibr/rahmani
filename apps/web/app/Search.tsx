@@ -1,21 +1,17 @@
 'use client';
 import './journal.css';
-import {useMemo,useState} from 'react';
-import {serviceSlugs,services} from './services';
+import {useEffect,useMemo,useState} from 'react';
+import {fetchCmsList,type CmsEntry} from './cms-client';
 import Foot from './Foot';
-import {courses} from './courses';
-import {articles} from './articles';
 import SiteHeader from './SiteHeader';
+type SearchRow={href:string;kind:string;title:string;text:string};
 export default function Search({en}:{en:boolean}){
- const l=en?1:0,t=(a:string,b:string)=>en?b:a,home=en?'/en/':'/';const [query,setQuery]=useState('');
- const normalize=(s:string)=>s.normalize('NFKC').replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\u200c\s]+/g,' ').trim().toLowerCase();
- const items=useMemo(()=>{
-  const pages=[{href:home+'about/',kind:t('صفحه','Page'),title:t('دربارهٔ مرکز','About the centre'),text:t('مأموریت، ارزش‌ها و ساختار مرکز','Mission, values and structure')},{href:home+'contact/',kind:t('صفحه','Page'),title:t('تماس با مرکز','Contact'),text:t('درخواست تماس با پذیرش','Request a call')},{href:home+'academy/',kind:t('صفحه','Page'),title:t('آکادمی رحمانی','Rahmani Academy'),text:t('دوره‌ها و کارگاه‌های آموزشی','Courses and workshops')},{href:home+'journal/',kind:t('صفحه','Page'),title:t('مجلهٔ روان‌شناسی','Psychology journal'),text:t('یادداشت‌های آموزشی','Educational articles')},{href:home+'profile/',kind:t('صفحه','Page'),title:t('معرفی مشاور و رزرو وقت','Counsellor & booking'),text:t('مشاهدهٔ تقویم جلسات','View the calendar')}];
-  const svc=services.map(s=>({href:home+'services/'+s.slug+'/',kind:t('خدمت','Service'),title:s.name[l],text:s.lead[l]}));
-  const crs=courses.map(c=>({href:home+'academy/'+c.id+'/',kind:t('دوره','Course'),title:c.title[l],text:c.intro[l]}));
-  const art=articles.map(a=>({href:home+'journal/'+a.slug+'/',kind:t('مقاله','Article'),title:a.title[l],text:a.lead[l]}));
-  return [...pages,...svc,...crs,...art];
- },[en,home,l,t]);
- const q=normalize(query);const results=q?items.filter(i=>normalize(i.title+' '+i.text).includes(q)):items;
- return <><SiteHeader en={en} active={'search'} switchHref={home+'search/'}/><main id="main" className="search wrap"><h1>{t('جست‌وجو در سایت','Search the site')}</h1><label>{t('عبارت جست‌وجو','Search query')}<input autoFocus type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t('مثلاً: مشاوره زوج، ذهن‌آگاهی…','e.g. couples counselling, mindfulness…')}/></label><small role="status">{results.length.toLocaleString(en?'en':'fa')} {t('نتیجه','results')}</small>{results.map(r=><a key={r.href} className="journal-row" href={r.href}><div><small>{r.kind}</small><h3>{r.title}</h3><p>{r.text}</p></div><b aria-hidden="true">{en?'→':'←'}</b></a>)}{!results.length&&<p>{t('نتیجه‌ای پیدا نشد؛ عبارت دیگری امتحان کنید.','No matches; try another phrase.')}</p>}</main><Foot en={en}/></>;
+ const t=(a:string,b:string)=>en?b:a,home=en?'/en/':'/',[query,setQuery]=useState(''),[entries,setEntries]=useState<CmsEntry[]>([]),[loading,setLoading]=useState(true),[failed,setFailed]=useState(false),[retry,setRetry]=useState(0);
+ useEffect(()=>{let active=true;setLoading(true);Promise.all([fetchCmsList('service'),fetchCmsList('course'),fetchCmsList('article')]).then(groups=>{if(active){setEntries(groups.flatMap(x=>x.items));setFailed(groups.some(x=>x.source==='unavailable'));setLoading(false)}});return()=>{active=false}},[retry]);
+ const items=useMemo<SearchRow[]>(()=>{
+  const pages:SearchRow[]=[{href:home+'about/',kind:t('صفحه','Page'),title:t('دربارهٔ مرکز','About the centre'),text:t('مأموریت، ارزش‌ها و ساختار مرکز','Mission, values and structure')},{href:home+'contact/',kind:t('صفحه','Page'),title:t('تماس با مرکز','Contact'),text:t('درخواست تماس با پذیرش','Request a call')},{href:home+'academy/',kind:t('صفحه','Page'),title:t('آکادمی رحمانی','Rahmani Academy'),text:t('دوره‌ها و کارگاه‌های آموزشی','Courses and workshops')},{href:home+'journal/',kind:t('صفحه','Page'),title:t('مجلهٔ روان‌شناسی','Psychology journal'),text:t('یادداشت‌های آموزشی','Educational articles')},{href:home+'profile/',kind:t('صفحه','Page'),title:t('معرفی مشاور و رزرو وقت','Counsellor & booking'),text:t('مشاهدهٔ تقویم جلسات','View the calendar')}];
+  const content=entries.filter(x=>/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(x.slug)).map(x=>({href:home+(x.kind==='service'?'services/':x.kind==='course'?'academy/':'journal/')+x.slug+'/',kind:x.kind==='service'?t('خدمت','Service'):x.kind==='course'?t('دوره','Course'):t('مقاله','Article'),title:en?x.title_en:x.title_fa,text:en?x.summary_en:x.summary_fa}));return [...pages,...content];
+ },[entries,en,home,t]);
+ const normalize=(s:string)=>s.normalize('NFKC').replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\u200c\s]+/g,' ').trim().toLowerCase(),q=normalize(query),results=q?items.filter(i=>normalize(i.title+' '+i.text).includes(q)):items;
+ return <><SiteHeader en={en} active="search" switchHref={home+'search/'}/><main id="main" className="search wrap"><h1>{t('جست‌وجو در سایت','Search the site')}</h1><label>{t('عبارت جست‌وجو','Search query')}<input autoFocus type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t('مثلاً: مشاوره زوج، ذهن‌آگاهی…','e.g. couples counselling, mindfulness…')}/></label><small role="status">{loading?t('در حال جست‌وجوی محتوای منتشرشده…','Loading published content…'):results.length.toLocaleString(en?'en':'fa')+' '+t('نتیجه','results')}</small>{results.map(r=><a key={r.href} className="journal-row" href={r.href}><div><small>{r.kind}</small><h3>{r.title}</h3><p>{r.text}</p></div><b aria-hidden="true">{en?'→':'←'}</b></a>)}{!loading&&!results.length&&<div className="empty-state" role={failed?'alert':'status'}><p>{failed?t('محتوای منتشرشده دریافت نشد.','Published content could not be loaded.'):query?t('نتیجه‌ای پیدا نشد؛ عبارت دیگری امتحان کنید.','No matches; try another phrase.'):t('محتوایی برای نمایش منتشر نشده است.','No content is currently published.')}</p>{failed&&<button className="outline" onClick={()=>setRetry(n=>n+1)}>{t('تلاش دوباره','Retry')}</button>}</div>}</main><Foot en={en}/></>;
 }
