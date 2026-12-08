@@ -1,0 +1,55 @@
+/* Shared responsive and accessible finishing layer for the full bilingual application. */
+:root{--focus:#145a83;--form-surface:#fff;--form-border:#8798a5;--form-shadow:0 10px 28px rgba(13,58,92,.08)}
+html[lang="en"] body,[lang="en"]{font-family:Inter,Arial,system-ui,sans-serif}
+html[lang="fa"] body,[lang="fa"]{font-family:v,Vazirmatn,system-ui,sans-serif}
+[dir="rtl"] main,[dir="rtl"] form{text-align:start}
+[dir="rtl"] label{text-align:start}
+/* Give real field controls a consistent, high-contrast geometry without changing layouts. */
+main form:not(.inline-form){display:grid;gap:16px}
+main form label,dialog form label{display:grid;gap:7px;min-width:0;color:var(--pine-800);font-size:14px;font-weight:650;line-height:1.6}
+main input:not([type=checkbox]):not([type=radio]):not([type=file]),main select,main textarea,dialog input:not([type=checkbox]):not([type=radio]):not([type=file]),dialog select,dialog textarea{width:100%;min-height:48px;padding:11px 13px;background:var(--form-surface);color:var(--ink);border:1px solid var(--form-border);border-radius:12px;font-size:16px;line-height:1.55}
+main textarea,dialog textarea{min-height:120px;resize:vertical}
+main input[type=file]{display:block;width:100%;max-width:100%;min-height:48px;padding:9px;background:#f7fafc;border:1px dashed #718797;border-radius:12px;color:#233e51;font-size:14px}
+main input[type=file]::file-selector-button{min-height:32px;margin-inline-end:12px;padding:5px 12px;border:0;border-radius:8px;background:#0d3a5c;color:white;font:600 13px v,Vazirmatn,Arial,sans-serif;cursor:pointer}
+main input::placeholder,main textarea::placeholder{color:#526b7b;opacity:1}
+main input:focus-visible,main select:focus-visible,main textarea:focus-visible,main input[type=file]:focus-visible{outline:3px solid #145a83;outline-offset:2px;border-color:#0d3a5c;box-shadow:0 0 0 4px rgba(27,94,138,.14)}
+main button:not(.choices button),main form button{min-height:46px;padding:10px 18px;border-radius:11px;background:#0d3a5c;color:#fff;font-weight:700;transition:background .18s,transform .18s}
+main button:hover:not(:disabled){background:#1b5e8a}
+main button:disabled{opacity:.62;cursor:not-allowed}
+main .desk-item{border:1px solid #d4dfe6;border-radius:16px;background:#fff;padding:clamp(16px,2.6vw,26px);box-shadow:0 8px 24px rgba(13,58,92,.055)}
+main [role=status],main [role=alert]{line-height:1.75}
+/* Replace legacy moss hero surfaces with the approved clinical brand blue. */
+.hero,.profile-banner{background:radial-gradient(800px 420px at 12% 0%,rgba(39,169,108,.20),transparent 58%),linear-gradient(145deg,#1b5e8a 0%,#0d3a5c 62%,#092c45 100%);color:#fff}
+.hero p,.profile-banner p{color:#e6f0f6}
+.hero .outline{color:#fff;border-color:rgba(255,255,255,.72);background:rgba(255,255,255,.06)}
+.hero .outline:hover{background:rgba(255,255,255,.14)}
+.hero .tag,.profile-banner .tag{color:#fff}
+.hero .trust,.hero .signals{color:#eff7fb}
+.hero .trust svg{color:#ffd37e}
+.hero .solid{background:#27a96c;color:#082b20}
+.hero .solid:hover{background:#39bf7e}
+/* Header: stable wrapping from 320px phones through wide desktop. */
+.bar{min-width:0}
+.bar>.brand{min-width:0;flex:0 1 auto;white-space:normal;gap:clamp(7px,1vw,12px)}
+.bar>.brand>span{min-width:0;overflow-wrap:anywhere}
+.bar>.brand small{max-width:30ch;line-height:1.35}
+.bar-actions{min-width:0;flex-wrap:wrap;justify-content:flex-end}
+.bar-actions>*{flex:0 0 auto;white-space:nowrap}
+.nav-drawer{z-index:45}
+.drawer-nav{max-height:min(70vh,560px);overflow:auto}
+@media(max-width:1180px){.bar>.nav-desktop{display:none}.nav-drawer{display:block}.bar{gap:12px}.bar>.brand{max-width:42%}.bar-actions{flex:1 1 58%;gap:7px}}
+@media(max-width:760px){.wrap{width:min(100% - 28px,680px)}.bar>.brand{max-width:100%;width:100%;order:1}.bar-actions{order:2;width:100%;flex:1 1 100%;display:flex;justify-content:flex-start;gap:8px}.bar-actions .solid.small{margin-inline-start:auto}.bar>.brand .institute-logo{width:42px;height:42px;flex:0 0 42px}.bar>.brand>span{font-size:16px}.bar>.brand small{font-size:11px}}
+@media(max-width:430px){.wrap{width:calc(100% - 24px)}.bar{padding-block:10px;row-gap:8px}.bar>.brand{align-items:center}.bar>.brand>span{font-size:15px;line-height:1.25}.bar>.brand small{font-size:10.5px}.bar-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:7px}.bar-actions>*{min-width:0;justify-content:center;padding-inline:7px}.bar-actions .phone-link{grid-column:1}.bar-actions .lang{grid-column:2}.bar-actions .portal-link{grid-column:3}.bar-actions .nav-drawer{grid-column:1}.bar-actions .solid.small{grid-column:2/4;margin:0}.bar-actions .solid.small,.bar-actions .lang,.bar-actions .portal-link,.bar-actions .nav-drawer>summary,.bar-actions .phone-link{min-height:42px;font-size:12px}.portal-link span{display:inline}.bar-actions .phone-label{display:inline}.bar-actions .phone-number{display:none}.drawer-nav{inset-inline-start:0;inset-inline-end:auto}}
+@media(max-width:350px){.bar>.brand .institute-logo{width:36px;height:36px;flex-basis:36px}.bar>.brand>span{font-size:14px}.bar>.brand small{font-size:10px}.bar-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.bar-actions .phone-link{grid-column:1}.bar-actions .lang{grid-column:2}.bar-actions .portal-link{grid-column:1}.bar-actions .nav-drawer{grid-column:2}.bar-actions .solid.small{grid-column:1/-1;margin:0}.bar-actions>*{padding-inline:5px;font-size:11.5px}}
+/* Avoid horizontal overflow in data-heavy panels and long identifiers. */
+main{min-width:0}main table{width:100%;border-collapse:collapse}main :is(table,.table-wrap,.report-table){max-width:100%;overflow-x:auto}main :is(td,th,dd,pre,code){overflow-wrap:anywhere}main :is(.cards,.desk-grid,.dashboard-grid){min-width:0}
+@media(max-width:640px){main table{display:block;overflow-x:auto;white-space:nowrap}main .article-page{padding-block:28px 48px}main .booking-layout{padding-block:24px 44px}main .cards{grid-template-columns:minmax(0,1fr)}main .actions{flex-wrap:wrap}main .actions>*{flex:1 1 150px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+/* Consistent interaction feedback, tab states, and information states. */
+main :is([role=tab],[role=radio],.tab,.toggle-option){min-height:44px;border:1px solid #718797;border-radius:10px;background:#fff;color:#173247;padding:9px 14px;font-weight:650}
+main :is([role=tab][aria-selected=true],.tab[aria-selected=true],.tab.active,.toggle-option[aria-pressed=true]){background:#0d3a5c;color:#fff;border-color:#0d3a5c}
+main :is([role=tab],[role=radio],.tab,.toggle-option):focus-visible{outline:3px solid #145a83;outline-offset:2px}
+main :is(.empty-state,[data-state=empty]){display:grid;justify-items:center;gap:10px;text-align:center;padding:clamp(22px,4vw,40px);border:1px dashed #718797;border-radius:16px;background:#f5f9fb;color:#29465a}
+main :is(.empty-state,[data-state=empty]) p{max-width:56ch;margin:0;line-height:1.8}
+main [role=alert]{padding:12px 14px;border-inline-start:4px solid #a52a2a;background:#fff4f3;color:#761f1f;border-radius:8px}
+main [role=status]:not(:empty){color:#23475d}
