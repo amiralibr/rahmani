@@ -1,1 +1,1 @@
-export default function InstituteLogo({compact=false}:{compact?:boolean}){return <img className={compact?'institute-logo compact':'institute-logo'} src="/assets/aramesh-badsaba-logo.svg" alt="مؤسسه روان‌شناسی آموزشی و خدمات تحصیلی آرامش بادصبا"/>}
+export default function InstituteLogo({compact=false}:{compact?:boolean}){return <img className={compact?'institute-logo compact':'institute-logo'} src="/brand/abs-logo.png" width={compact?44:96} height={compact?44:96} alt="مؤسسه روان‌شناسی آموزشی و خدمات تحصیلی آرامش بادصبا"/>}

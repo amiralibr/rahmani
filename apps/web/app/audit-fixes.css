@@ -155,3 +155,21 @@ figcaption small{display:block}
 .hero-figure .arch .institute-avatar{width:100%;height:auto;padding:0;background:transparent;display:grid;place-items:center}
 .hero-figure .arch .institute-logo{width:min(100%,420px);height:auto;max-height:none;object-fit:contain}
 @media(max-width:760px){.hero-figure .arch{padding:14px}}
+
+/* Official brand artwork: never cropped, never stretched. */
+.institute-logo{object-fit:contain!important;object-position:center;border-radius:0!important;box-shadow:none!important}
+.institute-avatar{overflow:visible;border-radius:0;background:transparent}
+
+/* Four main areas: a coded glass strip, bilingual, no image. */
+.area-strip{list-style:none;margin:1.15rem 0 0;padding:.55rem;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.4rem;border-radius:18px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(10px) saturate(120%)}
+.area-strip li{display:flex;align-items:center;gap:.5rem;min-width:0;padding:.55rem .6rem;border-radius:13px;background:rgba(255,255,255,.07);color:#eaf4f1}
+.area-strip .area-ico{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.12);color:#bfe6d8}
+.area-strip svg{width:18px;height:18px}
+.area-strip b{font-size:.82rem;font-weight:600;line-height:1.5;min-width:0;overflow-wrap:anywhere}
+@media(max-width:900px){.area-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:380px){.area-strip{gap:.3rem;padding:.4rem}.area-strip b{font-size:.76rem}.area-strip .area-ico{width:26px;height:26px}}
+
+/* The logo art has a light card behind it; keep it on a soft plate so it reads in the arch. */
+.hero-figure .arch{background:linear-gradient(160deg,#ffffff,#eaf2f7)!important}
+.hero-figure .arch .institute-avatar{background:transparent!important}
+.hero-figure .arch .institute-logo{filter:drop-shadow(0 6px 18px rgba(6,40,60,.16))}
