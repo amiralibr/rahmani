@@ -1,16 +1,20 @@
 import 'reflect-metadata';
-import { Module, ValidationPipe } from '@nestjs/common';
+import { Inject, MiddlewareConsumer, Module, NestModule, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import {json} from 'express';
-import {DataSource} from 'typeorm';
 import { rateLimit } from 'express-rate-limit';
 import {existsSync,readFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import { ContactModule } from './contact';
 import { securityHeaders } from './security';
 import { AuditTrailMiddleware } from './audit-log';
-@Module({imports:[ContactModule]}) class AppModule {}
+@Module({imports:[ContactModule]}) class AppModule implements NestModule{
+  constructor(@Inject(AuditTrailMiddleware) private readonly audit: AuditTrailMiddleware) {}
+  configure(consumer:MiddlewareConsumer){consumer.apply(AuditTrailMiddleware).forRoutes('*')}
+  /** The trail must exist before the first staff write, otherwise that write cannot be audited. */
+  async initAudit(){await this.audit.ensureTable()}
+}
 async function main(){
   const app=await NestFactory.create<NestExpressApplication>(AppModule,{logger:['error','warn']});
   app.getHttpAdapter().getInstance().disable('x-powered-by');
@@ -25,10 +29,6 @@ async function main(){
   app.use('/api/v1/staff/login',rateLimit({windowMs:15*60*1000,limit:10,legacyHeaders:false,standardHeaders:'draft-7'}));
   app.use('/api/v1/reception',rateLimit({windowMs:15*60*1000,limit:12,skipSuccessfulRequests:true,legacyHeaders:false,standardHeaders:'draft-7'}));
   app.useGlobalPipes(new ValidationPipe({whitelist:true,forbidNonWhitelisted:true,validationError:{target:false,value:false}}));
-  // One audit row per authenticated staff mutation, written after the response
-  // so the final status code is recorded. Failures are logged, never the body.
-  const auditTrail=new AuditTrailMiddleware(app.get(DataSource));
-  app.use((req:any,res:any,next:any)=>auditTrail.use(req,res,next));
   const webRoot=resolve(process.env.WEB_ROOT||'../web/out');
   const notFoundPage=join(webRoot,'404.html');
   const notFoundHtml=existsSync(notFoundPage)?readFileSync(notFoundPage):null;
@@ -42,6 +42,7 @@ async function main(){
     if(req.path.startsWith('/api/'))return next();
     sendNotFound(res);
   });
+  await app.get(AppModule).initAudit();
   await app.listen(Number(process.env.PORT||8080),'0.0.0.0');
 }
 void main();

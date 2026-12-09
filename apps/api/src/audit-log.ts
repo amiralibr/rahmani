@@ -40,9 +40,11 @@ export class AuditTrailMiddleware implements NestMiddleware {
   private readonly logger = new Logger('AuditTrail');
   private ready = false;
 
-  constructor(@Inject(DataSource) private readonly db: DataSource) {}
+  constructor(@Inject('RAHMANI_DATA_SOURCE') private readonly db: DataSource) {}
 
-  private async ensureTable() {
+  /** The table is created at boot, before the first audited action can arrive. */
+  async ensureTable(): Promise<void> {
+    // exported so AppModule can create the table at boot
     if (this.ready) return;
     await this.db.query(`CREATE TABLE IF NOT EXISTS staff_audit_log(
       id bigserial PRIMARY KEY,
@@ -68,12 +70,15 @@ export class AuditTrailMiddleware implements NestMiddleware {
 
     // Only staff sessions are audited; client and public traffic is covered by
     // its own domain events (contact_status_events, attendance_events, ...).
-    const staff: any = (req as any).staff;
-    if (!staff?.id) return next();
+    // The route guard runs after this middleware, so the actor is read when the
+    // response ends, by which time req.staff has been populated by the guard.
+    const readActor = (): any => (req as any).staff;
 
     const finish = async () => {
       res.off('finish', finish);
       res.off('close', finish);
+      const staff: any = readActor();
+      if (!staff?.id) return;
       try {
         await this.ensureTable();
         await this.db.query(
