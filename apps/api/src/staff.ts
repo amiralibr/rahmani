@@ -20,7 +20,10 @@ class Login { @Matches(/^[a-z0-9._-]{3,64}$/) username!:string; @IsString() @Len
  // scrypt needs the salt as bytes. Passing the hex text made every correct
  // password compare unequal, so every staff login was refused with 401.
  const calculated=await derive(input.password,Buffer.from(a?.salt??'00000000000000000000000000000000','hex'),64) as Buffer;
- if(!timingSafeEqual(calculated,a?.verifier??Buffer.alloc(64))||!a?.active||!a.mfa_secret)throw new UnauthorizedException();
+ // A row whose verifier is not 64 bytes made timingSafeEqual throw a RangeError, and the
+ // API answered 500 instead of refusing the sign-in. Refuse first, compare second.
+ const stored=Buffer.isBuffer(a?.verifier)?a.verifier:Buffer.alloc(0);
+ if(stored.length!==64||!timingSafeEqual(calculated,stored)||!a?.active||!a.mfa_secret)throw new UnauthorizedException();
  const counter=verify(input.username,a.mfa_secret,input.code);if(counter===null)throw new UnauthorizedException();
  const token=randomBytes(32).toString('hex');await this.db.transaction(async m=>{const claimed=await m.query('WITH claimed AS (UPDATE staff_accounts SET mfa_counter=$1 WHERE id=$2 AND active AND mfa_secret=$3 AND mfa_counter<$1 AND verifier=$4 RETURNING id) SELECT id FROM claimed',[counter,a.id,a.mfa_secret,a.verifier]);if(!claimed.length)throw new UnauthorizedException();await m.query('DELETE FROM staff_sessions WHERE expires_at<=now()');await m.query("INSERT INTO staff_sessions VALUES($1,$2,now()+interval '30 minutes')",[digest(token),a.id])});return {token,role:a.role,refund_approver:a.refund_approver};}
  @Post('logout') async logout(@Headers('authorization') header?:string){if(header?.startsWith('Bearer '))await this.db.query('DELETE FROM staff_sessions WHERE token_hash=$1',[digest(header.slice(7))]);return {ok:true};}

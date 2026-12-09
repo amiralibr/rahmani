@@ -9,6 +9,7 @@ export class StaffMfa1795046400004 implements MigrationInterface {
  }
  async down(q:QueryRunner){await q.query('DELETE FROM staff_sessions');await q.query('ALTER TABLE staff_accounts DROP COLUMN mfa_secret,DROP COLUMN mfa_counter')}
 }
+export function mfaKey(){return key()}
 function key(){const hex=process.env.STAFF_MFA_KEY;if(!hex||!/^[a-f0-9]{64}$/i.test(hex))throw Error('Configure STAFF_MFA_KEY before provisioning staff');return Buffer.from(hex,'hex')}
 function otp(username:string,secret:Secret){return new TOTP({issuer:'Rahmani Centre',label:username,secret,period:30,digits:6,algorithm:'SHA1'})}
 export function enroll(username:string){

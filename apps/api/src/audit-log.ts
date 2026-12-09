@@ -110,7 +110,10 @@ export class AuditTrailMiddleware implements NestMiddleware {
 /** Explicit helper for services that must fail closed before acting. */
 export async function assertAuditable(db: DataSource, action: string): Promise<void> {
   try {
-    if (process.env.RAHMANI_AUDIT_FAIL === '1') throw new Error('audit trail forced down by RAHMANI_AUDIT_FAIL');
+    // Test switch only: in production it is ignored, so a stray environment variable
+    // can never turn the audit trail off on a live server.
+    if (process.env.NODE_ENV !== 'production' && process.env.RAHMANI_AUDIT_FAIL === '1')
+      throw new Error('audit trail forced down by RAHMANI_AUDIT_FAIL');
     // A real write, not a read: a read probe passes on a table the server cannot
     // insert into, which is exactly the case that must fail closed.
     await db.query('INSERT INTO staff_audit_log(action,method,path,status_code,redacted) VALUES($1,$2,$3,0,true)',[action,'PROBE','/audit-probe']);

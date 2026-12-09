@@ -49,8 +49,8 @@ class AddendumInput{@Length(1,4000) content!:string}
  @Get('records') @Header('Cache-Control','no-store') async list(@Query('slot_id',ParseUUIDPipe) slot:string,@Req() req:{staff:{id:string}}){
   const rows=await this.db.query('SELECT id,record_type,created_at FROM clinical.records WHERE slot_id=$1 ORDER BY created_at',[slot]);
   return rows;}
- @Get('records/:id') @Header('Cache-Control','no-store') async read(@Param('id',ParseUUIDPipe) id:string){await assertAuditable(this.db,'clinical.record.read');
-  const [row]=await this.db.query('SELECT id,slot_id,record_type,ciphertext,created_at FROM clinical.records WHERE id=$1',[id]);if(!row)throw new NotFoundException();
+ @Get('records/:id') @Header('Cache-Control','no-store') async read(@Param('id',ParseUUIDPipe) id:string){const found=await this.db.query('SELECT 1 FROM clinical.records WHERE id=$1',[id]);if(!found.length)throw new NotFoundException();await assertAuditable(this.db,'clinical.record.read');
+  const rows=await this.db.query('SELECT id,slot_id,record_type,ciphertext,created_at FROM clinical.records WHERE id=$1',[id]);if(!rows.length)throw new NotFoundException();const row=rows[0];
   return {id:row.id,slot_id:row.slot_id,record_type:row.record_type,created_at:row.created_at,content:decrypt(row.ciphertext)};}
  @Post('records/:id/addenda') @Header('Cache-Control','no-store') async addendum(@Param('id',ParseUUIDPipe) id:string,@Body() b:AddendumInput,@Req() req:{staff:{id:string}}){await assertAuditable(this.db,'clinical.addendum.create');
   const [record]=await this.db.query('SELECT id FROM clinical.records WHERE id=$1',[id]);if(!record)throw new NotFoundException();

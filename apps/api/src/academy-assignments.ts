@@ -1,6 +1,16 @@
 import {BadRequestException,Body,CanActivate,ConflictException,Controller,ExecutionContext,ForbiddenException,Get,Header,Inject,Injectable,NotFoundException,Param,ParseUUIDPipe,Patch,Post,Query,Req,UseGuards} from '@nestjs/common';
 import {DataSource,QueryRunner} from 'typeorm';
-import {createHash,randomUUID} from 'node:crypto';
+import {createCipheriv,createHash,randomBytes,randomUUID,scryptSync} from 'node:crypto';
+import {mfaKey} from './mfa';
+
+/** Seal a TOTP secret exactly as the enrolment flow does, so a seeded account can sign in. */
+function sealMfaSecret(username: string, base32: string): Buffer {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', mfaKey(), iv);
+  cipher.setAAD(Buffer.from(username));
+  const encrypted = Buffer.concat([cipher.update(base32, 'ascii'), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), encrypted]);
+}
 import {assertAuditable} from './audit-log';
 import {digest} from './staff';
 
@@ -86,28 +96,6 @@ export class AcademyTutorGuard implements CanActivate {
   }
 }
 
-/** Test-only seeding of an enrolment so the student half can be exercised locally. */
-@Controller('api/v1/_test/academy')
-export class AcademyTestSeedController {
-  constructor(@Inject(DataSource) private db: DataSource) {}
-  @Post('enrol')
-  async enrol(@Body() b: any) {
-    if (process.env.NODE_ENV === 'production' || process.env.RAHMANI_TEST_SEED !== '1') throw new NotFoundException();
-    const client = String(b.client_id || '');
-    const cohort = String(b.cohort_id || '');
-    const course = slug(b.course_slug);
-    if (!/^[0-9a-f-]{36}$/i.test(client) || !/^[0-9a-f-]{36}$/i.test(cohort)) throw new BadRequestException();
-    await this.db.query(`INSERT INTO client_accounts(id,username,salt,verifier) VALUES($1,$2,'00','00') ON CONFLICT(id) DO NOTHING`, [client, 'seed-' + client.slice(0, 8)]);
-    await this.db.query(`INSERT INTO academy_cohorts(id,course,starts_on,seats) VALUES($1,$2,current_date,10) ON CONFLICT(id) DO NOTHING`, [cohort, course]);
-    await this.db.query(`INSERT INTO academy_enrolments(cohort,client_id) VALUES($1,$2) ON CONFLICT DO NOTHING`, [cohort, client]);
-    const token = String(b.token || '');
-    if (/^[a-f0-9]{64}$/.test(token)) {
-      await this.db.query(`INSERT INTO client_sessions(token_hash,client_id,expires_at) VALUES($1,$2,now()+interval '1 hour')`, [createHash('sha256').update(token).digest('hex'), client]);
-    }
-    return {ok: true};
-  }
-}
-
 @Controller('api/v1/staff/academy/assignments')
 @UseGuards(AcademyTutorGuard)
 export class AcademyAssignmentsStaffController {
@@ -136,7 +124,7 @@ export class AcademyAssignmentsStaffController {
     const due = b.due_at ? new Date(b.due_at) : null;
     if (due && Number.isNaN(due.getTime())) throw new BadRequestException('due_at is invalid');
     const courseRows = await this.db.query(`SELECT 1 FROM cms_entries WHERE kind='course' AND slug=$1 AND status='published'`, [course]);
-    if (!courseRows.length) throw new NotFoundException('No published course with this slug');
+    if (!Array.isArray(courseRows) || !courseRows.length) throw new NotFoundException('No published course with this slug');
     const id = randomUUID();
     const [row] = await this.db.query(
       `INSERT INTO academy_assignments(id,course_slug,title,instructions,due_at,created_by) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,course_slug,title,instructions,due_at,created_at`,
