@@ -1,5 +1,6 @@
 import {BadRequestException,ConflictException,Body,Controller,Get,Header,Inject,Injectable,NotFoundException,Param,ParseUUIDPipe,Patch,Query,Req,UseGuards,CanActivate,ExecutionContext,ForbiddenException} from '@nestjs/common';
 import {DataSource} from 'typeorm';
+import {assertAuditable} from './audit-log';
 import {digest} from './staff';
 @Injectable() export class SpecialistGuard implements CanActivate{
  constructor(@Inject(DataSource) private db:DataSource){}
@@ -37,7 +38,7 @@ import {digest} from './staff';
   ]);
   return {contacts_week:week.n,contacts_fresh:week.fresh,payments_month_count:money.n,payments_month_irr:money.total_irr,refunds_month_count:refunds.n,refunds_month_irr:refunds.total_irr,upcoming_sessions:upcoming.n,academy_enrolments:academy.n,tuition_reviews_open:reviews.n,cancellations_open:cancels.n};}
  @Get('staff') @Header('Cache-Control','no-store') staff(){return this.db.query('SELECT id,username,role,active,refund_approver FROM staff_accounts ORDER BY role,username')}
- @Patch('staff/:id/active') @Header('Cache-Control','no-store') async setActive(@Param('id',ParseUUIDPipe) id:string,@Req() req:{staff:{id:string}},@Body() body:{active:boolean}){
+ @Patch('staff/:id/active') @Header('Cache-Control','no-store') async setActive(@Param('id',ParseUUIDPipe) id:string,@Req() req:{staff:{id:string}},@Body() body:{active:boolean}){await assertAuditable(this.db,'staff.access.change');
   if(typeof body?.active!=='boolean')throw new BadRequestException();if(req.staff.id===id)throw new ConflictException('Cannot change own account');
   const rows=await this.db.query("WITH u AS (UPDATE staff_accounts SET active=$2 WHERE id=$1 AND role<>'manager' RETURNING id) SELECT id FROM u",[id,body.active]);if(!rows.length)throw new NotFoundException();
   if(!body.active)await this.db.query('DELETE FROM staff_sessions WHERE staff_id=$1',[id]);return {ok:true};}

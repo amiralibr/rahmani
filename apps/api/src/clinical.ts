@@ -3,6 +3,7 @@ import {IsIn,IsUUID,Length} from 'class-validator';
 import {digest} from './staff';
 import {createCipheriv,createDecipheriv,randomBytes,randomUUID} from 'node:crypto';
 import {DataSource,MigrationInterface,QueryRunner} from 'typeorm';
+import {assertAuditable} from './audit-log';
 export class Clinical1795046400034 implements MigrationInterface{
  async up(q:QueryRunner){await q.query('CREATE SCHEMA IF NOT EXISTS clinical');
   await q.query(`CREATE TABLE clinical.records(id uuid PRIMARY KEY,slot_id uuid NOT NULL REFERENCES appointment_slots(id) ON DELETE RESTRICT,professional_id uuid NOT NULL REFERENCES staff_accounts(id),record_type text NOT NULL CHECK(record_type IN ('session','intake','note')),ciphertext text NOT NULL CHECK(char_length(ciphertext)<6000),created_at timestamptz NOT NULL DEFAULT now())`);
@@ -21,7 +22,7 @@ function decrypt(payload:string){const [a,b,c]=payload.split('.');if(!a||!b||!c)
   const req=ctx.switchToHttp().getRequest();const auth=req.headers.authorization;
   if(typeof auth!=='string'||!/^Bearer [a-f0-9]{64}$/.test(auth))throw new ForbiddenException();
   const [staff]=await this.db.query('SELECT a.id,a.role FROM staff_accounts a JOIN staff_sessions s ON s.staff_id=a.id WHERE a.active AND s.expires_at>now() AND s.token_hash=$1',[digest(auth.slice(7))]);
-  if(!staff)throw new ForbiddenException();req.staff=staff;
+  if(!staff)throw new ForbiddenException();if(!['specialist','manager','super_admin'].includes(staff.role))throw new ForbiddenException('Clinical records are restricted to clinical staff');req.staff=staff;
   const recordId=req.params?.id;const slotId=req.query?.slot_id||req.body?.slot_id;
   let resource:any;
   if(recordId) [resource]=await this.db.query('SELECT r.id,r.slot_id,q.client_id,r.professional_id FROM clinical.records r JOIN appointment_slots s ON s.id=r.slot_id LEFT JOIN booking_quotes q ON q.id=s.confirmed_quote WHERE r.id=$1',[recordId]);
@@ -42,16 +43,16 @@ function decrypt(payload:string){const [a,b,c]=payload.split('.');if(!a||!b||!c)
 class NewRecord{@IsUUID() slot_id!:string; @IsIn(['session','intake','note']) record_type!:string; @Length(1,4000) content!:string}
 class AddendumInput{@Length(1,4000) content!:string}
 @Controller('api/v1/clinical') @UseGuards(ClinicalGuard) export class ClinicalController{constructor(@Inject(DataSource) private db:DataSource){}
- @Post('records') @Header('Cache-Control','no-store') async create(@Body() b:NewRecord,@Req() req:{staff:{id:string}}){
+ @Post('records') @Header('Cache-Control','no-store') async create(@Body() b:NewRecord,@Req() req:{staff:{id:string}}){await assertAuditable(this.db,'clinical.record.create');
   const [slot]=await this.db.query('SELECT id FROM appointment_slots WHERE id=$1 AND confirmed_quote IS NOT NULL',[b.slot_id]);if(!slot)throw new ConflictException('Session not confirmed');
   const id=randomUUID();await this.db.transaction(async m=>{await m.query('INSERT INTO clinical.records(id,slot_id,professional_id,record_type,ciphertext) VALUES($1,$2,$3,$4,$5)',[id,b.slot_id,req.staff.id,b.record_type,encrypt(b.content)]);await m.query("INSERT INTO clinical.access_log(record_id,slot_id,actor,action) VALUES($1,$2,$3,'create')",[id,b.slot_id,req.staff.id])});return {id};}
  @Get('records') @Header('Cache-Control','no-store') async list(@Query('slot_id',ParseUUIDPipe) slot:string,@Req() req:{staff:{id:string}}){
   const rows=await this.db.query('SELECT id,record_type,created_at FROM clinical.records WHERE slot_id=$1 ORDER BY created_at',[slot]);
   return rows;}
- @Get('records/:id') @Header('Cache-Control','no-store') async read(@Param('id',ParseUUIDPipe) id:string){
+ @Get('records/:id') @Header('Cache-Control','no-store') async read(@Param('id',ParseUUIDPipe) id:string){await assertAuditable(this.db,'clinical.record.read');
   const [row]=await this.db.query('SELECT id,slot_id,record_type,ciphertext,created_at FROM clinical.records WHERE id=$1',[id]);if(!row)throw new NotFoundException();
   return {id:row.id,slot_id:row.slot_id,record_type:row.record_type,created_at:row.created_at,content:decrypt(row.ciphertext)};}
- @Post('records/:id/addenda') @Header('Cache-Control','no-store') async addendum(@Param('id',ParseUUIDPipe) id:string,@Body() b:AddendumInput,@Req() req:{staff:{id:string}}){
+ @Post('records/:id/addenda') @Header('Cache-Control','no-store') async addendum(@Param('id',ParseUUIDPipe) id:string,@Body() b:AddendumInput,@Req() req:{staff:{id:string}}){await assertAuditable(this.db,'clinical.addendum.create');
   const [record]=await this.db.query('SELECT id FROM clinical.records WHERE id=$1',[id]);if(!record)throw new NotFoundException();
   const [row]=await this.db.query('INSERT INTO clinical.addenda(id,record_id,author,body_ciphertext) VALUES($1,$2,$3,$4) RETURNING id,created_at',[randomUUID(),id,req.staff.id,encrypt(b.content)]);return row;
  }}

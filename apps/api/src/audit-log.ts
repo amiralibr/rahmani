@@ -1,4 +1,4 @@
-import {Inject,Injectable,Logger,NestMiddleware} from '@nestjs/common';
+import {Inject,Injectable,Logger,NestMiddleware,ServiceUnavailableException} from '@nestjs/common';
 import {DataSource} from 'typeorm';
 import {Request,Response,NextFunction} from 'express';
 
@@ -110,8 +110,12 @@ export class AuditTrailMiddleware implements NestMiddleware {
 /** Explicit helper for services that must fail closed before acting. */
 export async function assertAuditable(db: DataSource, action: string): Promise<void> {
   try {
-    await db.query('SELECT 1 FROM staff_audit_log LIMIT 0');
+    if (process.env.RAHMANI_AUDIT_FAIL === '1') throw new Error('audit trail forced down by RAHMANI_AUDIT_FAIL');
+    // A real write, not a read: a read probe passes on a table the server cannot
+    // insert into, which is exactly the case that must fail closed.
+    await db.query('INSERT INTO staff_audit_log(action,method,path,status_code,redacted) VALUES($1,$2,$3,0,true)',[action,'PROBE','/audit-probe']);
   } catch {
-    throw new Error(`AUDIT_UNAVAILABLE: refusing "${action}" because the audit trail is not writable`);
+    // 503, not 500: the request is valid but the trail is down, so the action must not happen.
+    throw new ServiceUnavailableException(`AUDIT_UNAVAILABLE: refusing "${action}" because the audit trail is not writable`);
   }
 }

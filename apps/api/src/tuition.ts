@@ -1,6 +1,7 @@
 import {BadGatewayException,BadRequestException,Body,ConflictException,Controller,Get,Header,Inject,NotFoundException,Param,Patch,Query,Redirect,Req,ServiceUnavailableException,UseGuards} from '@nestjs/common';
 import {IsIn} from 'class-validator';
 import {ReceptionGuard} from './reception';
+import {assertAuditable} from './audit-log';
 import {DataSource,MigrationInterface,QueryRunner} from 'typeorm';
 import {gateway,paymentEnabled,startPay} from './payments';
 export const tuitionEnabled=()=>process.env.ACADEMY_CHECKOUT==='enabled'&&paymentEnabled();
@@ -31,7 +32,7 @@ export function resolveReview(db:DataSource,authority:string,staff:string,outcom
 class tuitionOutcome{@IsIn(['admitted','rejected']) outcome!:'admitted'|'rejected'}
 @UseGuards(ReceptionGuard) @Controller('api/v1/academy/tuition-reviews') export class TuitionReviewsController{constructor(@Inject(DataSource) private db:DataSource){}
  @Get() @Header('Cache-Control','no-store') list(@Query('resolved') r='false'){if(!/^(true|false)$/.test(r))throw new BadRequestException();return reviewList(this.db,r==='true')}
- @Patch(':authority/claim') claim(@Param('authority') a:string,@Req() req:{staff:{id:string}}){return claimReview(this.db,a,req.staff.id)}
- @Patch(':authority/outcome') resolve(@Param('authority') a:string,@Body() b:tuitionOutcome,@Req() req:{staff:{id:string}}){return resolveReview(this.db,a,req.staff.id,b.outcome)}
+ @Patch(':authority/claim') async claim(@Param('authority') a:string,@Req() req:{staff:{id:string}}){await assertAuditable(this.db,'tuition.payment.claim');return claimReview(this.db,a,req.staff.id)}
+ @Patch(':authority/outcome') async resolve(@Param('authority') a:string,@Body() b:tuitionOutcome,@Req() req:{staff:{id:string}}){await assertAuditable(this.db,'tuition.payment.outcome');return resolveReview(this.db,a,req.staff.id,b.outcome)}
 }
 @Controller('api/v1/academy-payments') export class TuitionController{constructor(@Inject(DataSource) private db:DataSource){} @Get('return') @Header('Cache-Control','no-store') @Redirect('/account/',303) async callback(@Query('Authority') a:string,@Query('Status') s:string){if(s==='OK')await verifyTuition(this.db,a);return {url:'/account/'}}}
