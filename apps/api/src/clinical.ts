@@ -27,7 +27,10 @@ function decrypt(payload:string){const [a,b,c]=payload.split('.');if(!a||!b||!c)
   let resource:any;
   if(recordId) [resource]=await this.db.query('SELECT r.id,r.slot_id,q.client_id,r.professional_id FROM clinical.records r JOIN appointment_slots s ON s.id=r.slot_id LEFT JOIN booking_quotes q ON q.id=s.confirmed_quote WHERE r.id=$1',[recordId]);
   else if(slotId) [resource]=await this.db.query('SELECT s.id AS slot_id,q.client_id FROM appointment_slots s LEFT JOIN booking_quotes q ON q.id=s.confirmed_quote WHERE s.id=$1',[slotId]);
+  // The record/slot must exist before anything else: a missing one is a 404, never a 500.
   if(!resource)throw new NotFoundException();
+  // A confirmed booking is required to derive the owning client; without it the resource is not reachable.
+  if(!resource.client_id)throw new NotFoundException();
   const emergency=String(req.query?.emergency||req.headers['x-clinical-emergency']||'')==='true';
   if(emergency){
    const reason=String(req.query?.reason||req.headers['x-clinical-reason']||'').trim();
@@ -38,19 +41,32 @@ function decrypt(payload:string){const [a,b,c]=payload.split('.');if(!a||!b||!c)
   if(staff.role!=='specialist')throw new ForbiddenException();
   const [assignment]=await this.db.query('SELECT id FROM client_assignments WHERE client_id=$1 AND specialist_id=$2 AND ended_at IS NULL',[resource.client_id,staff.id]);
   if(!assignment)throw new ForbiddenException();
-  await this.db.query('INSERT INTO clinical.access_log(record_id,slot_id,actor,action) VALUES($1,$2,$3,$4)',[resource.id||null,resource.slot_id,staff.id,recordId?'read':'list']);return true;
+  try{await this.db.query('INSERT INTO clinical.access_log(record_id,slot_id,actor,action) VALUES($1,$2,$3,$4)',[resource.id||null,resource.slot_id,staff.id,recordId?'read':'list']);}catch{throw new ServiceUnavailableException('CLINICAL_ACCESS_LOG_UNAVAILABLE');}return true;
  }}
 class NewRecord{@IsUUID() slot_id!:string; @IsIn(['session','intake','note']) record_type!:string; @Length(1,4000) content!:string}
 class AddendumInput{@Length(1,4000) content!:string}
 @Controller('api/v1/clinical') @UseGuards(ClinicalGuard) export class ClinicalController{constructor(@Inject(DataSource) private db:DataSource){}
+ private async queryWithRetry(sql:string,params:unknown[]):Promise<any[]>{
+  try{return await this.db.query(sql,params);}
+  catch(e:any){
+   // A dropped pooled connection on the first request after boot is transient: retry once.
+   if(e?.code==='ECONNRESET'||/ECONNRESET|Connection terminated/i.test(String(e?.message))){
+    try{return await this.db.query(sql,params);}
+    catch(e2:any){if(e2?.code==='ECONNRESET')throw new ServiceUnavailableException('CLINICAL_DB_UNAVAILABLE');throw e2;}
+   }
+   throw e;
+  }
+ }
  @Post('records') @Header('Cache-Control','no-store') async create(@Body() b:NewRecord,@Req() req:{staff:{id:string}}){await assertAuditable(this.db,'clinical.record.create');
   const [slot]=await this.db.query('SELECT id FROM appointment_slots WHERE id=$1 AND confirmed_quote IS NOT NULL',[b.slot_id]);if(!slot)throw new ConflictException('Session not confirmed');
   const id=randomUUID();await this.db.transaction(async m=>{await m.query('INSERT INTO clinical.records(id,slot_id,professional_id,record_type,ciphertext) VALUES($1,$2,$3,$4,$5)',[id,b.slot_id,req.staff.id,b.record_type,encrypt(b.content)]);await m.query("INSERT INTO clinical.access_log(record_id,slot_id,actor,action) VALUES($1,$2,$3,'create')",[id,b.slot_id,req.staff.id])});return {id};}
  @Get('records') @Header('Cache-Control','no-store') async list(@Query('slot_id',ParseUUIDPipe) slot:string,@Req() req:{staff:{id:string}}){
   const rows=await this.db.query('SELECT id,record_type,created_at FROM clinical.records WHERE slot_id=$1 ORDER BY created_at',[slot]);
   return rows;}
- @Get('records/:id') @Header('Cache-Control','no-store') async read(@Param('id',ParseUUIDPipe) id:string){const found=await this.db.query('SELECT 1 FROM clinical.records WHERE id=$1',[id]);if(!found.length)throw new NotFoundException();await assertAuditable(this.db,'clinical.record.read');
-  const rows=await this.db.query('SELECT id,slot_id,record_type,ciphertext,created_at FROM clinical.records WHERE id=$1',[id]);if(!rows.length)throw new NotFoundException();const row=rows[0];
+ // One query, then the audit gate: a record that does not exist is a 404 and never touches the trail.
+ @Get('records/:id') @Header('Cache-Control','no-store') async read(@Param('id',ParseUUIDPipe) id:string){
+  const rows=await this.queryWithRetry('SELECT id,slot_id,record_type,ciphertext,created_at FROM clinical.records WHERE id=$1',[id]);if(!rows.length)throw new NotFoundException();const row=rows[0];
+  await assertAuditable(this.db,'clinical.record.read');
   return {id:row.id,slot_id:row.slot_id,record_type:row.record_type,created_at:row.created_at,content:decrypt(row.ciphertext)};}
  @Post('records/:id/addenda') @Header('Cache-Control','no-store') async addendum(@Param('id',ParseUUIDPipe) id:string,@Body() b:AddendumInput,@Req() req:{staff:{id:string}}){await assertAuditable(this.db,'clinical.addendum.create');
   const [record]=await this.db.query('SELECT id FROM clinical.records WHERE id=$1',[id]);if(!record)throw new NotFoundException();

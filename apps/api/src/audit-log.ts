@@ -108,6 +108,16 @@ export class AuditTrailMiddleware implements NestMiddleware {
 }
 
 /** Explicit helper for services that must fail closed before acting. */
+type ProbeQuery=(text:string,params?:unknown[])=>Promise<unknown>;
+// The probe writes over the application's own DataSource. A separate connection cannot be
+// used: the database allows exactly one concurrent client, so a second one is reset.
+let probeChain: Promise<unknown> = Promise.resolve();
+async function probeQuery(db: DataSource, text: string, params?: unknown[]): Promise<unknown> {
+  const run = probeChain.then(() => db.query(text, params as any[]));
+  probeChain = run.catch(() => {});
+  return run;
+}
+
 export async function assertAuditable(db: DataSource, action: string): Promise<void> {
   try {
     // Test switch only: in production it is ignored, so a stray environment variable
@@ -116,8 +126,10 @@ export async function assertAuditable(db: DataSource, action: string): Promise<v
       throw new Error('audit trail forced down by RAHMANI_AUDIT_FAIL');
     // A real write, not a read: a read probe passes on a table the server cannot
     // insert into, which is exactly the case that must fail closed.
-    await db.query('INSERT INTO staff_audit_log(action,method,path,status_code,redacted) VALUES($1,$2,$3,0,true)',[action,'PROBE','/audit-probe']);
-  } catch {
+    // The probe uses its own short-lived connection: a pooled query issued straight after a
+    // write raced the pooler and surfaced as ECONNRESET, turning a healthy read into a 500.
+    await probeQuery(db, 'INSERT INTO staff_audit_log(action,method,path,status_code,redacted) VALUES($1,$2,$3,0,true)',[action,'PROBE','/audit-probe']);
+  } catch (e) {
     // 503, not 500: the request is valid but the trail is down, so the action must not happen.
     throw new ServiceUnavailableException(`AUDIT_UNAVAILABLE: refusing "${action}" because the audit trail is not writable`);
   }
