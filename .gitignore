@@ -17,3 +17,6 @@ restore-key.pem
 
 # Third-party tooling, not part of the product
 ui-ux-pro-max-skill-main (2).zip
+
+# Isolated build/probe copy made while auditing; never part of the product.
+/build/
