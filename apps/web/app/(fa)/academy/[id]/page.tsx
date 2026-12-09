@@ -12,5 +12,5 @@ export async function generateStaticParams(){
   for(const e of entries) if(e.kind==='course') ids.add(e.slug);
   return [...ids].map(id=>({id}));
 }
-export async function generateMetadata({params}:{params:Promise<{id:string}>}){const {id}=await params;return {title:"دورهٔ آکادمی | آکادمی رحمانی",description:"دوره‌های آموزشی آکادمی رحمانی، مؤسسهٔ آرامش بادصبا.",alternates:{canonical:"/academy/"+id+"/",languages:{fa:"/academy/"+id+"/",en:"/en/academy/"+id+"/"}}}}
+export async function generateMetadata({params}:{params:Promise<{id:string}>}){const {id}=await params;return {title:"دورهٔ آکادمی | آکادمی آرامش بادصبا",description:"دوره‌های آموزشی آکادمی آرامش بادصبا، مؤسسهٔ آرامش بادصبا.",alternates:{canonical:"/academy/"+id+"/",languages:{fa:"/academy/"+id+"/",en:"/en/academy/"+id+"/"}}}}
 export default async function Page({params}:{params:Promise<{id:string}>}){const {id}=await params;if(!await cmsEntryIsPublic('course',id))notFound();return <Academy en={false} id={id}/>;}

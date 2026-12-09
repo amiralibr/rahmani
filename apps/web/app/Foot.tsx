@@ -13,7 +13,7 @@ export default function Foot({en,switchHref}:{en:boolean;switchHref?:string}){
     <div className="wrap foot-grid">
       <div className="foot-col foot-brand-col">
         <div className="foot-brand">
-          <InstituteLogo/>
+          <span className="foot-logo-plate"><InstituteLogo/></span>
           <div>
             <strong>{t('مؤسسه روان‌شناسی آموزشی و خدمات تحصیلی آرامش بادصبا','Aramesh Badsaba Educational Psychology & Academic Services Institute')}</strong>
             <small>{t('دکتر ابوالفضل رحمانی · روان‌شناس و مدرس دانشگاه','Dr. Abolfazl Rahmani · Psychologist & University Lecturer')}</small>

@@ -22,7 +22,7 @@ function decrypt(payload:string){const [a,b,c]=payload.split('.');if(!a||!b||!c)
   const req=ctx.switchToHttp().getRequest();const auth=req.headers.authorization;
   if(typeof auth!=='string'||!/^Bearer [a-f0-9]{64}$/.test(auth))throw new ForbiddenException();
   const [staff]=await this.db.query('SELECT a.id,a.role FROM staff_accounts a JOIN staff_sessions s ON s.staff_id=a.id WHERE a.active AND s.expires_at>now() AND s.token_hash=$1',[digest(auth.slice(7))]);
-  if(!staff)throw new ForbiddenException();if(!['specialist','manager','super_admin'].includes(staff.role))throw new ForbiddenException('Clinical records are restricted to clinical staff');req.staff=staff;
+  if(!staff)throw new ForbiddenException();if(!['specialist','manager','super_admin','senior_supervisor'].includes(staff.role))throw new ForbiddenException('Clinical records are restricted to clinical staff');req.staff=staff;
   const recordId=req.params?.id;const slotId=req.query?.slot_id||req.body?.slot_id;
   let resource:any;
   if(recordId) [resource]=await this.db.query('SELECT r.id,r.slot_id,q.client_id,r.professional_id FROM clinical.records r JOIN appointment_slots s ON s.id=r.slot_id LEFT JOIN booking_quotes q ON q.id=s.confirmed_quote WHERE r.id=$1',[recordId]);
@@ -67,8 +67,26 @@ class AddendumInput{@Length(1,4000) content!:string}
  @Get('records/:id') @Header('Cache-Control','no-store') async read(@Param('id',ParseUUIDPipe) id:string){
   const rows=await this.queryWithRetry('SELECT id,slot_id,record_type,ciphertext,created_at FROM clinical.records WHERE id=$1',[id]);if(!rows.length)throw new NotFoundException();const row=rows[0];
   await assertAuditable(this.db,'clinical.record.read');
-  return {id:row.id,slot_id:row.slot_id,record_type:row.record_type,created_at:row.created_at,content:decrypt(row.ciphertext)};}
+  const addendaRows=await this.queryWithRetry('SELECT id,body_ciphertext,created_at FROM clinical.addenda WHERE record_id=$1 ORDER BY created_at',[id]);
+  const addenda=addendaRows.map((a:any)=>({id:a.id,created_at:a.created_at,content:decrypt(a.body_ciphertext)}));
+  return {id:row.id,slot_id:row.slot_id,record_type:row.record_type,created_at:row.created_at,content:decrypt(row.ciphertext),addenda};}
  @Post('records/:id/addenda') @Header('Cache-Control','no-store') async addendum(@Param('id',ParseUUIDPipe) id:string,@Body() b:AddendumInput,@Req() req:{staff:{id:string}}){await assertAuditable(this.db,'clinical.addendum.create');
   const [record]=await this.db.query('SELECT id FROM clinical.records WHERE id=$1',[id]);if(!record)throw new NotFoundException();
   const [row]=await this.db.query('INSERT INTO clinical.addenda(id,record_id,author,body_ciphertext) VALUES($1,$2,$3,$4) RETURNING id,created_at',[randomUUID(),id,req.staff.id,encrypt(b.content)]);return row;
  }}
+
+export class ClinicalCiphertextLimit1795046400047 implements MigrationInterface{
+ async up(q:QueryRunner){
+  await q.query(`DO $$ DECLARE c text; BEGIN
+   FOR c IN SELECT con.conname FROM pg_constraint con JOIN pg_class cl ON cl.oid=con.conrelid JOIN pg_namespace n ON n.oid=cl.relnamespace WHERE n.nspname='clinical' AND cl.relname='records' AND con.contype='c' AND pg_get_constraintdef(con.oid) LIKE '%ciphertext%' LOOP
+    EXECUTE format('ALTER TABLE clinical.records DROP CONSTRAINT %I', c);
+   END LOOP;
+   FOR c IN SELECT con.conname FROM pg_constraint con JOIN pg_class cl ON cl.oid=con.conrelid JOIN pg_namespace n ON n.oid=cl.relnamespace WHERE n.nspname='clinical' AND cl.relname='addenda' AND con.contype='c' AND pg_get_constraintdef(con.oid) LIKE '%body_ciphertext%' LOOP
+    EXECUTE format('ALTER TABLE clinical.addenda DROP CONSTRAINT %I', c);
+   END LOOP;
+  END $$`);
+  await q.query('ALTER TABLE clinical.records ADD CONSTRAINT clinical_records_ciphertext_len CHECK(char_length(ciphertext)<24000)');
+  await q.query('ALTER TABLE clinical.addenda ADD CONSTRAINT clinical_addenda_ciphertext_len CHECK(char_length(body_ciphertext)<24000)');
+ }
+ async down():Promise<never>{throw new Error('ClinicalCiphertextLimit1795046400047 is forward-only');}
+}

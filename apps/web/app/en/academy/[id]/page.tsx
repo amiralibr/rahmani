@@ -12,5 +12,5 @@ export async function generateStaticParams(){
   for(const e of entries) if(e.kind==='course') ids.add(e.slug);
   return [...ids].map(id=>({id}));
 }
-export async function generateMetadata({params}:{params:Promise<{id:string}>}){const {id}=await params;return {title:"Academy course | Rahmani Academy",description:"Courses from Rahmani Academy, Aramesh Badsaba Institute.",alternates:{canonical:"/en/academy/"+id+"/",languages:{fa:"/academy/"+id+"/",en:"/en/academy/"+id+"/"}}}}
+export async function generateMetadata({params}:{params:Promise<{id:string}>}){const {id}=await params;return {title:"Academy course | Aramesh Badsaba Academy",description:"Courses from Aramesh Badsaba Academy, Aramesh Badsaba Institute.",alternates:{canonical:"/en/academy/"+id+"/",languages:{fa:"/academy/"+id+"/",en:"/en/academy/"+id+"/"}}}}
 export default async function Page({params}:{params:Promise<{id:string}>}){const {id}=await params;if(!await cmsEntryIsPublic('course',id))notFound();return <Academy en={true} id={id}/>;}

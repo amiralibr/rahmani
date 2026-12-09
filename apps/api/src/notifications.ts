@@ -1,3 +1,35 @@
+import * as net from 'node:net';
+import * as tls from 'node:tls';
+
+async function sendSmtpEmail(to:string,subject:string,text:string){
+ const host=process.env.SMTP_HOST, port=Number(process.env.SMTP_PORT||465), user=process.env.SMTP_USER||'', pass=process.env.SMTP_PASS||'', from=process.env.SMTP_FROM||user;
+ if(!host||!from)throw new Error('SMTP is not configured (SMTP_HOST / SMTP_FROM)');
+ const useTls=process.env.SMTP_SECURE!=='false'&&(port===465||process.env.SMTP_SECURE==='true');
+ const safeAddr=(s:string)=>{if(/[\r\n<>]/.test(s))throw new Error('Invalid email address');return s.trim();};
+ const fromAddr=safeAddr(from), toAddr=safeAddr(to);
+ await new Promise<void>((resolve,reject)=>{
+  const sock:net.Socket=useTls?tls.connect({host,port,servername:host,timeout:8000}):net.createConnection({host,port,timeout:8000});
+  let buf='', step=0;
+  const cmds:string[]=[`EHLO ${(process.env.PUBLIC_ORIGIN||'saba-aramesh.ir').replace(/^https?:\/\//,'').split('/')[0]}`];
+  if(user&&pass){cmds.push('AUTH LOGIN',Buffer.from(user).toString('base64'),Buffer.from(pass).toString('base64'));}
+  const msg=`From: <${fromAddr}>\r\nTo: <${toAddr}>\r\nSubject: ${subject.replace(/[\r\n]+/g,' ')}\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n${text.replace(/^\./gm,'..')}\r\n.`;
+  cmds.push(`MAIL FROM:<${fromAddr}>`,`RCPT TO:<${toAddr}>`,'DATA',msg,'QUIT');
+  const fail=(e:Error)=>{try{sock.destroy()}catch{}reject(e)};
+  sock.on('error',fail);sock.on('timeout',()=>fail(new Error('SMTP timeout')));
+  sock.on('data',(chunk:Buffer|string)=>{
+   buf+=typeof chunk==='string'?chunk:chunk.toString('utf8');
+   const lines=buf.split(/\r?\n/);buf=lines.pop()||'';
+   for(const line of lines){
+    if(!/^\d{3} /.test(line))continue;
+    const code=Number(line.slice(0,3));
+    if(code>=400)return fail(new Error('SMTP error: '+line));
+    if(step>=cmds.length){sock.end();return resolve();}
+    sock.write(cmds[step++]+'\r\n');
+   }
+  });
+ });
+}
+
 import {Injectable,Logger,OnModuleDestroy,OnModuleInit} from '@nestjs/common';
 import {DataSource} from 'typeorm';import {syncSpecialistSettlements} from './finance-advanced';
 
@@ -14,6 +46,16 @@ export interface NotificationProvider {sendSms(message:NotificationMessage):Prom
  private async send(kind:'sms'|'email',m:NotificationMessage){
   if(process.env.NODE_ENV!=='production'||process.env.NOTIFICATION_MODE==='mock')return kind==='sms'?this.mock.sendSms(m):this.mock.sendEmail(m);
   if(kind==='sms'&&process.env.SMS_PROVIDER==='smsir'&&process.env.SMSIR_API_KEY)return new SmsIrProvider().sendSms(m);
+  if(kind==='email'&&process.env.EMAIL_API_URL&&process.env.EMAIL_API_TOKEN){
+   const r=await fetch(process.env.EMAIL_API_URL,{method:'POST',headers:{'content-type':'application/json',authorization:`Bearer ${process.env.EMAIL_API_TOKEN}`},body:JSON.stringify(m),redirect:'error',signal:AbortSignal.timeout(8000)});
+   if(!r.ok)throw new Error(`Email API returned ${r.status}`);
+   return;
+  }
+  if(kind==='email'&&process.env.SMTP_HOST){
+   const subject=String(m.data?.subject||`Aramesh Badsaba Institute — ${m.template}`);
+   const body=String(m.data?.text||JSON.stringify(m.data||{}));
+   return sendSmtpEmail(m.to,subject,body);
+  }
   const endpoint=process.env.NOTIFICATION_API_URL,token=process.env.NOTIFICATION_API_TOKEN;
   if(!endpoint||!token)throw new Error('Notification provider is not configured');
   const response=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json',authorization:`Bearer ${token}`},body:JSON.stringify({kind,...m}),redirect:'error',signal:AbortSignal.timeout(8000)});

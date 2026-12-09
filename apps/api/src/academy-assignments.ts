@@ -1,16 +1,6 @@
 import {BadRequestException,Body,CanActivate,ConflictException,Controller,ExecutionContext,ForbiddenException,Get,Header,Inject,Injectable,NotFoundException,Param,ParseUUIDPipe,Patch,Post,Query,Req,UseGuards} from '@nestjs/common';
 import {DataSource,QueryRunner} from 'typeorm';
-import {createCipheriv,createHash,randomBytes,randomUUID,scryptSync} from 'node:crypto';
-import {mfaKey} from './mfa';
-
-/** Seal a TOTP secret exactly as the enrolment flow does, so a seeded account can sign in. */
-function sealMfaSecret(username: string, base32: string): Buffer {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', mfaKey(), iv);
-  cipher.setAAD(Buffer.from(username));
-  const encrypted = Buffer.concat([cipher.update(base32, 'ascii'), cipher.final()]);
-  return Buffer.concat([iv, cipher.getAuthTag(), encrypted]);
-}
+import {randomUUID} from 'node:crypto';
 import {assertAuditable} from './audit-log';
 import {digest} from './staff';
 

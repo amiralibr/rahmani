@@ -21,7 +21,7 @@ export class ReceptionController {
  constructor(@Inject(DataSource) private db:DataSource){}
  @Get() @Header('Cache-Control','no-store') async list(@Query('status') status='new',@Query('page') page='0'){
  if(!states.includes(status)||!/^\d{1,6}$/.test(page))throw new BadRequestException();
- const rows=await this.db.query('SELECT id,email,topic,locale,created_at,status FROM contact_requests WHERE status=$1 ORDER BY created_at DESC,id DESC LIMIT 21 OFFSET $2',[status,Number(page)*20]);return {items:rows.slice(0,20),more:rows.length>20};}
+ const rows=await this.db.query('SELECT r.id,r.email,r.topic,r.locale,r.created_at,r.status,r.assigned_to,a.username AS assigned_username,r.lead_category,r.next_followup_at,(SELECT count(*)::int FROM contact_followups f WHERE f.request_id=r.id) AS followup_count FROM contact_requests r LEFT JOIN staff_accounts a ON a.id=r.assigned_to WHERE r.status=$1 ORDER BY r.created_at DESC,r.id DESC LIMIT 21 OFFSET $2',[status,Number(page)*20]);return {items:rows.slice(0,20),more:rows.length>20};}
  @Get('report') @Header('Cache-Control','no-store') report(){return receptionReport(this.db);}
  @Get(':id/history') @Header('Cache-Control','no-store') async history(@Param('id',ParseUUIDPipe) id:string){
    return this.db.query('SELECT e.kind,e.previous,e.status,e.at,a.username AS actor FROM contact_status_events e LEFT JOIN staff_accounts a ON a.id=e.actor_id WHERE e.request_id=$1 ORDER BY e.id DESC LIMIT 50',[id]);

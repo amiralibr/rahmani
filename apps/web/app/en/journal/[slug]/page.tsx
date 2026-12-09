@@ -12,5 +12,5 @@ export async function generateStaticParams(){
   for(const e of entries) if(e.kind==='article') slugs.add(e.slug);
   return [...slugs].map(slug=>({slug}));
 }
-export async function generateMetadata({params}:{params:Promise<{slug:string}>}){const {slug}=await params;return {title:"Journal article | Rahmani Centre",description:"An educational article from the Rahmani Centre journal.",alternates:{canonical:"/en/journal/"+slug+"/",languages:{fa:"/journal/"+slug+"/",en:"/en/journal/"+slug+"/"}}}}
+export async function generateMetadata({params}:{params:Promise<{slug:string}>}){const {slug}=await params;return {title:"Journal article | Aramesh Badsaba Institute",description:"An educational article from the Aramesh Badsaba Institute journal.",alternates:{canonical:"/en/journal/"+slug+"/",languages:{fa:"/journal/"+slug+"/",en:"/en/journal/"+slug+"/"}}}}
 export default async function Page({params}:{params:Promise<{slug:string}>}){const {slug}=await params;if(!await cmsEntryIsPublic('article',slug))notFound();return <Journal en={true} slug={slug}/>;}
