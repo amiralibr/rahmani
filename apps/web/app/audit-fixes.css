@@ -1,0 +1,140 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Audit fixes: header (EN/LTR + phone widths), logo, contrast,
+   touch targets, hero copy separation, mobile header height.
+   Loaded after globals.css and ux-polish.css so it can correct them.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Header: never overlap, never three-line brand ───────────────── */
+.bar{flex-wrap:nowrap;min-width:0}
+.bar>.brand{min-width:0;flex:0 1 auto;overflow:visible}
+.bar>.brand>span{min-width:0;overflow:visible;flex:0 0 auto}
+.bar>.brand small{
+  /* The English institute name is long: keep it on one line and clip it
+     gracefully instead of wrapping the brand into three lines. */
+  display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.bar>.nav-desktop{min-width:0;overflow:hidden;flex:1 1 auto}
+.bar>.nav-desktop a{flex:none}
+.bar-actions{min-width:0;flex:0 0 auto;margin-inline-start:auto}
+.phone-link{min-width:0;max-width:100%}
+/* Below 1180px the drawer replaces the inline nav, so the brand gets room back. */
+@media(max-width:1180px){
+  .bar>.brand{flex:1 1 auto}
+  .bar>.brand small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+/* Keep the phone number readable down to 320px: never hide it behind an icon. */
+@media(max-width:640px){
+  .bar{flex-wrap:wrap;row-gap:8px;padding-block:10px;min-height:0}
+  .bar>.brand{width:100%;flex:1 1 100%;align-items:center;gap:10px}
+  .bar>.brand .institute-logo{width:40px;height:40px;flex:0 0 40px}
+  .bar>.brand>span{font-size:15.5px;line-height:1.35}
+  .bar>.brand small{font-size:10.5px}
+  .bar-actions{width:100%;flex:1 1 100%;flex-wrap:nowrap;gap:6px;justify-content:space-between}
+  .bar-actions .phone-link{flex:0 1 auto;font-size:12px;padding:6px 8px;gap:4px}
+  .bar-actions .phone-label{display:inline}
+  .bar-actions .solid.small{flex:0 0 auto;margin-inline-start:0;font-size:12px;padding:7px 10px}
+  .bar-actions .lang{flex:0 0 auto;font-size:12px;padding:6px 8px}
+  .bar-actions .nav-drawer{flex:0 0 auto}
+  .bar-actions .nav-drawer>summary{min-height:38px;padding:6px 10px;font-size:12px}
+  .portal-link{flex:0 0 auto}
+}
+@media(max-width:400px){
+  /* Was: .phone-label hidden — the number disappeared entirely. Keep it. */
+  .bar-actions .phone-link span.phone-label{display:inline}
+  .bar-actions .phone-link{font-size:11.5px;padding:5px 6px}
+  .bar-actions .portal-link span{display:none}
+}
+
+/* ── 2. Logo: show the whole mark, never crop its lettering ─────────── */
+.institute-logo.compact{width:auto;height:46px;max-width:120px;object-fit:contain;object-position:center;flex:none}
+@media(max-width:640px){.institute-logo.compact{height:40px;max-width:104px}}
+.institute-avatar .institute-logo{width:100%;max-width:100%;height:auto;object-fit:contain}
+
+/* ── 3. Contrast: small text was below AA on the light surfaces ─────── */
+.brand small{color:#3f5768}                /* was #526b7b at 11.5px */
+.eyebrow{color:var(--brand-primary-strong);font-size:13px} /* was #2677A2 at 12.5px */
+nav a{color:var(--pine-900)}                /* #124B70 — was #2677A2 */
+.nav-desktop a{font-size:14px}
+.card-modes{color:#12406b}
+.foot-contact a,.foot .foot-col a{color:#d6e2d2}   /* was #b7c9b2 / #cfdcc7 */
+.foot-note{color:#c3d2be}
+.foot-base small{color:#b9cbb4}
+.foot .foot-col strong{color:#f0c86a}       /* warm on dark pine */
+
+/* ── 4. Touch targets: 44px minimum on links used with a thumb ──────── */
+.foot .foot-col a{min-height:44px}
+.foot-contact a{min-height:44px}
+.faq-more li a{min-height:44px}
+.drawer-nav a{min-height:46px}
+.portal-link,.nav-drawer>summary{min-height:44px}
+
+/* ── 5. Hero caption: the two lines must not run together in English ── */
+figcaption span{display:flex;flex-direction:column;gap:2px;line-height:1.45}
+figcaption small{display:block}
+[dir=ltr] figcaption>span{text-align:start}
+
+/* ── 6. Empty state vs. error: an empty list is not an error ────────── */
+.empty-state[data-state="error"]{border-style:solid;border-color:#e3b4b0;background:#fff4f3;color:#761f1f}
+.empty-state[data-state="empty"]{border-color:var(--line-strong);background:var(--tint-2);color:#3f5768}
+.empty-state[data-state="loading"]{border-color:var(--line);background:#f8faf7;color:#3f5768}
+
+/* ── 7. Phone header: three compact rows instead of five (320–640px) ──
+   ux-polish.css stacked the actions into 3 rows (206px of header). A single
+   row of four 44px controls plus the booking button is both shorter and
+   easier to reach with a thumb. */
+@media(max-width:640px){
+  .bar{row-gap:6px}
+  .bar-actions{
+    display:flex;flex-wrap:nowrap;align-items:stretch;
+    gap:5px;justify-content:space-between;
+  }
+  .bar-actions>*{flex:1 1 0;min-width:0;justify-content:center;padding-inline:5px}
+  .bar-actions .solid.small{flex:0 0 auto;padding-inline:12px}
+  .bar-actions .phone-link,
+  .bar-actions .lang,
+  .bar-actions .portal-link,
+  .bar-actions .nav-drawer>summary,
+  .bar-actions .solid.small{min-height:44px;height:44px;font-size:11.5px}
+  .bar-actions .phone-link span.phone-label{display:none}
+  .portal-link span{display:none}
+  .drawer-nav{inset-inline-start:0;inset-inline-end:auto}
+}
+@media(max-width:360px){
+  .bar-actions{gap:4px}
+  .bar-actions .solid.small{font-size:11px;padding-inline:9px}
+  .bar-actions .phone-link{font-size:10.5px}
+}
+
+/* ── 8. Desktop header: fit brand + 8 nav items + actions in one row ──
+   Measured in Chrome at 1181–1920px. Before this block the English brand
+   (long institute name) pushed the nav under the action buttons: the last
+   link overlapped 'Client area' and 'Home' sat outside the nav box. The bar
+   is now brand | nav | actions with fixed gaps, the brand capped, and every
+   label sized so all 8 items stay visible without horizontal scrolling. */
+@media(min-width:1181px){
+  .bar{gap:8px}
+  .bar>.brand{flex:0 0 auto;max-width:250px;overflow:visible}
+  .bar>.brand>span{white-space:nowrap;overflow:visible}
+  .bar>.nav-desktop{flex:0 0 auto;min-width:0;gap:4px;justify-content:flex-start;overflow:visible;flex-wrap:nowrap}
+  .bar>.nav-desktop a{flex:none;font-size:13px;padding-inline:2px;white-space:nowrap}
+  .bar-actions{flex:0 0 auto;margin-inline-start:0}
+  html[lang="en"] .nav-desktop a{font-size:12px}
+  html[lang="en"] .bar>.brand small{max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  html[lang="en"] .phone-link{font-size:12px}
+}
+@media(min-width:1441px){
+  .bar{gap:14px}
+  .bar>.brand{max-width:340px}
+  .bar>.nav-desktop{gap:10px}
+  .bar>.nav-desktop a{font-size:13.5px;padding-inline:4px}
+  html[lang="en"] .nav-desktop a{font-size:13px}
+  html[lang="en"] .bar>.brand small{max-width:260px}
+}
+
+/* Persian layout: the bar is RTL, so the action buttons sit on the visual
+   left and the nav on the right. Checking "last link right of actions.left"
+   is meaningless there — compare the nearest edges instead: the nav must end
+   before the action block begins on the inline axis. */
+@media(min-width:1181px){
+  html[lang="fa"] .bar>.nav-desktop{justify-content:flex-start;flex-wrap:nowrap}
+}

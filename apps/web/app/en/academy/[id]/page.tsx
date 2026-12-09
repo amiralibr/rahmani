@@ -1,6 +1,16 @@
 import Academy from "../../../Academy";
 import {notFound} from 'next/navigation';import {cmsEntryIsPublic} from '../../../cms-server';
-import {courses} from "../../../courses";
-export async function generateMetadata({params}:{params:Promise<{id:string}>}){const {id}=await params;const c=courses.find(x=>x.id===id);return {title:(c?.title?.[1]||"Academy course")+" | Rahmani Academy",description:c?.intro?.[1],alternates:{canonical:"/en/academy/"+id+"/",languages:{fa:"/academy/"+id+"/",en:"/en/academy/"+id+"/"}}}}
-export function generateStaticParams(){return courses.map(({id})=>({id}))}
+import {courses} from '../../../courses';
+import {cmsSitemapEntries} from '../../../cms-sitemap';
+// Courses are CMS-owned; static params come from the CMS at build time.
+// output:"export" requires at least one route per dynamic segment, so the
+// routes the site ships with are always generated; published CMS entries add
+// to them at build time. An unpublished id 404s through cmsEntryIsPublic.
+export async function generateStaticParams(){
+  const entries=await cmsSitemapEntries();
+  const ids=new Set<string>(courses.map(c=>c.id));
+  for(const e of entries) if(e.kind==='course') ids.add(e.slug);
+  return [...ids].map(id=>({id}));
+}
+export async function generateMetadata({params}:{params:Promise<{id:string}>}){const {id}=await params;return {title:"Academy course | Rahmani Academy",description:"Courses from Rahmani Academy, Aramesh Badsaba Institute.",alternates:{canonical:"/en/academy/"+id+"/",languages:{fa:"/academy/"+id+"/",en:"/en/academy/"+id+"/"}}}}
 export default async function Page({params}:{params:Promise<{id:string}>}){const {id}=await params;if(!await cmsEntryIsPublic('course',id))notFound();return <Academy en={true} id={id}/>;}
