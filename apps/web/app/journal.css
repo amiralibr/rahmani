@@ -36,8 +36,8 @@
 .journal-row b{transition:transform .3s var(--ease-out)}
 .journal-row:hover b{transform:translateX(-7px)}
 [dir=ltr] .journal-row:hover b{transform:translateX(7px)}
-.journal-hero h1,.journal-hero .journal-kicker{opacity:0;transform:translateY(22px);animation:riseIn .9s var(--ease-out) .1s forwards}
+.journal-hero h1,.journal-hero .journal-kicker{opacity:1;transform:none;animation:none}
 .journal-hero .journal-kicker{animation-delay:.02s}
-.paper-art{opacity:0;transform:rotate(-2deg) translateY(24px);animation:artIn 1.1s var(--ease-out) .28s forwards}
+.paper-art{opacity:1;transform:none;animation:none}
 @keyframes artIn{to{opacity:1;transform:rotate(-2deg) translateY(0)}}
 @media(prefers-reduced-motion:reduce){.journal-hero h1,.journal-hero .journal-kicker,.paper-art{animation:none;opacity:1;transform:none}}
