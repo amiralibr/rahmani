@@ -9,13 +9,51 @@ export function Cohorts({course,en}:{course:string;en:boolean}){
  async function join(id:string,paid=false){lock(true);try{const r=await fetch('/api/v1/client/academy/'+id+(paid?'/checkout':'/enrol'),{method:'POST',headers:{'X-Rahmani-Client':'1'}});if(paid&&r.ok){location.assign((await r.json()).url);return}note(r.ok?t('ثبت‌نام قطعی شد. در حساب شما قابل مشاهده است.','Enrolled. View it in your account.'):r.status===401?t('ابتدا وارد حساب شوید.','Sign in first.'):t('ثبت‌نام ممکن نیست؛ ظرفیت و زمان را بررسی کنید.','Unable to enrol. Check time and availability.'));refresh(x=>x+1)}catch{note(t('ارتباط برقرار نشد.','Connection failed.'))}finally{lock(false)}}
  return <section className="course-save"><h3>{t('نوبت‌های برگزاری','Upcoming cohorts')}</h3>{state==='error'?<button onClick={()=>refresh(x=>x+1)}>{t('تلاش دوباره','Retry')}</button>:state==='loading'?<p>…</p>:!rows.length&&<p>{t('فعلاً نوبتی منتشر نشده است.','No dates published yet.')}</p>}{rows.map(r=><article key={r.id}><strong>{r.instructor}</strong><p>{new Date(r.starts_at).toLocaleString(en?'en-GB':'fa-IR',{timeZone:'Asia/Tehran'})} · {t('تهران','Tehran')}</p>{(en?r.schedule_en||r.schedule_fa:r.schedule_fa||r.schedule_en)&&<p>{en?r.schedule_en||r.schedule_fa:r.schedule_fa||r.schedule_en}</p>}<p>{r.remaining} {t('جای خالی','places available')} · {r.fee_irr?r.fee_irr.toLocaleString(en?'en':'fa')+' '+t('ریال','IRR'):t('رایگان','Free')}</p>{r.fee_irr===0?<button disabled={busy||!r.remaining} onClick={()=>join(r.id)}>{t('ثبت‌نام رایگان','Enrol for free')}</button>:r.payable?<button disabled={busy} onClick={()=>join(r.id,true)}>{t('پرداخت شهریه یا ادامهٔ پرداخت','Pay tuition or resume checkout')}</button>:<small>{t('ثبت‌نام پولی هنوز باز نیست.','Paid enrolment is not open.')}</small>}</article>)}<p role="status">{status}</p>{status&&<a href={(en?'/en/':'/')+'account/'}>{t('حساب من','My account')}</a>}</section>
 }
-export function PublishCohort({en,request,run,busy}:{en:boolean;request:(s:string,o:RequestInit)=>Promise<unknown>;run:(f:()=>Promise<void>)=>Promise<void>;busy:boolean}){
- const t=(a:string,b:string)=>en?b:a,[published,set]=useState(false),[cmsCourses,setCmsCourses]=useState<CmsEntry[]>([]);
+export function PublishCohort({en,request,run,busy,managerMode=false}:{en:boolean;request:(s:string,o?:RequestInit)=>Promise<any>;run:(f:()=>Promise<void>)=>Promise<void>;busy:boolean;managerMode?:boolean}){
+ const t=(a:string,b:string)=>en?b:a,loc=en?'en-GB':'fa-IR';
+ const [published,set]=useState(false),[cmsCourses,setCmsCourses]=useState<CmsEntry[]>([]),[existing,setExisting]=useState<any[]>([]);
+ async function loadData(){
+  const r=await fetchCmsList('course');
+  setCmsCourses(r.items);
+  if(managerMode){
+   try{const list=await request('/api/v1/academy/manager/cohorts');setExisting(Array.isArray(list)?list:[]);}catch{}
+  }
+ }
  useEffect(()=>{let active=true;void fetchCmsList('course').then(r=>{if(active)setCmsCourses(r.items)});return()=>{active=false}},[]);
- const options=[...courses.map(c=>({slug:c.id,label:c.title[+en]})),...cmsCourses.filter(x=>!courses.some(c=>c.id===x.slug)).map(x=>({slug:x.slug,label:en?x.title_en:x.title_fa}))];
- return <details className="desk-item"><summary>{t('انتشار نوبت برگزاری دوره','Publish an academy cohort')}</summary><form onSubmit={e=>{
-  e.preventDefault();const form=e.currentTarget,f=new FormData(form);set(false);
-  const link=String(f.get('class_link')||'').trim(), sFa=String(f.get('schedule_fa')||'').trim(), sEn=String(f.get('schedule_en')||'').trim();
-  void run(async()=>{await request('/api/v1/academy/cohorts',{method:'POST',body:JSON.stringify({course:f.get('course'),instructor:f.get('instructor'),starts_at:new Date(f.get('start')+':00+03:30').toISOString(),capacity:Number(f.get('capacity')),fee_irr:Number(f.get('fee')),...(link?{class_link:link}:{}),...(sFa?{schedule_fa:sFa}:{}),...(sEn?{schedule_en:sEn}:{})})});form.reset();set(true)});
- }}><label>{t('دوره','Course')}<select name="course">{options.map(c=><option value={c.slug} key={c.slug}>{c.label}</option>)}</select></label><label>{t('نام مدرس','Instructor')}<input name="instructor" required minLength={2} maxLength={100}/></label><label>{t('شروع به وقت تهران','Start (Tehran time)')}<input type="datetime-local" name="start" required/></label><label>{t('ظرفیت','Capacity')}<input type="number" name="capacity" required min={1} max={500}/></label><label>{t('شهریه به ریال؛ صفر برای رایگان','Fee in IRR; zero for free')}<input type="number" name="fee" required min={0} max={2147483647}/></label><label>{t('لینک کلاس آنلاین زنده (اختیاری، https)','Live online class URL (optional, https)')}<input name="class_link" type="url" dir="ltr" maxLength={500}/></label><label>{t('برنامهٔ زمانی جلسات (فارسی، اختیاری)','Class schedule (FA, optional)')}<input name="schedule_fa" maxLength={240}/></label><label>{t('برنامهٔ زمانی جلسات (انگلیسی، اختیاری)','Class schedule (EN, optional)')}<input name="schedule_en" dir="ltr" maxLength={240}/></label><button disabled={busy}>{t('انتشار در آکادمی','Publish to academy')}</button>{published&&<p role="status">{t('نوبت منتشر شد.','Cohort published.')}</p>}</form></details>;
+ const cmsOptions=cmsCourses.map(x=>({slug:x.slug,label:en?x.title_en:x.title_fa}));
+ const legacyOptions=courses.filter(c=>!cmsCourses.some(x=>x.slug===c.id)).map(c=>({slug:c.id,label:c.title[+en]}));
+ const options=[...cmsOptions,...legacyOptions];
+ const endpoint=managerMode?'/api/v1/academy/manager/cohorts':'/api/v1/academy/cohorts';
+ return <details className="desk-item" onToggle={e=>{if(e.currentTarget.open)void run(loadData)}}>
+  <summary>{t('انتشار نوبت برگزاری دوره (برای ثبت‌نام هنرجو)','Publish an academy cohort (for student enrolment)')}</summary>
+  <p>{t('برای اینکه هنرجویان بتوانند در یک دوره ثبت‌نام کنند، حداقل یک نوبت برگزاری برای آن منتشر کنید.','Publish at least one cohort date so students can enrol in the course.')}</p>
+  <form onSubmit={e=>{
+   e.preventDefault();const form=e.currentTarget,f=new FormData(form);set(false);
+   const link=String(f.get('class_link')||'').trim(),sFa=String(f.get('schedule_fa')||'').trim(),sEn=String(f.get('schedule_en')||'').trim();
+   void run(async()=>{
+    await request(endpoint,{method:'POST',body:JSON.stringify({course:f.get('course'),instructor:f.get('instructor'),starts_at:new Date(String(f.get('start'))+':00+03:30').toISOString(),capacity:Number(f.get('capacity')),fee_irr:Number(f.get('fee')),...(link?{class_link:link}:{}),...(sFa?{schedule_fa:sFa}:{}),...(sEn?{schedule_en:sEn}:{})})});
+    form.reset();set(true);await loadData();
+   });
+  }}>
+   <div className="mgr-grid-2">
+    <label>{t('دوره','Course')}<select name="course" required>{options.map(c=><option value={c.slug} key={c.slug}>{c.label}</option>)}</select></label>
+    <label>{t('نام مدرس','Instructor')}<input name="instructor" required minLength={2} maxLength={100} placeholder={t('مثلاً: دکتر ابوالفضل رحمانی','e.g. Dr Abolfazl Rahmani')}/></label>
+    <label>{t('تاریخ و ساعت شروع (وقت تهران)','Start date & time (Tehran)')}<input type="datetime-local" name="start" dir="ltr" required/></label>
+    <label>{t('ظرفیت ثبت‌نام (نفر)','Capacity')}<input type="number" name="capacity" required min={1} max={500} defaultValue={20} dir="ltr"/></label>
+    <label>{t('شهریه (ریال — صفر برای رایگان)','Fee (IRR — 0 for free)')}<input type="number" name="fee" required min={0} max={2147483647} defaultValue={0} dir="ltr"/></label>
+    <label>{t('لینک کلاس آنلاین (اختیاری، https)','Live class URL (optional, https)')}<input name="class_link" type="url" dir="ltr" maxLength={500} placeholder="https://..."/></label>
+    <label>{t('برنامهٔ زمانی جلسات (فارسی، اختیاری)','Schedule (FA, optional)')}<input name="schedule_fa" maxLength={240} placeholder={t('مثلاً: دوشنبه‌ها ساعت ۱۸ تا ۲۰','e.g. Mondays 18:00–20:00')}/></label>
+    <label>{t('برنامهٔ زمانی جلسات (انگلیسی، اختیاری)','Schedule (EN, optional)')}<input name="schedule_en" dir="ltr" maxLength={240} placeholder="e.g. Mondays 6–8 PM"/></label>
+   </div>
+   <div className="actions"><button disabled={busy} className="solid">{t('انتشار نوبت در آکادمی','Publish cohort')}</button><button type="button" className="outline" disabled={busy} onClick={()=>void run(loadData)}>{t('تازه‌سازی فهرست','Refresh')}</button></div>
+   {published&&<p role="status" className="mgr-status-ok">{t('نوبت برگزاری با موفقیت منتشر شد و در صفحهٔ دوره نمایش داده می‌شود.','Cohort published and visible on the course page.')}</p>}
+  </form>
+  {managerMode&&existing.length>0&&<div className="mgr-subblock">
+   <h4>{t('نوبت‌های منتشرشده','Published cohorts')} ({existing.length})</h4>
+   {existing.map(c=><article key={c.id} className="desk-item">
+    <strong>{en?(c.title_en||c.course):(c.title_fa||c.course)}</strong> · <small>{c.instructor}</small>
+    <p>{new Date(c.starts_at).toLocaleString(loc,{timeZone:'Asia/Tehran',dateStyle:'medium',timeStyle:'short'})} · {t('ثبت‌نام‌شده: ','Enrolled: ')}{c.enrolled}/{c.capacity} · {Number(c.fee_irr)?`${Number(c.fee_irr).toLocaleString(loc)} ${t('ریال','IRR')}`:t('رایگان','Free')}</p>
+   </article>)}
+  </div>}
+ </details>;
 }

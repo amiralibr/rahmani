@@ -3,30 +3,26 @@
  * Same component for every route and both directions (dir=rtl / dir=ltr).
  */
 import InstituteLogo from './InstituteLogo';
+import SocialLinks from './SocialLinks';
 import {safePath} from './paths';
 
 export default function Foot({en,switchHref}:{en:boolean;switchHref?:string}){
   const t=(a:string,b:string)=>en?b:a,home=en?'/en/':'/';
-  const langTarget=safePath(switchHref||home,home);
+  const rawTarget=safePath(switchHref||home,home);
+  const langTarget=en?(rawTarget.startsWith('/en/')?rawTarget.slice(3):rawTarget==='/en'?'/':rawTarget):(rawTarget.startsWith('/en/')||rawTarget==='/en'?rawTarget:'/en'+(rawTarget.startsWith('/')?rawTarget:'/'+rawTarget));
   const year=new Date().getFullYear();
   return <footer className="foot">
     <div className="wrap foot-grid">
       <div className="foot-col foot-brand-col">
         <div className="foot-brand">
-          <span className="foot-logo-plate"><InstituteLogo/></span>
+          <span className="foot-logo-plate"><InstituteLogo priority={false}/></span>
           <div>
             <strong>{t('مؤسسه روان‌شناسی آموزشی و خدمات تحصیلی آرامش بادصبا','Aramesh Badsaba Educational Psychology & Academic Services Institute')}</strong>
             <small>{t('دکتر ابوالفضل رحمانی · روان‌شناس و مدرس دانشگاه','Dr. Abolfazl Rahmani · Psychologist & University Lecturer')}</small>
           </div>
         </div>
         <p className="foot-note">{t('فضایی امن و حرفه‌ای برای گفت‌وگو، درمان و یادگیری؛ حضوری و آنلاین.','A safe, professional space for conversation, care and learning — in person and online.')}</p>
-        <div className="foot-contact">
-          <a dir="ltr" href="tel:09022770662"><svg aria-hidden="true"><use href="/icons.svg#phone"/></svg>09022770662</a>
-          <a href="https://instagram.com/psycho_a49" target="_blank" rel="noopener noreferrer">Instagram @psycho_a49</a>
-          <a href="https://eitaa.com/psycho_a49" target="_blank" rel="noopener noreferrer">{t('ایتا','Eitaa')} @psycho_a49</a>
-          <a href="https://ble.ir/psycho_a49" target="_blank" rel="noopener noreferrer">{t('بله','Bale')} @psycho_a49</a>
-          <a href="https://t.me/psycho_a49" target="_blank" rel="noopener noreferrer">{t('تلگرام','Telegram')} @psycho_a49</a>
-        </div>
+        <SocialLinks en={en} variant="dark"/>
       </div>
       <nav className="foot-col" aria-label={t('مؤسسه','Institute')}>
         <strong>{t('مؤسسه','Institute')}</strong>

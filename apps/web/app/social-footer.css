@@ -1,0 +1,43 @@
+/* Polished Social Channels (Eitaa, Bale, Telegram, Instagram) & Footer Enhancements */
+.social-box{display:grid;gap:10px;margin-top:8px}
+.social-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;max-width:340px}
+.social-box.is-light .social-grid{max-width:440px}
+.social-chip{display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:8px 12px;border-radius:12px;text-decoration:none;font-size:13.5px;font-weight:700;line-height:1.25;transition:transform .18s,background .18s,border-color .18s,box-shadow .18s}
+.social-chip:hover{transform:translateY(-2px)}
+.social-chip-ico{width:28px;height:28px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;color:#fff}
+.social-chip-ico svg{width:16px;height:16px;display:block}
+.social-chip-meta{display:grid;min-width:0;text-align:start}
+.social-chip-name{font-size:13px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.social-chip-handle{font-size:11px;font-weight:500;opacity:.82;direction:ltr;text-align:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Dark theme (Footer) */
+.social-box.is-dark .social-chip{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.15);color:#edf5fa}
+.social-box.is-dark .social-chip:hover{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.36);color:#fff;box-shadow:0 6px 16px rgba(0,0,0,.22)}
+
+/* Light theme (Contact & Pages) */
+.social-box.is-light .social-chip{background:#fff;border:1px solid #d2e0ea;color:#123954;box-shadow:0 4px 12px rgba(13,58,92,.05)}
+.social-box.is-light .social-chip:hover{background:#f5fafd;border-color:#1b5e8a;color:#0d3a5c;box-shadow:0 8px 20px rgba(13,58,92,.10)}
+
+/* Channel brand icon badges */
+.social-chip.ch-eitaa .social-chip-ico{background:linear-gradient(135deg,#f59223,#e36b14)}
+.social-chip.ch-bale .social-chip-ico{background:linear-gradient(135deg,#2bc48a,#179c6d)}
+.social-chip.ch-telegram .social-chip-ico{background:linear-gradient(135deg,#33b5f0,#1d8ec9)}
+.social-chip.ch-instagram .social-chip-ico{background:linear-gradient(135deg,#f58529,#dd2a7b 55%,#8134af)}
+
+.foot-logo-plate{display:inline-flex;align-items:center;justify-content:center;padding:8px;border-radius:16px;background:linear-gradient(160deg,#ffffff,#edf5fa);box-shadow:0 6px 18px rgba(0,0,0,.18);flex-shrink:0}
+.foot-logo-plate .institute-logo{width:76px!important;height:76px!important;max-width:76px!important}
+
+/* Error boundary card */
+.err-shell{min-height:60vh;display:grid;place-items:center;padding:36px 16px;background:#f4f8fb}
+.err-card{max-width:480px;width:100%;background:#fff;border:1px solid #d4e1ea;border-radius:20px;padding:30px 26px;text-align:center;box-shadow:0 16px 38px rgba(13,58,92,.08);display:grid;gap:14px;justify-items:center}
+.err-badge{width:54px;height:54px;border-radius:16px;background:#fff4e5;color:#b86b00;display:inline-flex;align-items:center;justify-content:center;font-size:26px;font-weight:800}
+.err-card h1{margin:0;font-size:21px;color:#0d3a5c}
+.err-card p{margin:0;color:#4a6678;font-size:14.5px;line-height:1.75}
+.err-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+.err-btn{min-height:44px;padding:9px 18px;border-radius:11px;font-weight:700;font-size:14px;text-decoration:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.err-btn-primary{background:#0d3a5c;color:#fff;border:0}
+.err-btn-primary:hover{background:#1b5e8a}
+.err-btn-outline{background:#fff;color:#0d3a5c;border:1px solid #b8cad7}
+.err-btn-outline:hover{background:#eef5fa}
+
+@media(max-width:420px){.social-grid{grid-template-columns:1fr}}

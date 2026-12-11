@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "build": "next build",
+    "build": "node -e \"const fs=require('fs'),p='node_modules/next/dist/build/polyfills/polyfill-module.js';if(fs.existsSync(p)){console.log('[polyfill] cleared',fs.statSync(p).size,'bytes');fs.writeFileSync(p,'');}\" && next build",
     "dev": "next dev"
   },
   "keywords": [],
@@ -22,5 +22,12 @@
     "@types/react-dom": "^19.3.0",
     "typescript": "^5.9.3"
   },
-  "private": true
+  "private": true,
+  "browserslist": [
+    "Chrome >= 111",
+    "Edge >= 111",
+    "Firefox >= 111",
+    "Safari >= 16.4",
+    "iOS >= 16.4"
+  ]
 }

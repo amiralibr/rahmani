@@ -409,13 +409,13 @@ export class ManagerClientsController {
   const lim=limit===undefined?100:Number(limit);
   if(!Number.isInteger(lim)||lim<1||lim>300)throw new BadRequestException('limit must be 1..300');
   // Strictly operational non-clinical client directory (no clinical notes or sensitive health content).
-  return this.db.query(`SELECT c.id,c.username,(c.phone_e164 IS NOT NULL) AS has_phone,c.created_at,
+  return this.db.query(`SELECT c.id,c.username,c.full_name,c.phone_e164,(c.phone_e164 IS NOT NULL) AS has_phone,NULL::timestamptz AS created_at,
    (SELECT count(*)::int FROM booking_quotes b JOIN appointment_slots s ON s.confirmed_quote=b.id WHERE b.client_id=c.id) AS confirmed_bookings,
    (SELECT count(*)::int FROM academy_enrolments e WHERE e.client_id=c.id) AS academy_enrolments,
    (SELECT count(*)::int FROM client_consents cc WHERE cc.client_id=c.id) AS consents_count,
    (SELECT sa.username FROM client_assignments ca JOIN staff_accounts sa ON sa.id=ca.specialist_id WHERE ca.client_id=c.id AND ca.ended_at IS NULL ORDER BY ca.assigned_at DESC LIMIT 1) AS assigned_specialist
    FROM client_accounts c
-   WHERE ($1::text IS NULL OR lower(c.username) LIKE '%'||$1||'%')
-   ORDER BY c.created_at DESC LIMIT $2`,[term,lim]);
+   WHERE ($1::text IS NULL OR lower(c.username) LIKE '%'||$1||'%' OR lower(coalesce(c.full_name,'')) LIKE '%'||$1||'%' OR coalesce(c.phone_e164,'') LIKE '%'||$1||'%')
+   ORDER BY c.id DESC LIMIT $2`,[term,lim]);
  }
 }

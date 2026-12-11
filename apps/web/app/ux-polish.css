@@ -20,6 +20,7 @@ main .desk-item{border:1px solid #d4dfe6;border-radius:16px;background:#fff;padd
 main [role=status],main [role=alert]{line-height:1.75}
 /* Replace legacy moss hero surfaces with the approved clinical brand blue. */
 .hero,.profile-banner{background:radial-gradient(800px 420px at 12% 0%,rgba(39,169,108,.20),transparent 58%),linear-gradient(145deg,#1b5e8a 0%,#0d3a5c 62%,#092c45 100%);color:#fff}
+.hero,.profile-banner{contain:layout style}
 .hero p,.profile-banner p{color:#e6f0f6}
 .hero .outline{color:#fff;border-color:rgba(255,255,255,.72);background:rgba(255,255,255,.06)}
 .hero .outline:hover{background:rgba(255,255,255,.14)}

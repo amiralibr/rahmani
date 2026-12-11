@@ -2,7 +2,7 @@ import {Body,Controller,Get,Header,Inject,Patch,Req,UseGuards} from '@nestjs/com
 import {IsIn,Length} from 'class-validator';
 import {DataSource,MigrationInterface,QueryRunner} from 'typeorm';
 import {ManagerGuard} from './panels';
-export const settingKeys=['phone','email','address_fa','address_en','hours_fa','hours_en','instagram','telegram','website'] as const;
+export const settingKeys=['phone','email','address_fa','address_en','hours_fa','hours_en','instagram','telegram','eitaa','bale','website'] as const;
 export class SiteSettings1795046400031 implements MigrationInterface{
  async up(q:QueryRunner){await q.query(`CREATE TABLE site_settings(key text PRIMARY KEY CHECK(key ~ '^[a-z_]{2,32}$'), value text NOT NULL CHECK(char_length(value) BETWEEN 1 AND 300), updated_by uuid REFERENCES staff_accounts(id), updated_at timestamptz NOT NULL DEFAULT now())`)}
  async down(q:QueryRunner){await q.query('DROP TABLE site_settings')}

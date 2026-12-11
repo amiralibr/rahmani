@@ -4,6 +4,7 @@ import {fetchCmsList,type CmsEntry} from './cms-client';
 type ExamQ={id:string;type:'mcq'|'essay';prompt_fa:string;prompt_en:string;points:number;options_fa?:string[];options_en?:string[];correct_index?:number};
 type ClientExam={id:string;course_slug:string;title_fa:string;title_en:string;pass_score:number;questions_json:ExamQ[];attempt_id:string|null;auto_score:number|null;manual_score:number|null;total_score:number|null;passed:boolean|null;feedback:string|null;graded_at:string|null;submitted_at:string|null};
 type SurveyRow={cohort_id:string;course_rating:number;instructor_rating:number;comment:string|null;submitted_at:string};
+
 export function AcademyEnhancedClient({en,cohortId,courseSlug,classLink,scheduleFa,scheduleEn}:{en:boolean;cohortId:string;courseSlug:string;classLink?:string|null;scheduleFa?:string|null;scheduleEn?:string|null}){
  const t=(fa:string,eng:string)=>en?eng:fa;
  const [exams,setExams]=useState<ClientExam[]>([]),[survey,setSurvey]=useState<SurveyRow|null>(null),[answers,setAnswers]=useState<Record<string,Record<string,string|number>>>({}),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false);
@@ -19,30 +20,156 @@ export function AcademyEnhancedClient({en,cohortId,courseSlug,classLink,schedule
   {msg&&<p role="status">{msg}</p>}
  </div>;
 }
+
 export function AcademyEnhancedStaff({en,busy,run,request}:{en:boolean;busy:boolean;run:(f:()=>Promise<void>)=>Promise<void>;request:(path:string,opts?:RequestInit)=>Promise<any>}){
  const t=(fa:string,eng:string)=>en?eng:fa;
- const [courses,setCourses]=useState<CmsEntry[]>([]),[exams,setExams]=useState<any[]>([]),[selectedExam,setSelectedExam]=useState<any>(null),[cohorts,setCohorts]=useState<any[]>([]),[cohortId,setCohortId]=useState(''),[attDate,setAttDate]=useState(()=>new Date().toISOString().slice(0,10)),[roster,setRoster]=useState<any>(null),[surveys,setSurveys]=useState<any[]>([]),[questions,setQuestions]=useState<ExamQ[]>([{id:'q1',type:'mcq',prompt_fa:'',prompt_en:'',points:50,options_fa:['',''],options_en:['',''],correct_index:0},{id:'q2',type:'essay',prompt_fa:'',prompt_en:'',points:50}]),[msg,setMsg]=useState('');
- async function loadAll(){const [crs,ex,coh,sv]=await Promise.all([fetchCmsList('course'),request('/api/v1/staff/academy/enhanced/dynamic-exams'),request('/api/v1/staff/academy/enhanced/cohorts'),request('/api/v1/staff/academy/enhanced/surveys/summary')]);setCourses(crs.items);setExams(Array.isArray(ex)?ex:[]);setCohorts(Array.isArray(coh)?coh:[]);setSurveys(Array.isArray(sv)?sv:[]);}
+ const defaultQuestions=():ExamQ[]=>[
+  {id:'q1',type:'mcq',prompt_fa:'',prompt_en:'',points:50,options_fa:['','','',''],options_en:['','','',''],correct_index:0},
+  {id:'q2',type:'essay',prompt_fa:'',prompt_en:'',points:50},
+ ];
+ const [courses,setCourses]=useState<CmsEntry[]>([]),[exams,setExams]=useState<any[]>([]),[selectedExam,setSelectedExam]=useState<any>(null),[cohorts,setCohorts]=useState<any[]>([]),[cohortId,setCohortId]=useState(''),[attDate,setAttDate]=useState(()=>new Date().toISOString().slice(0,10)),[roster,setRoster]=useState<any>(null),[surveys,setSurveys]=useState<any[]>([]),[questions,setQuestions]=useState<ExamQ[]>(defaultQuestions),[msg,setMsg]=useState('');
+
+ async function loadAll(){
+  const [crs,ex,coh,sv]=await Promise.all([
+   fetchCmsList('course'),
+   request('/api/v1/staff/academy/enhanced/dynamic-exams'),
+   request('/api/v1/staff/academy/enhanced/cohorts'),
+   request('/api/v1/staff/academy/enhanced/surveys/summary'),
+  ]);
+  setCourses(crs.items);
+  setExams(Array.isArray(ex)?ex:[]);
+  setCohorts(Array.isArray(coh)?coh:[]);
+  setSurveys(Array.isArray(sv)?sv:[]);
+ }
  async function loadRoster(cid=cohortId,dt=attDate){if(!cid)return;setRoster(await request(`/api/v1/staff/academy/enhanced/cohorts/${cid}/roster?date=${encodeURIComponent(dt)}`));}
+
+ const fallbackSlugs=['mindfulness','dialogue','parenting'].filter(s=>!courses.some(c=>c.slug===s));
+ const courseLabel=(slug:string)=>{const c=courses.find(x=>x.slug===slug);return c?(en?c.title_en:c.title_fa):slug};
+ const attStatusLabel=(st:string|null)=>st==='present'?t('حاضر','Present'):st==='absent'?t('غایب','Absent'):st==='excused'?t('غیبت موجه','Excused'):t('ثبت نشده','Not marked');
+
  return <details className="desk-item" onToggle={e=>{if(e.currentTarget.open)void run(loadAll)}}>
   <summary>{t('آزمون‌ساز پویا (تستی/تشریحی)، حضور و غیاب کلاس‌ها و نظرسنجی دوره','Dynamic exams (MCQ/essay), class attendance & course surveys')}</summary>
   <h4>{t('۱. ایجاد آزمون تستی و تشریحی','1. Create MCQ & essay exam')}</h4>
-  <form onSubmit={e=>{e.preventDefault();const f=e.currentTarget,fd=new FormData(f);void run(async()=>{await request('/api/v1/staff/academy/enhanced/dynamic-exams',{method:'POST',body:JSON.stringify({course_slug:String(fd.get('course_slug')||''),title_fa:String(fd.get('title_fa')||''),title_en:String(fd.get('title_en')||''),pass_score:Number(fd.get('pass_score')||70),questions})});f.reset();setMsg(t('آزمون جدید منتشر شد.','Dynamic exam published.'));await loadAll();});}}>
-   <label>{t('دوره','Course')}<select name="course_slug" required><option value="">{t('انتخاب دوره…','Select course…')}</option>{courses.map(c=><option key={c.slug} value={c.slug}>{en?c.title_en:c.title_fa}</option>)}<option value="mindfulness">mindfulness</option><option value="dialogue">dialogue</option><option value="parenting">parenting</option></select></label>
-   <label>{t('عنوان آزمون (فارسی)','Exam title (FA)')}<input name="title_fa" required maxLength={200}/></label>
-   <label>{t('عنوان آزمون (انگلیسی)','Exam title (EN)')}<input name="title_en" dir="ltr" required maxLength={200}/></label>
-   <label>{t('حد نصاب قبولی (%)','Pass score (%)')}<input name="pass_score" type="number" min={0} max={100} defaultValue={70} dir="ltr"/></label>
-   {questions.map((q,i)=><div key={q.id} className="desk-item"><strong>{t('سؤال ','Question ')}{i+1}</strong><label>{t('نوع سؤال','Type')}<select value={q.type} onChange={e=>setQuestions(qs=>qs.map((x,k)=>k===i?(e.target.value==='essay'?{id:x.id,type:'essay',prompt_fa:x.prompt_fa,prompt_en:x.prompt_en,points:x.points}:{id:x.id,type:'mcq',prompt_fa:x.prompt_fa,prompt_en:x.prompt_en,points:x.points,options_fa:['',''],options_en:['',''],correct_index:0}):x))}><option value="mcq">{t('چهارگزینه‌ای (تصحیح خودکار)','Multiple choice (auto-graded)')}</option><option value="essay">{t('تشریحی (تصحیح مدرس)','Essay (instructor-graded)')}</option></select></label><label>{t('متن سؤال (فارسی)','Prompt (FA)')}<input required value={q.prompt_fa} onChange={e=>setQuestions(qs=>qs.map((x,k)=>k===i?{...x,prompt_fa:e.target.value}:x))}/></label><label>{t('متن سؤال (انگلیسی)','Prompt (EN)')}<input dir="ltr" value={q.prompt_en} onChange={e=>setQuestions(qs=>qs.map((x,k)=>k===i?{...x,prompt_en:e.target.value}:x))}/></label><label>{t('امتیاز','Points')}<input type="number" min={1} max={100} dir="ltr" value={q.points} onChange={e=>setQuestions(qs=>qs.map((x,k)=>k===i?{...x,points:Number(e.target.value)||10}:x))}/></label>{q.type==='mcq'&&<div>{(q.options_fa||[]).map((opt,oi)=><label key={oi}>{t('گزینه ','Option ')}{oi+1}<input required value={opt} onChange={e=>setQuestions(qs=>qs.map((x,k)=>k===i?{...x,options_fa:(x.options_fa||[]).map((o,j)=>j===oi?e.target.value:o),options_en:(x.options_fa||[]).map((o,j)=>j===oi?e.target.value:o)}:x))}/></label>)}<label>{t('شماره گزینهٔ صحیح (از ۰)','Correct option index (0-based)')}<input type="number" min={0} max={(q.options_fa||[]).length-1} dir="ltr" value={q.correct_index??0} onChange={e=>setQuestions(qs=>qs.map((x,k)=>k===i?{...x,correct_index:Number(e.target.value)||0}:x))}/></label></div>}</div>)}
-   <div className="desk-tabs"><button type="button" className="outline" onClick={()=>setQuestions(qs=>[...qs,{id:`q${qs.length+1}`,type:'essay',prompt_fa:'',prompt_en:'',points:20}])}>{t('+ افزودن سؤال','+ Add question')}</button><button className="solid" disabled={busy}>{t('انتشار آزمون','Publish exam')}</button></div>
+  <form onSubmit={e=>{
+   e.preventDefault();const f=e.currentTarget,fd=new FormData(f);
+   const cleanQuestions=questions.map((q,i)=>({
+    ...q,
+    id:`q${i+1}`,
+    prompt_en:q.prompt_en.trim()||q.prompt_fa.trim(),
+    ...(q.type==='mcq'?{options_en:(q.options_fa||[]).map((o,j)=>q.options_en?.[j]?.trim()||o)}:{}),
+   }));
+   void run(async()=>{
+    await request('/api/v1/staff/academy/enhanced/dynamic-exams',{method:'POST',body:JSON.stringify({course_slug:String(fd.get('course_slug')||''),title_fa:String(fd.get('title_fa')||''),title_en:String(fd.get('title_en')||fd.get('title_fa')||''),pass_score:Number(fd.get('pass_score')||70),questions:cleanQuestions})});
+    f.reset();setQuestions(defaultQuestions());setMsg(t('آزمون جدید منتشر شد.','Dynamic exam published.'));await loadAll();
+   });
+  }}>
+   <div className="mgr-grid-2">
+    <label>{t('انتخاب دوره','Course')}<select name="course_slug" required>
+     <option value="">{t('— دوره را انتخاب کنید —','— Select course —')}</option>
+     {courses.map(c=><option key={c.slug} value={c.slug}>{en?c.title_en:c.title_fa} ({c.slug})</option>)}
+     {fallbackSlugs.map(s=><option key={s} value={s}>{s}</option>)}
+    </select></label>
+    <label>{t('حد نصاب قبولی (%)','Pass score (%)')}<input name="pass_score" type="number" min={0} max={100} defaultValue={70} dir="ltr"/></label>
+    <label>{t('عنوان آزمون (فارسی)','Exam title (FA)')}<input name="title_fa" required maxLength={200}/></label>
+    <label>{t('عنوان آزمون (انگلیسی — اختیاری)','Exam title (EN — optional)')}<input name="title_en" dir="ltr" maxLength={200}/></label>
+   </div>
+   {questions.map((q,i)=><div key={q.id+'_'+i} className="desk-item">
+    <div className="actions">
+     <strong>{t(`سؤال ${i+1}`,`Question ${i+1}`)}</strong>
+     {questions.length>1&&<button type="button" className="outline" onClick={()=>setQuestions(qs=>qs.filter((_,k)=>k!==i))}>{t('حذف سؤال','Remove question')}</button>}
+    </div>
+    <div className="mgr-grid-2">
+     <label>{t('نوع سؤال','Type')}
+      <select value={q.type} onChange={e=>setQuestions(qs=>qs.map((x,k)=>k===i?(e.target.value==='essay'?{id:x.id,type:'essay',prompt_fa:x.prompt_fa,prompt_en:x.prompt_en,points:x.points}:{id:x.id,type:'mcq',prompt_fa:x.prompt_fa,prompt_en:x.prompt_en,points:x.points,options_fa:['','','',''],options_en:['','','',''],correct_index:0}):x))}>
+       <option value="mcq">{t('چهارگزینه‌ای (تصحیح خودکار)','Multiple choice (auto-graded)')}</option>
+       <option value="essay">{t('تشریحی (تصحیح مدرس)','Essay (instructor-graded)')}</option>
+      </select>
+     </label>
+     <label>{t('امتیاز این سؤال','Points')}<input type="number" min={1} max={100} dir="ltr" value={q.points} onChange={e=>setQuestions(qs=>qs.map((x,k)=>k===i?{...x,points:Number(e.target.value)||10}:x))}/></label>
+     <label>{t('متن سؤال (فارسی)','Prompt (FA)')}<input required value={q.prompt_fa} onChange={e=>setQuestions(qs=>qs.map((x,k)=>k===i?{...x,prompt_fa:e.target.value}:x))}/></label>
+     <label>{t('متن سؤال (انگلیسی — اختیاری)','Prompt (EN — optional)')}<input dir="ltr" value={q.prompt_en} onChange={e=>setQuestions(qs=>qs.map((x,k)=>k===i?{...x,prompt_en:e.target.value}:x))}/></label>
+    </div>
+    {q.type==='mcq'&&<div className="mgr-subblock">
+     {(q.options_fa||[]).map((opt,oi)=><div key={oi} className="mgr-inline-row">
+      <label>{t(`گزینه ${oi+1}`,`Option ${oi+1}`)}<input required value={opt} onChange={e=>setQuestions(qs=>qs.map((x,k)=>k===i?{...x,options_fa:(x.options_fa||[]).map((o,j)=>j===oi?e.target.value:o),options_en:(x.options_fa||[]).map((o,j)=>j===oi?e.target.value:o)}:x))}/></label>
+      {(q.options_fa||[]).length>2&&<button type="button" className="outline" onClick={()=>setQuestions(qs=>qs.map((x,k)=>{if(k!==i)return x;const nextOpts=(x.options_fa||[]).filter((_,j)=>j!==oi);return {...x,options_fa:nextOpts,options_en:nextOpts,correct_index:Math.min(x.correct_index??0,nextOpts.length-1)}}))}>{t('حذف','Remove')}</button>}
+     </div>)}
+     <div className="actions">
+      {(q.options_fa||[]).length<6&&<button type="button" className="outline" onClick={()=>setQuestions(qs=>qs.map((x,k)=>k===i?{...x,options_fa:[...(x.options_fa||[]),''],options_en:[...(x.options_en||[]),'']}:x))}>{t('+ افزودن گزینه','+ Add option')}</button>}
+      <label>{t('پاسخ صحیح','Correct answer')}
+       <select value={q.correct_index??0} onChange={e=>setQuestions(qs=>qs.map((x,k)=>k===i?{...x,correct_index:Number(e.target.value)}:x))}>
+        {(q.options_fa||[]).map((opt,oi)=><option key={oi} value={oi}>{t(`گزینه ${oi+1}`,`Option ${oi+1}`)}{opt.trim()?` — ${opt.slice(0,30)}`:''}</option>)}
+       </select>
+      </label>
+     </div>
+    </div>}
+   </div>)}
+   <div className="desk-tabs">
+    <button type="button" className="outline" onClick={()=>setQuestions(qs=>[...qs,{id:`q${qs.length+1}`,type:'mcq',prompt_fa:'',prompt_en:'',points:20,options_fa:['','','',''],options_en:['','','',''],correct_index:0}])}>{t('+ افزودن سؤال تستی','+ Add MCQ')}</button>
+    <button type="button" className="outline" onClick={()=>setQuestions(qs=>[...qs,{id:`q${qs.length+1}`,type:'essay',prompt_fa:'',prompt_en:'',points:20}])}>{t('+ افزودن سؤال تشریحی','+ Add essay')}</button>
+    <button className="solid" disabled={busy}>{t('انتشار آزمون','Publish exam')}</button>
+   </div>
   </form>
-  {exams.map(ex=><article key={ex.id} className="desk-item"><strong>{en?ex.title_en:ex.title_fa}</strong> · <small><bdi>{ex.course_slug}</bdi> · {t('پاسخ‌ها: ','Attempts: ')}{ex.attempts} · {t('در انتظار تصحیح: ','Pending: ')}{ex.pending_grading}</small><button type="button" className="outline" disabled={busy} onClick={()=>void run(async()=>{setSelectedExam(await request(`/api/v1/staff/academy/enhanced/dynamic-exams/${ex.id}/attempts`))})}>{t('مشاهده و تصحیح پاسخ‌ها','View & grade attempts')}</button></article>)}
-  {selectedExam&&<section className="desk-item"><h4>{t('پاسخ‌نامه‌های آزمون: ','Exam attempts: ')}{en?selectedExam.exam.title_en:selectedExam.exam.title_fa}</h4>{selectedExam.attempts.map((a:any)=><article key={a.id} className="desk-item"><strong><bdi>{a.username||a.client_id}</bdi></strong> · <small>{t('امتیاز خودکار تستی: ','Auto MCQ pts: ')}{a.auto_score}{a.graded_at?` · ${t('نمره نهایی: ','Final: ')}${a.total_score}%`:''}</small><pre dir="auto" className="pro-code-preview">{JSON.stringify(a.answers_json,null,2)}</pre><form onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);void run(async()=>{await request(`/api/v1/staff/academy/enhanced/dynamic-exams/${selectedExam.exam.id}/attempts/${a.id}/grade`,{method:'PATCH',body:JSON.stringify({manual_score:Number(fd.get('manual_score')||0),feedback:String(fd.get('feedback')||'')})});setMsg(t('نمره تشریحی ثبت شد.','Grade saved.'));setSelectedExam(await request(`/api/v1/staff/academy/enhanced/dynamic-exams/${selectedExam.exam.id}/attempts`));await loadAll();})}}><label>{t('امتیاز بخش تشریحی','Manual essay points')}<input name="manual_score" type="number" min={0} max={1000} dir="ltr" defaultValue={a.manual_score??0}/></label><label>{t('بازخورد مدرس','Feedback')}<textarea name="feedback" rows={2} maxLength={2000} defaultValue={a.feedback||''}/></label><button className="outline" disabled={busy}>{t('ثبت نمره نهایی','Save final grade')}</button></form></article>)}</section>}
+
+  {exams.map(ex=><article key={ex.id} className="desk-item">
+   <strong>{en?ex.title_en:ex.title_fa}</strong> · <small>{courseLabel(ex.course_slug)} · {t('پاسخ‌ها: ','Attempts: ')}{ex.attempts} · {t('در انتظار تصحیح: ','Pending: ')}{ex.pending_grading}</small>
+   <button type="button" className="outline" disabled={busy} onClick={()=>void run(async()=>{setSelectedExam(await request(`/api/v1/staff/academy/enhanced/dynamic-exams/${ex.id}/attempts`))})}>{t('مشاهده و تصحیح پاسخ‌ها','View & grade attempts')}</button>
+  </article>)}
+
+  {selectedExam&&<section className="desk-item">
+   <h4>{t('پاسخ‌نامه‌های آزمون: ','Exam attempts: ')}{en?selectedExam.exam.title_en:selectedExam.exam.title_fa}</h4>
+   {!selectedExam.attempts.length&&<p>{t('هنوز پاسخ‌نامه‌ای ثبت نشده است.','No attempts submitted yet.')}</p>}
+   {selectedExam.attempts.map((a:any)=>{
+    const examQs:ExamQ[]=Array.isArray(selectedExam.exam?.questions_json)?selectedExam.exam.questions_json:[];
+    const ansObj=a.answers_json||{};
+    return <article key={a.id} className="desk-item">
+     <strong><bdi>{a.username||a.client_id}</bdi></strong> · <small>{t('امتیاز خودکار تستی: ','Auto MCQ pts: ')}{a.auto_score}{a.graded_at?` · ${t('نمره نهایی: ','Final: ')}${a.total_score}%`:''}</small>
+     <div className="mgr-subblock">
+      {examQs.length>0?examQs.map((q,qi)=>{
+       const rawAns=ansObj[q.id];
+       const opts=en?(q.options_en||q.options_fa||[]):(q.options_fa||[]);
+       const isCorrect=q.type==='mcq'&&Number(rawAns)===Number(q.correct_index);
+       return <div key={q.id} className="desk-item">
+        <strong>{qi+1}. {en?(q.prompt_en||q.prompt_fa):q.prompt_fa}</strong> <small>({q.points} {t('امتیاز','pts')})</small>
+        {q.type==='mcq'?<p className={isCorrect?'mgr-status-ok':'mgr-status-warn'}>
+         {t('پاسخ هنرجو: ','Student answer: ')}{opts[Number(rawAns)]??String(rawAns??'—')} {isCorrect?t('✓ صحیح','✓ Correct'):t(`✗ نادرست (پاسخ صحیح: ${opts[Number(q.correct_index??0)]||''})`,`✗ Wrong (Correct: ${opts[Number(q.correct_index??0)]||''})`)}
+        </p>:<p dir="auto">{t('پاسخ تشریحی: ','Essay answer: ')}{String(rawAns||'—')}</p>}
+       </div>;
+      }):<pre dir="auto" className="pro-code-preview">{JSON.stringify(ansObj,null,2)}</pre>}
+     </div>
+     <form onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);void run(async()=>{await request(`/api/v1/staff/academy/enhanced/dynamic-exams/${selectedExam.exam.id}/attempts/${a.id}/grade`,{method:'PATCH',body:JSON.stringify({manual_score:Number(fd.get('manual_score')||0),feedback:String(fd.get('feedback')||'')})});setMsg(t('نمره تشریحی ثبت شد.','Grade saved.'));setSelectedExam(await request(`/api/v1/staff/academy/enhanced/dynamic-exams/${selectedExam.exam.id}/attempts`));await loadAll();})}}>
+      <div className="mgr-grid-2">
+       <label>{t('امتیاز بخش تشریحی','Manual essay points')}<input name="manual_score" type="number" min={0} max={1000} dir="ltr" defaultValue={a.manual_score??0}/></label>
+       <label>{t('بازخورد مدرس','Feedback')}<textarea name="feedback" rows={2} maxLength={2000} defaultValue={a.feedback||''}/></label>
+      </div>
+      <button className="outline" disabled={busy}>{t('ثبت نمره نهایی','Save final grade')}</button>
+     </form>
+    </article>;
+   })}
+  </section>}
+
   <h4 className="pro-subhead">{t('۲. حضور و غیاب کلاس‌های آکادمی','2. Academy class attendance')}</h4>
-  <div className="desk-tabs"><select value={cohortId} onChange={e=>{setCohortId(e.target.value);void run(()=>loadRoster(e.target.value,attDate))}}><option value="">{t('انتخاب نوبت/گروه دوره…','Select cohort…')}</option>{cohorts.map(c=><option key={c.id} value={c.id}>{c.course} · {c.instructor} ({c.enrolled} {t('دانشجو','students')})</option>)}</select><input type="date" dir="ltr" value={attDate} onChange={e=>{setAttDate(e.target.value);if(cohortId)void run(()=>loadRoster(cohortId,e.target.value))}}/></div>
-  {roster&&<div className="pro-roster-list">{!roster.students.length&&<p>{t('دانشجویی در این گروه ثبت‌نام نکرده است.','No students enrolled in this cohort.')}</p>}{roster.students.map((st:any)=><article key={st.client_id} className="desk-item"><strong><bdi>{st.username}</bdi></strong> · <small>{st.status||t('ثبت نشده','Not marked')}</small><div className="desk-tabs">{(['present','absent','excused'] as const).map(stVal=><button key={stVal} type="button" className="outline" aria-pressed={st.status===stVal} disabled={busy} onClick={()=>void run(async()=>{await request(`/api/v1/staff/academy/enhanced/cohorts/${cohortId}/attendance`,{method:'POST',body:JSON.stringify({session_date:attDate,client_id:st.client_id,status:stVal})});setMsg(t('حضور و غیاب ثبت شد.','Attendance saved.'));await loadRoster()})}>{stVal==='present'?t('حاضر','Present'):stVal==='absent'?t('غایب','Absent'):t('غیبت موجه','Excused')}</button>)}</div></article>)}</div>}
+  <div className="desk-tabs">
+   <select value={cohortId} onChange={e=>{setCohortId(e.target.value);void run(()=>loadRoster(e.target.value,attDate))}}>
+    <option value="">{t('— انتخاب نوبت/گروه دوره —','— Select cohort —')}</option>
+    {cohorts.map(c=><option key={c.id} value={c.id}>{courseLabel(c.course)} · {c.instructor} ({c.enrolled} {t('دانشجو','students')})</option>)}
+   </select>
+   <input type="date" dir="ltr" value={attDate} onChange={e=>{setAttDate(e.target.value);if(cohortId)void run(()=>loadRoster(cohortId,e.target.value))}}/>
+  </div>
+  {roster&&<div className="pro-roster-list">
+   {!roster.students.length&&<p>{t('دانشجویی در این گروه ثبت‌نام نکرده است.','No students enrolled in this cohort.')}</p>}
+   {roster.students.map((st:any)=><article key={st.client_id} className="desk-item">
+    <strong><bdi>{st.username}</bdi></strong> · <small>{attStatusLabel(st.status)}</small>
+    <div className="desk-tabs">{(['present','absent','excused'] as const).map(stVal=><button key={stVal} type="button" className="outline" aria-pressed={st.status===stVal} disabled={busy} onClick={()=>void run(async()=>{await request(`/api/v1/staff/academy/enhanced/cohorts/${cohortId}/attendance`,{method:'POST',body:JSON.stringify({session_date:attDate,client_id:st.client_id,status:stVal})});setMsg(t('حضور و غیاب ثبت شد.','Attendance saved.'));await loadRoster()})}>{attStatusLabel(stVal)}</button>)}</div>
+   </article>)}
+  </div>}
+
   <h4 className="pro-subhead">{t('۳. خلاصهٔ نظرسنجی ارزیابی دوره‌ها و مدرسان','3. Course & instructor survey summary')}</h4>
   {!surveys.length&&<p>{t('هنوز نظرسنجی‌ای ثبت نشده است.','No surveys submitted yet.')}</p>}
-  {surveys.map(s=><article key={s.cohort_id} className="desk-item"><strong>{s.course} · {s.instructor}</strong><p>{t('تعداد پاسخ: ','Responses: ')}{s.responses} · {t('میانگین دوره: ','Course avg: ')}{s.avg_course_rating??'—'}/5 · {t('میانگین مدرس: ','Instructor avg: ')}{s.avg_instructor_rating??'—'}/5</p></article>)}
-  {msg&&<p role="status">{msg}</p>}
+  {surveys.map(s=><article key={s.cohort_id} className="desk-item">
+   <strong>{courseLabel(s.course)} · {s.instructor}</strong>
+   <p>{t('تعداد پاسخ: ','Responses: ')}{s.responses} · {t('میانگین دوره: ','Course avg: ')}{s.avg_course_rating??'—'}/5 · {t('میانگین مدرس: ','Instructor avg: ')}{s.avg_instructor_rating??'—'}/5</p>
+  </article>)}
+  {msg&&<p role="status" className="mgr-status-ok">{msg}</p>}
  </details>;
 }

@@ -76,15 +76,17 @@ export interface NotificationProvider {sendSms(message:NotificationMessage):Prom
   const key=process.env.SMSIR_API_KEY, line=process.env.SMSIR_LINE_NUMBER, base=(process.env.SMSIR_BASE_URL||'https://api.sms.ir').replace(/\/+$/,'');
   const templateId=this.templates[m.template];
   if(!key||!line)throw new Error('sms.ir is not configured (SMSIR_API_KEY / SMSIR_LINE_NUMBER)');
-  const numbers=m.to.replace(/^\+/, '');
+  const numbers=m.to.replace(/^\+98/, '0').replace(/^\+/, '');
   if(templateId){
-   const params=Object.entries(m.data||{}).map(([name,value])=>({name,value:String(value)}));
+   const params=Object.entries(m.data||{}).filter(([k])=>k!=='quote_id').map(([name,value])=>({name:name.toUpperCase(),value:String(value)}));
    const r=await fetch(base+'/v1/send/verify',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,Accept:'text/plain'},body:JSON.stringify({mobile:numbers,templateId,parameters:params}),redirect:'error',signal:AbortSignal.timeout(8000)});
    if(!r.ok)throw new Error('sms.ir verify returned '+r.status);
+   const vr:any=await r.json().catch(()=>null);
+   if(vr&&typeof vr.status==='number'&&vr.status!==1)throw new Error('sms.ir verify status '+vr.status);
    return;
   }
   const text=`${String(m.data?.code??m.data?.starts_at??'')}`.trim();
-  const r=await fetch(base+'/v1/send/sms',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,Accept:'text/plain'},body:JSON.stringify({lineNumber:line,messageText:text||m.template,mobiles:[numbers]}),redirect:'error',signal:AbortSignal.timeout(8000)});
+  const r=await fetch(base+'/v1/send/bulk',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,Accept:'text/plain'},body:JSON.stringify({lineNumber:Number(line),messageText:text||m.template,mobiles:[numbers]}),redirect:'error',signal:AbortSignal.timeout(8000)});
   if(!r.ok)throw new Error('sms.ir send returned '+r.status);
   this.log.log(`sms.ir accepted template=${m.template}`);
  }

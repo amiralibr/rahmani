@@ -30,7 +30,8 @@ function Icon({id}:{id:string}){return <svg aria-hidden="true" className="i-inli
 export default function SiteHeader({en,active,switchHref,minimal=false}:{en:boolean;active?:NavKey;switchHref?:string;minimal?:boolean}){
   const base=en?'/en/':'/',t=(fa:string,eng:string)=>en?eng:fa;
   const items=navItems(en);
-  const langTarget=safePath(switchHref||base,base);
+  const rawTarget=safePath(switchHref||base,base);
+  const langTarget=en?(rawTarget.startsWith("/en/")?rawTarget.slice(3):rawTarget==="/en"?"/":rawTarget):(rawTarget.startsWith("/en/")||rawTarget==="/en"?rawTarget:"/en"+(rawTarget.startsWith("/")?rawTarget:"/"+rawTarget));
   useEffect(()=>{
     const header=document.querySelector('header');
     const onScroll=()=>header?.classList.toggle('scrolled',scrollY>24);
