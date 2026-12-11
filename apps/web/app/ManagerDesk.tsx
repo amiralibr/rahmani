@@ -1,5 +1,5 @@
 'use client';
-import {useState} from 'react';
+import {useState, useEffect, type ReactNode} from 'react';
 import AssessmentsAdmin from './AssessmentsAdmin';import {SupportQueue,AcademyManager} from './SupportAcademyDesk';
 import FinanceAdvancedDesk from './FinanceAdvancedDesk';
 import {AcademyAssignmentsStaff} from './AcademyAssignmentsDesk';
@@ -285,69 +285,79 @@ function ClientDirectoryManager({en,busy,run,request}:{en:boolean;busy:boolean;r
  </details>;
 }
 
-type MgrTab='all'|'overview'|'cms'|'academy'|'clients'|'assessments'|'finance';
+type MgrTab='overview'|'operations'|'clients'|'cms'|'academy'|'assessments'|'finance'|'all';
 
-export default function ManagerDesk({en,role,refundApprover,busy,run,request}:{en:boolean;role:string;refundApprover:boolean;busy:boolean;run:(f:()=>Promise<void>)=>Promise<void>;request:(path:string,opts?:RequestInit)=>Promise<any>}){
+export default function ManagerDesk({en,role,refundApprover,busy,run,request,operationsSlot}:{en:boolean;role:string;refundApprover:boolean;busy:boolean;run:(f:()=>Promise<void>)=>Promise<void>;request:(path:string,opts?:RequestInit)=>Promise<any>;operationsSlot?:ReactNode}){
  const t=(a:string,b:string)=>en?b:a;
- const [sectionTab,setSectionTab]=useState<MgrTab>('all');
+ const [sectionTab,setSectionTab]=useState<MgrTab>('overview');
  const [data,setData]=useState<Overview|null>(null),[staff,setStaff]=useState<Staff[]>([]),[subs,setSubs]=useState<Sub[]>([]),[read,setRead]=useState<Record<string,string>>({});const [settings,setSettings]=useState<Record<string,string>>({});
  const api='/api/v1/manager';
  async function load(){setData(await request(api+'/overview'));setStaff(await request(api+'/staff'));const j=await request('/api/v1/journal/submissions?status=pending');setSubs(j.items);setSettings(await request('/api/v1/site/settings'))}
+ useEffect(()=>{void run(load)},[]);
  async function openBody(id:string){if(read[id])return;const v=await request('/api/v1/journal/submissions/'+id);setRead(r=>({...r,[id]:v.body}))}
- const roleName=(r:string)=>({reception:t('پذیرش','Reception'),viewer:t('فقط مشاهده','Viewer'),specialist:t('متخصص','Specialist'),manager:t('مدیریت','Manager'),super_admin:t('مدیر ارشد','Super Admin')}[r]||r);
+ const roleName=(r:string)=>({reception:t('پذیرش','Reception'),viewer:t('فقط مشاهده','Viewer'),specialist:t('متخصص','Specialist'),manager:t('مدیریت','Manager'),super_admin:t('مدیر ارشد','Super Admin'),senior_supervisor:t('ناظر ارشد','Senior Supervisor')}[r]||r);
  const show=(group:MgrTab)=>sectionTab==='all'||sectionTab===group;
 
  const navTabs:[MgrTab,string][]=[
-  ['all',t('همه بخش‌ها','All sections')],
+  ['overview',t('نمای کلی و تنظیمات','Overview & Settings')],
+  ...(operationsSlot?[['operations',t('پذیرش، نوبت‌دهی و CRM','Booking & CRM')] as [MgrTab,string]]:[]),
+  ['clients',t('مراجعان، پشتیبانی و متخصصان','Clients & Team')],
   ['cms',t('محتوا و مجله','Content & Journal')],
   ['academy',t('آکادمی و گواهی‌ها','Academy & Certs')],
-  ['clients',t('مراجعان، پشتیبانی و متخصصان','Clients & Support')],
   ['assessments',t('آزمون‌های روان‌شناختی','Assessments')],
   ['finance',t('امور مالی','Finance')],
-  ['overview',t('گزارش کلی، کارکنان و تنظیمات','Overview & Settings')],
+  ['all',t('همه بخش‌ها','All')],
  ];
 
- return <>
+ return <div className="sp-section-stack">
   <nav className="mgr-nav" aria-label={t('بخش‌های پنل مدیریت','Manager sections')}>
    {navTabs.map(([key,label])=><button key={key} type="button" className="mgr-pill" aria-pressed={sectionTab===key} onClick={()=>setSectionTab(key)}>{label}</button>)}
   </nav>
 
-  <div hidden={!show('overview')}>
-   <details className="desk-item" onToggle={e=>{if(e.currentTarget.open)void run(load)}}><summary>{t('نمای کلی عملیات','Operations overview')}</summary><p>{t('فقط شمارش و مجموع؛ بدون دادهٔ بالینی و بدون جابه‌جایی وجه.','Counts and totals only; no clinical data, no money movement.')}</p>{data?<div className="pro-kpi-grid"><article className="pro-kpi-card kpi-blue"><span className="kpi-label">{t('درخواست‌های ۷ روز اخیر','Contact requests (7d)')}</span><strong className="kpi-value"><bdi>{data.contacts_week}</bdi></strong><small className="kpi-sub">{t('تازه: ','Fresh: ')}<bdi>{data.contacts_fresh}</bdi></small></article><article className="pro-kpi-card kpi-emerald"><span className="kpi-label">{t('پرداخت‌های تأییدشدهٔ ماه','Verified payments (mo)')}</span><strong className="kpi-value"><bdi>{data.payments_month_count}</bdi></strong><small className="kpi-sub">{Number(data.payments_month_irr).toLocaleString(en?'en-GB':'fa-IR')} {t('ریال','IRR')}</small></article><article className="pro-kpi-card kpi-amber"><span className="kpi-label">{t('بازپرداخت‌های ثبت‌شدهٔ ماه','Refunds recorded (mo)')}</span><strong className="kpi-value"><bdi>{data.refunds_month_count}</bdi></strong><small className="kpi-sub">{Number(data.refunds_month_irr).toLocaleString(en?'en-GB':'fa-IR')} {t('ریال','IRR')}</small></article><article className="pro-kpi-card kpi-navy"><span className="kpi-label">{t('جلسات قطعی پیش رو','Upcoming sessions')}</span><strong className="kpi-value"><bdi>{data.upcoming_sessions}</bdi></strong><small className="kpi-sub">{t('ثبت‌نام آکادمی: ','Academy: ')}<bdi>{data.academy_enrolments}</bdi></small></article><article className="pro-kpi-card kpi-amber"><span className="kpi-label">{t('شهریه‌های در انتظار بررسی','Open tuition reviews')}</span><strong className="kpi-value"><bdi>{data.tuition_reviews_open}</bdi></strong></article><article className="pro-kpi-card kpi-blue"><span className="kpi-label">{t('لغوهای در انتظار تصمیم','Open cancellations')}</span><strong className="kpi-value"><bdi>{data.cancellations_open}</bdi></strong></article></div>:<p role="status">…</p>}</details>
+  <div className="sp-section-stack" hidden={!show('overview')}>
+   <section className="sp-card">
+    <div className="sp-card-head">
+     <div><h3>{t('نمای کلی عملیات کلینیک','Clinic operations overview')}</h3><p>{t('آمار زندهٔ عملیاتی؛ بدون دادهٔ بالینی و بدون جابه‌جایی وجه.','Live operational totals; no clinical data or money movement.')}</p></div>
+     <button type="button" className="outline" disabled={busy} onClick={()=>void run(load)}>{t('به‌روزرسانی آمار','Refresh stats')}</button>
+    </div>
+    {data?<div className="pro-kpi-grid"><article className="pro-kpi-card kpi-blue"><span className="kpi-label">{t('درخواست‌های ۷ روز اخیر','Contact requests (7d)')}</span><strong className="kpi-value"><bdi>{data.contacts_week}</bdi></strong><small className="kpi-sub">{t('تازه: ','Fresh: ')}<bdi>{data.contacts_fresh}</bdi></small></article><article className="pro-kpi-card kpi-emerald"><span className="kpi-label">{t('پرداخت‌های تأییدشدهٔ ماه','Verified payments (mo)')}</span><strong className="kpi-value"><bdi>{data.payments_month_count}</bdi></strong><small className="kpi-sub">{Number(data.payments_month_irr).toLocaleString(en?'en-GB':'fa-IR')} {t('ریال','IRR')}</small></article><article className="pro-kpi-card kpi-amber"><span className="kpi-label">{t('بازپرداخت‌های ثبت‌شدهٔ ماه','Refunds recorded (mo)')}</span><strong className="kpi-value"><bdi>{data.refunds_month_count}</bdi></strong><small className="kpi-sub">{Number(data.refunds_month_irr).toLocaleString(en?'en-GB':'fa-IR')} {t('ریال','IRR')}</small></article><article className="pro-kpi-card kpi-navy"><span className="kpi-label">{t('جلسات قطعی پیش رو','Upcoming sessions')}</span><strong className="kpi-value"><bdi>{data.upcoming_sessions}</bdi></strong><small className="kpi-sub">{t('ثبت‌نام آکادمی: ','Academy: ')}<bdi>{data.academy_enrolments}</bdi></small></article><article className="pro-kpi-card kpi-amber"><span className="kpi-label">{t('شهریه‌های در انتظار بررسی','Open tuition reviews')}</span><strong className="kpi-value"><bdi>{data.tuition_reviews_open}</bdi></strong></article><article className="pro-kpi-card kpi-blue"><span className="kpi-label">{t('لغوهای در انتظار تصمیم','Open cancellations')}</span><strong className="kpi-value"><bdi>{data.cancellations_open}</bdi></strong></article></div>:<p role="status">{t('در حال بارگذاری آمار…','Loading statistics…')}</p>}
+   </section>
+
+   <details className="desk-item" onToggle={e=>{if(e.currentTarget.open&&!Object.keys(settings).length)void run(load)}}><summary>{t('تنظیمات عمومی سایت و شبکه‌های اجتماعی','Site settings & social links')}</summary><p>{t('این اطلاعات در صفحهٔ «تماس با مرکز» و لینک‌های ارتباطی نمایش داده می‌شود. برای حذف هر مورد، آن را خالی ذخیره کنید.','Public details shown on the contact page and social links. Leave blank to remove.')}</p><div className="sp-settings-grid">{([['phone',t('شمارهٔ تماس','Phone')],['email',t('ایمیل مرکز','Centre email')],['address_fa',t('آدرس (فارسی)','Address (FA)')],['address_en',t('آدرس (انگلیسی)','Address (EN)')],['hours_fa',t('ساعات کار (فارسی)','Hours (FA)')],['hours_en',t('ساعات کار (انگلیسی)','Hours (EN)')],['instagram',t('لینک اینستاگرام (https)','Instagram URL (https)')],['telegram',t('لینک تلگرام (https)','Telegram URL (https)')],['eitaa',t('لینک ایتا','Eitaa link')],['bale',t('لینک بله','Bale link')],['website',t('وب‌سایت (https)','Website (https)')]] as [string,string][]).map(([key,label])=><form className="sp-setting-row" key={key+':'+(settings[key]||'')} onSubmit={e=>{e.preventDefault();const input=new FormData(e.currentTarget).get('value') as string;void run(async()=>{await request('/api/v1/site/settings',{method:'PATCH',body:JSON.stringify({key,value:input})});setSettings(s=>{const n={...s};if(input.trim())n[key]=input.trim();else delete n[key];return n})})}}><label>{label}<input name="value" dir={key.startsWith('address')||key.startsWith('hours')?(key.endsWith('_fa')?'rtl':'ltr'):'ltr'} defaultValue={settings[key]||''} maxLength={300}/></label><button className="solid" disabled={busy}>{t('ذخیره','Save')}</button></form>)}</div></details>
+
+   <details className="desk-item" onToggle={e=>{if(e.currentTarget.open)void run(load)}}><summary>{t('حساب‌های کارکنان و مدیران','Staff accounts')}</summary><p>{t('غیرفعال‌سازی دسترسی و نشست‌ها را فوری باطل می‌کند. حساب فعال خودتان محافظت شده است.','Deactivation revokes sessions immediately. Your own active account is protected.')}</p>{staff.map(s=><article key={s.id} className="desk-item"><strong><bdi>{s.username}</bdi> · {roleName(s.role)}</strong><p>{s.active?t('فعال','Active'):t('غیرفعال','Inactive')}{s.refund_approver&&<> · {t('مجاز به تأیید استرداد','Refund approver')}</>}</p><div className='actions'><button type="button" className={s.active?'outline':'solid'} disabled={busy} onClick={()=>{if(window.confirm(s.active?t('دسترسی این حساب باطل شود؟','Deactivate this account?'):t('این حساب دوباره فعال شود؟','Reactivate this account?')))void run(async()=>{await request(api+'/staff/'+s.id+'/active',{method:'PATCH',body:JSON.stringify({active:!s.active})});await load()})}}>{s.active?t('غیرفعال‌سازی','Deactivate'):t('فعال‌سازی','Reactivate')}</button><button type="button" className='outline' disabled={busy} onClick={()=>{if(window.confirm(t('این حساب به طور کامل حذف شود؟','Delete this account permanently?')))void run(async()=>{await request(api+'/staff/'+s.id,{method:'DELETE'});await load()})}}>{t('حذف حساب','Delete account')}</button></div></article>)}{!staff.length&&!busy&&<p>{t('حسابی نیست.','No accounts.')}</p>}</details>
+
+   <AuditLogViewer en={en} busy={busy} run={run} request={request}/>
   </div>
 
-  <div hidden={!show('cms')}>
-   <CmsManager en={en} request={request} run={run} busy={busy}/>
-   <details className="desk-item" onToggle={e=>{if(e.currentTarget.open)void run(load)}}><summary>{t('بازبینی مقالات ارسالی مجله','Journal review queue')}</summary><p>{t('انتشار فقط پس از تأیید شما؛ ایمیل نویسنده عمومی نمی‌شود. داوری رسمی همتا انجام نمی‌دهید؛ این بررسی سردبیری است.','Nothing is published before your decision; author email is never public. This is editorial review, not peer review.')}</p>{subs.map(s=><article key={s.id} className="desk-item"><strong>{s.title}</strong><p><bdi>{s.author}</bdi> · <bdi>{s.email}</bdi></p><p>{s.abstract}</p><button type="button" className="outline" disabled={busy} onClick={()=>void run(async()=>{await openBody(s.id)})}>{read[s.id]?t('متن کامل دیده شد','Full text loaded'):t('خواندن متن کامل','Read full text')}</button>{read[s.id]&&read[s.id].split(/\n+/).map((p,i)=><p key={i}>{p}</p>)}<div className="actions"><button type="button" disabled={busy} onClick={()=>{if(window.confirm(t('این مقاله منتشر شود؟','Publish this article?')))void run(async()=>{await request('/api/v1/journal/submissions/'+s.id,{method:'PATCH',body:JSON.stringify({status:'accepted'})});await load()})}}>{t('پذیرش و انتشار','Accept and publish')}</button><button type="button" className="outline" disabled={busy} onClick={()=>{if(window.confirm(t('این مقاله رد شود؟ رد برای نویسنده ناشناس می‌ماند.','Reject this article?')))void run(async()=>{await request('/api/v1/journal/submissions/'+s.id,{method:'PATCH',body:JSON.stringify({status:'rejected'})});await load()})}}>{t('رد کردن','Reject')}</button></div></article>)}{!subs.length&&!busy&&<p>{t('متنی در انتظار بررسی نیست.','No pending submissions.')}</p>}</details>
-  </div>
+  {operationsSlot&&<div className="sp-section-stack" hidden={!show('operations')}>{operationsSlot}</div>}
 
-  <div hidden={!show('academy')}>
-   <PublishCohort en={en} request={request} run={run} busy={busy} managerMode={true}/>
-   <AcademyManager en={en} request={request} busy={busy}/>
-   <AcademyAssignmentsStaff en={en} busy={busy} run={run} request={request}/>
-   <AcademyEnhancedStaff en={en} busy={busy} run={run} request={request}/>
-  </div>
-
-  <div hidden={!show('clients')}>
+  <div className="sp-section-stack" hidden={!show('clients')}>
    <SupportQueue en={en} request={request} busy={busy}/>
    <ClientDirectoryManager en={en} busy={busy} run={run} request={request}/>
    <ClientConsentHistory en={en} request={request} run={run}/>
    <SpecialistApplicationsAdmin en={en} role={role} request={request} run={run} busy={busy}/>
   </div>
 
-  <div hidden={!show('assessments')}>
+  <div className="sp-section-stack" hidden={!show('cms')}>
+   <CmsManager en={en} request={request} run={run} busy={busy}/>
+   <details className="desk-item" onToggle={e=>{if(e.currentTarget.open)void run(load)}}><summary>{t('بازبینی مقالات ارسالی مجله','Journal review queue')}</summary><p>{t('انتشار فقط پس از تأیید شما؛ ایمیل نویسنده عمومی نمی‌شود.','Nothing is published before your decision; author email is never public.')}</p>{subs.map(s=><article key={s.id} className="desk-item"><strong>{s.title}</strong><p><bdi>{s.author}</bdi> · <bdi>{s.email}</bdi></p><p>{s.abstract}</p><button type="button" className="outline" disabled={busy} onClick={()=>void run(async()=>{await openBody(s.id)})}>{read[s.id]?t('متن کامل دیده شد','Full text loaded'):t('خواندن متن کامل','Read full text')}</button>{read[s.id]&&read[s.id].split(/\n+/).map((p,i)=><p key={i}>{p}</p>)}<div className="actions"><button type="button" className="solid" disabled={busy} onClick={()=>{if(window.confirm(t('این مقاله منتشر شود؟','Publish this article?')))void run(async()=>{await request('/api/v1/journal/submissions/'+s.id,{method:'PATCH',body:JSON.stringify({status:'accepted'})});await load()})}}>{t('پذیرش و انتشار','Accept and publish')}</button><button type="button" className="outline" disabled={busy} onClick={()=>{if(window.confirm(t('این مقاله رد شود؟','Reject this article?')))void run(async()=>{await request('/api/v1/journal/submissions/'+s.id,{method:'PATCH',body:JSON.stringify({status:'rejected'})});await load()})}}>{t('رد کردن','Reject')}</button></div></article>)}{!subs.length&&!busy&&<p>{t('متنی در انتظار بررسی نیست.','No pending submissions.')}</p>}</details>
+  </div>
+
+  <div className="sp-section-stack" hidden={!show('academy')}>
+   <PublishCohort en={en} request={request} run={run} busy={busy} managerMode={true}/>
+   <AcademyManager en={en} request={request} busy={busy}/>
+   <AcademyAssignmentsStaff en={en} busy={busy} run={run} request={request}/>
+   <AcademyEnhancedStaff en={en} busy={busy} run={run} request={request}/>
+  </div>
+
+  <div className="sp-section-stack" hidden={!show('assessments')}>
    <AssessmentsAdmin en={en} request={request} run={run} busy={busy}/>
    <ClinicalAssessmentsDesk en={en} isManager={true} busy={busy} run={run} request={request}/>
   </div>
 
-  <div hidden={!show('finance')}>
+  <div className="sp-section-stack" hidden={!show('finance')}>
    <FinanceAdvancedDesk en={en} role={role} refundApprover={refundApprover} request={request} run={run} busy={busy}/>
   </div>
-
-  <div hidden={!show('overview')}>
-   <details className="desk-item" onToggle={e=>{if(e.currentTarget.open)void run(load)}}><summary>{t('حساب‌های کارکنان','Staff accounts')}</summary><p>{t('غیرفعال‌سازی دسترسی و نشست‌ها را فوری باطل می‌کند. امکان تغییر وضعیت یا حذف حساب‌های اضافی (به‌جز حساب فعال خودتان) در همین بخش وجود دارد. ساخت حساب جدید روی سرور انجام می‌شود.','Deactivation revokes sessions immediately. You can deactivate or delete other accounts directly here (your own active account is protected).')}</p>{staff.map(s=><article key={s.id} className="desk-item"><strong><bdi>{s.username}</bdi> · {roleName(s.role)}</strong><p>{s.active?t('فعال','Active'):t('غیرفعال','Inactive')}{s.refund_approver&&<> · {t('مجاز به تأیید استرداد','Refund approver')}</>}</p><div className='actions'><button type="button" className={s.active?'outline':'solid'} disabled={busy} onClick={()=>{if(window.confirm(s.active?t('دسترسی این حساب باطل شود؟','Deactivate this account?'):t('این حساب دوباره فعال شود؟','Reactivate this account?')))void run(async()=>{await request(api+'/staff/'+s.id+'/active',{method:'PATCH',body:JSON.stringify({active:!s.active})});await load()})}}>{s.active?t('غیرفعال‌سازی','Deactivate'):t('فعال‌سازی','Reactivate')}</button><button type="button" className='outline' disabled={busy} onClick={()=>{if(window.confirm(t('این حساب به طور کامل حذف شود؟','Delete this account permanently?')))void run(async()=>{await request(api+'/staff/'+s.id,{method:'DELETE'});await load()})}}>{t('حذف حساب','Delete account')}</button></div></article>)}{!staff.length&&!busy&&<p>{t('حسابی نیست.','No accounts.')}</p>}</details>
-   <AuditLogViewer en={en} busy={busy} run={run} request={request}/>
-   <details className="desk-item" onToggle={e=>{if(e.currentTarget.open)void run(load)}}><summary>{t('تنظیمات سایت','Site settings')}</summary><p>{t('این اطلاعات عمومی در صفحهٔ «تماس با مرکز» نمایش داده می‌شود. خالی بگذارید تا حذف شود. فقط مدیر می‌تواند تغییر دهد.','Public details shown on the contact page. Leave blank to remove. Manager only.')}</p>{([['phone',t('شمارهٔ تماس','Phone')],['email',t('ایمیل مرکز','Centre email')],['address_fa',t('آدرس (فارسی)','Address (FA)')],['address_en',t('آدرس (انگلیسی)','Address (EN)')],['hours_fa',t('ساعات کار (فارسی)','Hours (FA)')],['hours_en',t('ساعات کار (انگلیسی)','Hours (EN)')],['instagram',t('لینک اینستاگرام (https)','Instagram URL (https)')],['telegram',t('لینک تلگرام (https)','Telegram URL (https)')],['eitaa',t('لینک ایتا','Eitaa link')],['bale',t('لینک بله','Bale link')],['website',t('وب‌سایت (https)','Website (https)')]] as [string,string][]).map(([key,label])=><form key={key} onSubmit={e=>{e.preventDefault();const input=new FormData(e.currentTarget).get('value') as string;void run(async()=>{await request('/api/v1/site/settings',{method:'PATCH',body:JSON.stringify({key,value:input})});setSettings(s=>{const n={...s};if(input.trim())n[key]=input.trim();else delete n[key];return n})})}}><label>{label}<input name="value" dir={key.startsWith('address')||key.startsWith('hours')?(key.endsWith('_fa')?'rtl':'ltr'):'ltr'} defaultValue={settings[key]||''} maxLength={300}/></label><button disabled={busy}>{t('ذخیره','Save')}</button></form>)}</details>
-  </div>
- </>;
+ </div>;
 }
