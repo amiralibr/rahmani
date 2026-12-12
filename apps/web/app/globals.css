@@ -1524,3 +1524,9 @@ figcaption small{font-size:11px;line-height:1.6}
   display: none;
 }
 /* SABA_EMAIL_LOGIN_END */
+
+/* SABA_PORTAL_HERO_PAD_START */
+.cp-hero {
+  padding-top: clamp(96px, 10vw, 118px) !important;
+}
+/* SABA_PORTAL_HERO_PAD_END */

@@ -325,7 +325,7 @@ export default function ClientDesk({en}:{en:boolean}){
    }
    setRegStep(1);setRegPassword('');setRegConfirm('');setRegCode('');
    await load();
-   notify(t('شماره موبایل شما تأیید شد و حساب کاربری با موفقیت ساخته شد.','Your mobile number is verified and your account is ready.'),'success');
+   notify(t('شماره موبایل و ایمیل شما تأیید شد و حساب کاربری با موفقیت ساخته شد.','Your mobile number is verified and your account is ready.'),'success');
   }catch(err:any){
    notify(err instanceof Error?err.message:t('ثبت‌نام انجام نشد.','Could not complete registration.'),'error');
   }finally{setBusy(false)}
