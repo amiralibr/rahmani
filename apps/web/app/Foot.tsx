@@ -1,3 +1,4 @@
+import SocialIcon from './SocialIcon';
 /**
  * Single global footer: 4 responsive columns + bottom bar.
  * Same component for every route and both directions (dir=rtl / dir=ltr).

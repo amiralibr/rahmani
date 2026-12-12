@@ -1,4 +1,5 @@
 'use client';
+import SocialIcon from './SocialIcon';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import './contact.css';
 import {BranchDirectory} from './Branches';
