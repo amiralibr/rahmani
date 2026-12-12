@@ -66,11 +66,39 @@ class ContactInput {
 }
 @Controller('api/v1/contact-requests')
 class ContactController {
-  constructor(@Inject(DataSource) private db: DataSource) {}
+  constructor(@Inject(DataSource) private db: DataSource, @Inject(EnvNotificationProvider) private notify: EnvNotificationProvider) {}
   @Post() async create(@Body() body: ContactInput) {
-    const id=randomUUID();
-    try { await this.db.query('INSERT INTO contact_requests(id,email,topic,locale,consent_version) VALUES($1,$2,$3,$4,$5)',[id,body.email.trim(),body.topic,body.locale,'contact-v1']); }
+    const id=randomUUID(), email=body.email.trim().toLowerCase(), en=body.locale==='en';
+    try { await this.db.query('INSERT INTO contact_requests(id,email,topic,locale,consent_version) VALUES($1,$2,$3,$4,$5)',[id,email,body.topic,body.locale,'contact-v1']); }
     catch { throw new ServiceUnavailableException('Could not save request'); }
+    const topicsFa:Record<string,string>={general:'اطلاعات عمومی',counselling:'خدمات مشاوره',academy:'دوره‌های آکادمی'};
+    const topicsEn:Record<string,string>={general:'General information',counselling:'Counselling services',academy:'Academy courses'};
+    const adminEmail=process.env.ADMIN_NOTIFY_EMAIL||'info@saba-aramesh.ir';
+    const pub=(process.env.PUBLIC_ORIGIN||'https://saba-aramesh.ir').replace(/\/+$/,'');
+    void this.notify.sendEmail({
+      to:email,
+      template:'contact_request_receipt',
+      data:{
+        locale:en?'en':'fa',
+        subject:en?'Contact request received — Aramesh Badsaba Institute':'ثبت درخواست تماس — مؤسسه آرامش بادصبا',
+        title:en?'Your contact request has been received':'درخواست تماس شما با موفقیت ثبت شد',
+        intro:en?'Thank you for contacting Aramesh Badsaba Institute. Our reception team has received your inquiry and will reply to this email address.':'با سپاس از ارتباط شما با مؤسسه آرامش بادصبا. درخواست شما در صف پذیرش ثبت شد و همکاران ما از طریق همین ایمیل پاسخگوی شما خواهند بود.',
+        rows:en?[['Topic',topicsEn[body.topic]||body.topic],['Reference ID',id]]:[['موضوع درخواست',topicsFa[body.topic]||body.topic],['شناسه پیگیری',id]],
+        note:en?'For urgent matters, you can also reach us at 09022770662.':'برای هماهنگی سریع‌تر می‌توانید با شماره 09022770662 تماس بگیرید.'
+      }
+    }).catch(()=>{});
+    void this.notify.sendEmail({
+      to:adminEmail,
+      template:'contact_request_admin',
+      data:{
+        subject:`درخواست تماس جدید (${topicsFa[body.topic]||body.topic})`,
+        title:'ثبت درخواست تماس جدید در سایت',
+        intro:'یک درخواست جدید در فرم «تماس با ما» ثبت شده است:',
+        rows:[['ایمیل مراجع',email],['موضوع',topicsFa[body.topic]||body.topic],['زبان',body.locale],['شناسه پیگیری',id]],
+        ctaUrl:pub+'/reception/',
+        ctaLabel:'مشاهده در پنل پذیرش'
+      }
+    }).catch(()=>{});
     return {reference:id};
   }
 }

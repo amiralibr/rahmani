@@ -1,3 +1,4 @@
+import {fireEmail} from './notifications';
 import {BadRequestException,Body,ConflictException,Controller,ForbiddenException,Get,Header,Inject,NotFoundException,Param,ParseUUIDPipe,Patch,Post,Query,Req,UseGuards} from '@nestjs/common';
 import {DataSource,MigrationInterface,QueryRunner} from 'typeorm';
 import {createHmac,randomBytes,randomUUID} from 'node:crypto';
@@ -349,13 +350,23 @@ export class CrmFollowupController {
  listFollowups(@Param('id',ParseUUIDPipe) id:string){return this.db.query('SELECT f.id,f.channel,f.note,f.outcome,f.created_at,a.username AS actor FROM contact_followups f LEFT JOIN staff_accounts a ON a.id=f.actor_id WHERE f.request_id=$1 ORDER BY f.created_at DESC LIMIT 100',[id]);}
  @Post('requests/:id/followups')
  async addFollowup(@Param('id',ParseUUIDPipe) id:string,@Body() b:Record<string,unknown>,@Req() req:{staff:{id:string}}){
-  const [exists]=await this.db.query('SELECT id FROM contact_requests WHERE id=$1',[id]);
+  const [exists]=await this.db.query('SELECT id,email,locale FROM contact_requests WHERE id=$1',[id]);
   if(!exists)throw new NotFoundException();
   const channel=safeStr(b.channel||'phone','channel',20);
   if(!['phone','sms','email','in_person','note'].includes(channel))throw new BadRequestException('channel invalid');
   const note=safeStr(b.note,'note',2000);
   const outcome=safeStr(b.outcome||'contacted','outcome',60);
   const [row]=await this.db.query('INSERT INTO contact_followups(id,request_id,actor_id,channel,note,outcome) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,channel,note,outcome,created_at',[randomUUID(),id,req.staff.id,channel,note,outcome]);
+  if(channel==='email'&&exists.email){
+   const en=exists.locale==='en';
+   fireEmail(exists.email,'crm_followup_reply',{
+    locale:en?'en':'fa',
+    subject:en?'Reply to your contact request — Aramesh Badsaba Institute':'پاسخ به درخواست تماس شما — مؤسسه آرامش بادصبا',
+    title:en?'Response from Aramesh Badsaba Reception':'پاسخ پذیرش مؤسسه آرامش بادصبا',
+    intro:note,
+    rows:en?[['Reference ID',id]]:[['شناسه پیگیری',id]]
+   });
+  }
   return row;
  }
 }
@@ -409,13 +420,13 @@ export class ManagerClientsController {
   const lim=limit===undefined?100:Number(limit);
   if(!Number.isInteger(lim)||lim<1||lim>300)throw new BadRequestException('limit must be 1..300');
   // Strictly operational non-clinical client directory (no clinical notes or sensitive health content).
-  return this.db.query(`SELECT c.id,c.username,c.full_name,c.phone_e164,(c.phone_e164 IS NOT NULL) AS has_phone,NULL::timestamptz AS created_at,
+  return this.db.query(`SELECT c.id,c.username,c.full_name,c.phone_e164,c.email,(c.email_verified_at IS NOT NULL) AS email_verified,(c.phone_e164 IS NOT NULL) AS has_phone,NULL::timestamptz AS created_at,
    (SELECT count(*)::int FROM booking_quotes b JOIN appointment_slots s ON s.confirmed_quote=b.id WHERE b.client_id=c.id) AS confirmed_bookings,
    (SELECT count(*)::int FROM academy_enrolments e WHERE e.client_id=c.id) AS academy_enrolments,
    (SELECT count(*)::int FROM client_consents cc WHERE cc.client_id=c.id) AS consents_count,
    (SELECT sa.username FROM client_assignments ca JOIN staff_accounts sa ON sa.id=ca.specialist_id WHERE ca.client_id=c.id AND ca.ended_at IS NULL ORDER BY ca.assigned_at DESC LIMIT 1) AS assigned_specialist
    FROM client_accounts c
-   WHERE ($1::text IS NULL OR lower(c.username) LIKE '%'||$1||'%' OR lower(coalesce(c.full_name,'')) LIKE '%'||$1||'%' OR coalesce(c.phone_e164,'') LIKE '%'||$1||'%')
+   WHERE ($1::text IS NULL OR lower(c.username) LIKE '%'||$1||'%' OR lower(coalesce(c.full_name,'')) LIKE '%'||$1||'%' OR coalesce(c.phone_e164,'') LIKE '%'||$1||'%' OR lower(coalesce(c.email,'')) LIKE '%'||$1||'%')
    ORDER BY c.id DESC LIMIT $2`,[term,lim]);
  }
 }

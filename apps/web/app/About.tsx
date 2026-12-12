@@ -1,4 +1,5 @@
 'use client';
+import { useState } from 'react';
 import SocialIcon from './SocialIcon';
 import Foot from './Foot';
 import InstituteLogo from './InstituteLogo';
@@ -7,6 +8,7 @@ import SiteHeader from './SiteHeader';
 export default function About({ en }: { en: boolean }) {
   const t = (fa: string, eng: string) => (en ? eng : fa);
   const home = en ? '/en/' : '/';
+  const [copiedEmail, setCopiedEmail] = useState(false);
 
   const pillars = [
     {
@@ -130,6 +132,26 @@ export default function About({ en }: { en: boolean }) {
             <aside className="about-contact-box">
               <h3>{t('ارتباط مستقیم با مؤسسه', 'Direct Institute Contact')}</h3>
               <p>{t('برای هماهنگی، پرسش‌های پیش از نوبت یا دریافت اطلاعات بیشتر با ما در تماس باشید.', 'Reach out for inquiries, pre-booking questions, or general guidance.')}</p>
+              <div className="saba-email-card">
+                <div className="saba-email-card-main">
+                  <SocialIcon name="mail" />
+                  <div className="saba-email-meta">
+                    <span className="saba-email-label">{t('ایمیل رسمی مؤسسه', 'Official Institute Email')}</span>
+                    <a dir="ltr" href="mailto:info@saba-aramesh.ir" className="saba-email-addr">info@saba-aramesh.ir</a>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="saba-copy-btn"
+                  onClick={() => {
+                    navigator.clipboard?.writeText('info@saba-aramesh.ir').catch(() => {});
+                    setCopiedEmail(true);
+                    setTimeout(() => setCopiedEmail(false), 2200);
+                  }}
+                >
+                  {copiedEmail ? t('کپی شد ✓', 'Copied ✓') : t('کپی ایمیل', 'Copy')}
+                </button>
+              </div>
               <div className="about-contact-links">
                 <a dir="ltr" href="tel:09022770662" className="about-chip"><SocialIcon name="phone" /><span>09022770662</span></a>
                 <a href="https://instagram.com/psycho_a49" target="_blank" rel="noopener noreferrer" className="about-chip"><SocialIcon name="instagram" /><span>{t('اینستاگرام', 'Instagram')}</span></a>

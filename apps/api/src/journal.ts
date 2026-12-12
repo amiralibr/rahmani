@@ -1,3 +1,4 @@
+import {fireEmail,ADMIN_EMAIL,PUB_ORIGIN} from './notifications';
 import {BadRequestException,ConflictException,Body,Controller,Get,Header,Inject,NotFoundException,Param,Patch,Post,Query,Req,UseGuards} from '@nestjs/common';
 import {IsIn,IsEmail,Length,Matches} from 'class-validator';
 import {randomUUID} from 'node:crypto';
@@ -11,11 +12,43 @@ class Submission { @Length(3,200) @Matches(/\S/) title!:string; @Length(2,80) @M
 class Decision { @IsIn(['accepted','rejected']) status!:'accepted'|'rejected' }
 @Controller('api/v1/journal') export class JournalController{constructor(@Inject(DataSource) private db:DataSource){}
  // Public submission; always accepted as 'pending'. No status is disclosed.
- @Post('submissions') submit(@Body() b:Submission){return this.db.query('INSERT INTO journal_submissions(id,title,author,email,abstract,body,locale) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id',[randomUUID(),b.title.trim(),b.author.trim(),b.email.trim().toLowerCase(),b.abstract.trim(),b.body.trim(),b.locale]).then(()=>({ok:true}))}
+ @Post('submissions') async submit(@Body() b:Submission){
+  const email=b.email.trim().toLowerCase(), title=b.title.trim(), author=b.author.trim(), en=b.locale==='en';
+  await this.db.query('INSERT INTO journal_submissions(id,title,author,email,abstract,body,locale) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id',[randomUUID(),title,author,email,b.abstract.trim(),b.body.trim(),b.locale]);
+  fireEmail(email,'journal_submitted',{
+   locale:en?'en':'fa',
+   subject:en?'Article submission received — Aramesh Badsaba Journal':'دریافت مقاله برای مجله — مؤسسه آرامش بادصبا',
+   title:en?'Your article has been submitted':'مقاله شما با موفقیت دریافت شد',
+   intro:en?`Dear ${author}, thank you for submitting your article. It is now pending editorial review.`:`${author} گرامی، با سپاس از ارسال مقاله شما؛ متن شما در صف داوری و بررسی سردبیر قرار گرفت و نتیجه از طریق ایمیل اطلاع‌رسانی خواهد شد.`,
+   rows:en?[['Title',title],['Author',author]]:[['عنوان مقاله',title],['نویسنده',author]]
+  });
+  fireEmail(ADMIN_EMAIL(),'journal_submitted_admin',{
+   subject:`ارسال مقاله جدید به مجله (${author})`,
+   title:'مقاله جدید در انتظار بررسی سردبیر',
+   intro:b.abstract.trim(),
+   rows:[['عنوان',title],['نویسنده',author],['ایمیل نویسنده',email]],
+   ctaUrl:PUB_ORIGIN()+'/reception/',
+   ctaLabel:'بررسی مقاله در پنل مدیریت'
+  });
+  return {ok:true};
+ }
  // Public reading room: accepted pieces only; email and decisions are never exposed.
  @Get('published') @Header('Cache-Control','public, max-age=60') published(@Query('locale') locale?:string){if(locale&&!['fa','en'].includes(locale))throw new BadRequestException();return this.db.query(`SELECT id,title,author,abstract,body,locale,decided_at AS published_at FROM journal_submissions WHERE status='accepted' ${locale?'AND locale=$1':''} ORDER BY decided_at DESC LIMIT 20`,locale?[locale]:[])}
  // Editorial review; manager role only.
  @Get('submissions') @UseGuards(ManagerGuard) @Header('Cache-Control','no-store') list(@Query('status') status='pending',@Query('page') page='0'){if(!['pending','accepted','rejected'].includes(status)||!/^\d{1,6}$/.test(page))throw new BadRequestException();return this.db.query('SELECT id,title,author,email,abstract,locale,status,submitted_at FROM journal_submissions WHERE status=$1 ORDER BY submitted_at DESC LIMIT 21 OFFSET $2',[status,Number(page)*20]).then(rows=>({items:rows.slice(0,20),more:rows.length>20}))}
  @Get('submissions/:id') @UseGuards(ManagerGuard) @Header('Cache-Control','no-store') async one(@Param('id') id:string){const [row]=await this.db.query('SELECT id,title,author,email,abstract,body,locale,status,submitted_at,decided_at FROM journal_submissions WHERE id=$1',[id]);if(!row)throw new NotFoundException();return row}
- @Patch('submissions/:id') @UseGuards(ManagerGuard) @Header('Cache-Control','no-store') decide(@Param('id') id:string,@Body() b:Decision,@Req() req:{staff:{id:string}}){return this.db.query("WITH u AS (UPDATE journal_submissions SET status=$2,decided_by=$3,decided_at=now() WHERE id=$1 AND status='pending' RETURNING id) SELECT id FROM u",[id,b.status,req.staff.id]).then(r=>{if(!r.length)throw new ConflictException();return {ok:true}})}
+ @Patch('submissions/:id') @UseGuards(ManagerGuard) @Header('Cache-Control','no-store') async decide(@Param('id') id:string,@Body() b:Decision,@Req() req:{staff:{id:string}}){
+  const r=await this.db.query("WITH u AS (UPDATE journal_submissions SET status=$2,decided_by=$3,decided_at=now() WHERE id=$1 AND status='pending' RETURNING id,title,author,email,locale) SELECT * FROM u",[id,b.status,req.staff.id]);
+  if(!r.length)throw new ConflictException();
+  const row=r[0], en=row.locale==='en', ok=b.status==='accepted';
+  fireEmail(row.email,'journal_decision',{
+   locale:en?'en':'fa',
+   subject:ok?(en?'Your article has been published — Aramesh Badsaba':'مقاله شما منتشر شد — مجله آرامش بادصبا'):(en?'Editorial decision — Aramesh Badsaba Journal':'نتیجه بررسی مقاله — مجله آرامش بادصبا'),
+   title:ok?(en?'Your article is now published':'مقاله شما تأیید و منتشر شد'):(en?'Article not selected for publication':'مقاله شما در این نوبت برای انتشار انتخاب نشد'),
+   intro:ok?(en?`Dear ${row.author}, your article "${row.title}" has been approved and published in our journal.`:`${row.author} گرامی، مقاله «${row.title}» پس از بررسی سردبیر تأیید و در مجله مؤسسه آرامش بادصبا منتشر شد.`):(en?`Dear ${row.author}, thank you for submitting "${row.title}". Unfortunately it was not accepted for publication at this time.`:`${row.author} گرامی، با سپاس از ارسال مقاله «${row.title}»، متأسفانه در این نوبت امکان انتشار آن در مجله فراهم نشد.`),
+   ctaUrl:PUB_ORIGIN()+(en?'/en/journal/':'/journal/'),
+   ctaLabel:en?'Open Journal':'مشاهده مجله'
+  });
+  return {ok:true};
+ }
 }

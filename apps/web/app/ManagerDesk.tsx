@@ -270,7 +270,9 @@ function AuditLogViewer({en,busy,run,request}:{en:boolean;busy:boolean;run:(f:()
  </details>;
 }
 
-type ManagerClientRow={full_name?:string|null;phone_e164?:string|null;id:string;username:string;has_phone:boolean;created_at:string|null;confirmed_bookings:number;academy_enrolments:number;consents_count:number;assigned_specialist:string|null};
+type ManagerClientRow={full_name?:string|null;phone_e164?:string|null;id:string;username:string;has_phone:boolean;
+ email?:string|null;
+ email_verified?:boolean;created_at:string|null;confirmed_bookings:number;academy_enrolments:number;consents_count:number;assigned_specialist:string|null};
 function ClientDirectoryManager({en,busy,run,request}:{en:boolean;busy:boolean;run:(f:()=>Promise<void>)=>Promise<void>;request:(path:string,opts?:RequestInit)=>Promise<any>}){
  const t=(a:string,b:string)=>en?b:a;const [rows,setRows]=useState<ManagerClientRow[]>([]),[q,setQ]=useState('');
  async function load(term=q){const qs=new URLSearchParams({limit:'100',...(term.trim()?{q:term.trim()}:{})});const data=await request('/api/v1/manager/clients?'+qs.toString());setRows(Array.isArray(data)?data:[]);}
@@ -278,10 +280,10 @@ function ClientDirectoryManager({en,busy,run,request}:{en:boolean;busy:boolean;r
   <summary>{t('مدیریت مراجعان (نمای عملیاتی غیربالینی)','Client management (non-clinical operational view)')} {rows.length>0&&`(${rows.length})`}</summary>
   <p>{t('نمای عملیاتی حساب‌های مراجعان، تعداد جلسات قطعی، ثبت‌نام‌های آکادمی و متخصص مسئول — بدون نمایش هیچ محتوای بالینی.','Operational summary of client accounts, confirmed bookings, academy enrolments and assigned specialist — strictly without clinical content.')}</p>
   <form onSubmit={e=>{e.preventDefault();void run(()=>load())}}>
-   <label>{t('جست‌وجو بر اساس نام، نام کاربری یا موبایل','Search by name, username or phone')}<input value={q} onChange={e=>setQ(e.target.value)} dir="ltr" maxLength={80}/></label>
+   <label>{t('جست‌وجو بر اساس نام، نام کاربری، موبایل یا ایمیل','Search by name, username, phone or email')}<input value={q} onChange={e=>setQ(e.target.value)} dir="ltr" maxLength={80}/></label>
    <div className="desk-tabs"><button className="outline" disabled={busy}>{t('جست‌وجو / تازه‌سازی','Search / Refresh')}</button>{q&&<button type="button" disabled={busy} onClick={()=>{setQ('');void run(()=>load(''))}}>{t('پاک کردن','Clear')}</button>}</div>
   </form>
-  {rows.length===0?<p>{t('حساب مراجعی یافت نشد.','No client accounts found.')}</p>:<div className="pro-table-wrap"><table><thead><tr><th>{t('نام و نام خانوادگی','Full name')}</th><th>{t('نام کاربری','Username')}</th><th>{t('شماره موبایل','Mobile')}</th><th>{t('متخصص مسئول','Assigned specialist')}</th><th>{t('جلسات قطعی','Confirmed sessions')}</th><th>{t('دوره‌های آکادمی','Academy enrolments')}</th><th>{t('رضایت‌نامه‌ها','Consents')}</th><th>{t('تاریخ عضویت','Created')}</th></tr></thead><tbody>{rows.map(c=><tr key={c.id}><td>{c.full_name||'—'}</td><td><bdi>{c.username}</bdi></td><td><bdi>{c.phone_e164?(/^\+989\d{9}$/.test(c.phone_e164)?'0'+c.phone_e164.slice(3):c.phone_e164):(c.has_phone?t('ثبت‌شده','Linked'):'—')}</bdi></td><td><bdi>{c.assigned_specialist||'—'}</bdi></td><td>{c.confirmed_bookings}</td><td>{c.academy_enrolments}</td><td>{c.consents_count}</td><td>{c.created_at?new Date(c.created_at).toLocaleDateString(en?'en-GB':'fa-IR',{timeZone:'Asia/Tehran'}):'—'}</td></tr>)}</tbody></table></div>}
+  {rows.length===0?<p>{t('حساب مراجعی یافت نشد.','No client accounts found.')}</p>:<div className="pro-table-wrap"><table><thead><tr><th>{t('نام و نام خانوادگی','Full name')}</th><th>{t('نام کاربری','Username')}</th><th>{t('شماره موبایل','Mobile')}</th><th>{t('ایمیل','Email')}</th><th>{t('متخصص مسئول','Assigned specialist')}</th><th>{t('جلسات قطعی','Confirmed sessions')}</th><th>{t('دوره‌های آکادمی','Academy enrolments')}</th><th>{t('رضایت‌نامه‌ها','Consents')}</th><th>{t('تاریخ عضویت','Created')}</th></tr></thead><tbody>{rows.map(c=><tr key={c.id}><td>{c.full_name||'—'}</td><td><bdi>{c.username}</bdi></td><td><bdi>{c.phone_e164?(/^\+989\d{9}$/.test(c.phone_e164)?'0'+c.phone_e164.slice(3):c.phone_e164):(c.has_phone?t('ثبت‌شده','Linked'):'—')}</bdi></td><td><bdi>{c.email?`${c.email}${c.email_verified?' ✓':''}`:'—'}</bdi></td><td><bdi>{c.assigned_specialist||'—'}</bdi></td><td>{c.confirmed_bookings}</td><td>{c.academy_enrolments}</td><td>{c.consents_count}</td><td>{c.created_at?new Date(c.created_at).toLocaleDateString(en?'en-GB':'fa-IR',{timeZone:'Asia/Tehran'}):'—'}</td></tr>)}</tbody></table></div>}
  </details>;
 }
 

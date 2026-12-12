@@ -1,4 +1,4 @@
-export type SocialKind = 'instagram' | 'telegram' | 'eitaa' | 'bale' | 'phone';
+export type SocialKind = 'instagram' | 'telegram' | 'eitaa' | 'bale' | 'phone' | 'mail';
 
 export default function SocialIcon({ name }: { name: SocialKind }) {
   return (
@@ -29,6 +29,12 @@ export default function SocialIcon({ name }: { name: SocialKind }) {
       {name === 'phone' && (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M13.8 16.6a1 1 0 0 0 1.2-.3l.4-.5a2 2 0 0 1 1.6-.8h2.5a2 2 0 0 1 2 2v2.5a2 2 0 0 1-2 2A17.5 17.5 0 0 1 2.5 4.5a2 2 0 0 1 2-2H7a2 2 0 0 1 2 2V7a2 2 0 0 1-.8 1.6l-.5.4a1 1 0 0 0-.3 1.2 13.5 13.5 0 0 0 6.4 6.4Z" />
+        </svg>
+      )}
+      {name === 'mail' && (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="2.5" y="4.5" width="19" height="15" rx="3" />
+          <path d="m21 7-8.1 5.3a1.6 1.6 0 0 1-1.8 0L3 7" />
         </svg>
       )}
     </span>

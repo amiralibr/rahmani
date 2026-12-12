@@ -58,7 +58,7 @@ async function main(){
   app.use('/api/v1/meeting-sessions',json({limit:'8kb'}));
   app.use('/api/v1/specialists/applications',rateLimit({windowMs:60*60*1000,limit:5,standardHeaders:'draft-7',legacyHeaders:false}));
   app.useBodyParser('json',{limit:'4kb'});
-  app.use(['/api/v1/client/register','/api/v1/client/login','/api/v1/client/recovery','/api/v1/client/otp/request','/api/v1/client/login/otp','/api/v1/client/recovery/otp'],rateLimit({windowMs:15*60*1000,limit:25,standardHeaders:'draft-7',legacyHeaders:false}));
+  app.use(['/api/v1/client/register','/api/v1/client/register/otp','/api/v1/client/email/otp','/api/v1/client/email/verify','/api/v1/client/email/login/request','/api/v1/client/email/login/verify','/api/v1/client/email/recovery/request','/api/v1/client/email/recovery/reset','/api/v1/client/login','/api/v1/client/recovery','/api/v1/client/otp/request','/api/v1/client/login/otp','/api/v1/client/recovery/otp'],rateLimit({windowMs:15*60*1000,limit:25,standardHeaders:'draft-7',legacyHeaders:false}));
   app.use('/api/v1/holds',rateLimit({windowMs:60*1000,limit:5,skip:req=>req.method!=='POST',standardHeaders:'draft-7',legacyHeaders:false}));
   app.use(['/api/v1/contact-requests','/api/v1/journal/submissions','/api/v1/feedback','/api/v1/reception/cash','/api/v1/clinical'],rateLimit({windowMs:15*60*1000,limit:15,standardHeaders:'draft-7',legacyHeaders:false}));
   app.use('/api/v1/staff/login',rateLimit({windowMs:15*60*1000,limit:10,legacyHeaders:false,standardHeaders:'draft-7'}));

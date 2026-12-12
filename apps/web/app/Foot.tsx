@@ -23,7 +23,9 @@ export default function Foot({en,switchHref}:{en:boolean;switchHref?:string}){
           </div>
         </div>
         <p className="foot-note">{t('فضایی امن و حرفه‌ای برای گفت‌وگو، درمان و یادگیری؛ حضوری و آنلاین.','A safe, professional space for conversation, care and learning — in person and online.')}</p>
+        <a className="foot-email-btn" dir="ltr" href="mailto:info@saba-aramesh.ir" aria-label={t("ارسال ایمیل به info@saba-aramesh.ir", "Email info@saba-aramesh.ir")}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg><span>info@saba-aramesh.ir</span></a>
         <SocialLinks en={en} variant="dark"/>
+        <div className="foot-trust" style={{marginTop:12}} dangerouslySetInnerHTML={{__html: "<a referrerpolicy='origin' target='_blank' href='https://trustseal.enamad.ir/?id=9229400&Code=15bcxcE6uLRnFf1y7T33FcYRSwjnHgUg'><img referrerpolicy='origin' src='https://trustseal.enamad.ir/logo.aspx?id=9229400&Code=15bcxcE6uLRnFf1y7T33FcYRSwjnHgUg' alt='' style='cursor:pointer' code='15bcxcE6uLRnFf1y7T33FcYRSwjnHgUg'></a>"}}/>
       </div>
       <nav className="foot-col" aria-label={t('مؤسسه','Institute')}>
         <strong>{t('مؤسسه','Institute')}</strong>

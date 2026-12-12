@@ -1,3 +1,4 @@
+import {fireEmail,ADMIN_EMAIL,PUB_ORIGIN} from './notifications';
 import {BadRequestException,Body,Controller,ForbiddenException,Get,Headers,Inject,NotFoundException,Param,Post,Query,Res,ServiceUnavailableException,UnauthorizedException,Redirect} from '@nestjs/common';
 import {DataSource,MigrationInterface,QueryRunner} from 'typeorm';
 import {randomUUID} from 'node:crypto';
@@ -42,5 +43,33 @@ export function scoreBadSaba(schema:any,form:string,age:string,answers:any){cons
  @Get('groups/:id/export.pdf') async pdf(@Param('id') id:string,@Res() res:Response){throw new ServiceUnavailableException('Use /api/v1/manager/assessments/groups/:groupId/export.pdf');}
  @Get(':slug') async get(@Param('slug') slug:string){const [x]=await this.db.query("SELECT id,slug,title_fa,title_en,description_fa,description_en,version_label,instructions_fa,instructions_en,is_paid,price_irr,schema_json FROM psych_tests WHERE slug=$1 AND status='published'",[slug]);if(!x)throw new NotFoundException();return x;}
  @Post(':slug/checkout') async checkout(@Param('slug') slug:string,@Headers('cookie') cookie?:string){const clientId=await this.client(cookie);if(!clientId)throw new UnauthorizedException();const mock=process.env.RAHMANI_TEST_MODE==='1';return startAssessmentPayment(this.db,clientId,slug,async(amount,paymentId)=>{if(mock)return {authority:'MOCK-'+paymentId};if(!paymentEnabled())throw new ServiceUnavailableException('Payment gateway unavailable');const origin=process.env.PUBLIC_ORIGIN!;const data=await gateway('request',{amount,currency:'IRR',description:'Aramesh Badsaba Institute psychological assessment',callback_url:origin+'/api/v1/assessments/payment-return'});if(data.code!==100||typeof data.authority!=='string'||!/^A[A-Za-z0-9]{35}$/.test(data.authority))throw new ServiceUnavailableException('Gateway rejected assessment checkout');return {authority:data.authority,url:startPay+data.authority};},mock);}
- @Post(':slug/submit') async submit(@Param('slug') slug:string,@Body() b:any,@Headers('cookie') cookie?:string){const clientId=await this.client(cookie);return submitAssessment(this.db,{slug,clientId,groupCode:b.groupCode,paymentId:b.paymentId,formType:b.formType,ageGroup:String(b.ageGroup),answers:b.answers,respondentMeta:b.respondentMeta});}
+ @Post(':slug/submit') async submit(@Param('slug') slug:string,@Body() b:any,@Headers('cookie') cookie?:string){
+  const clientId=await this.client(cookie);
+  const res:any=await submitAssessment(this.db,{slug,clientId,groupCode:b.groupCode,paymentId:b.paymentId,formType:b.formType,ageGroup:String(b.ageGroup),answers:b.answers,respondentMeta:b.respondentMeta});
+  void (async()=>{
+   try{
+    const [test]=await this.db.query('SELECT title_fa FROM psych_tests WHERE slug=$1',[slug]);
+    const titleFa=test?.title_fa||slug;
+    const cl=clientId?(await this.db.query('SELECT full_name,username,email FROM client_accounts WHERE id=$1',[clientId]))[0]:null;
+    const subId=res?.id||res?.submissionId||'';
+    if(cl?.email){
+     fireEmail(cl.email,'assessment_submitted',{
+      subject:`ثبت نتیجه آزمون (${titleFa}) — مؤسسه آرامش بادصبا`,
+      title:'نتیجه آزمون روان‌شناختی شما آماده است',
+      intro:`${cl.full_name||cl.username} عزیز، پاسخ‌نامه شما در آزمون «${titleFa}» ثبت و نمره‌گذاری شد.`,
+      rows:[['عنوان آزمون',titleFa],...(subId?[['شناسه گزارش',String(subId)] as [string,string]]:[])],
+      ctaUrl:PUB_ORIGIN()+'/assessments/',
+      ctaLabel:'مشاهده گزارش در سامانه آزمون‌ها'
+     });
+    }
+    fireEmail(ADMIN_EMAIL(),'assessment_submitted_admin',{
+     subject:`ثبت آزمون جدید (${titleFa})`,
+     title:'تکمیل یک آزمون روان‌شناختی جدید',
+     intro:'یک پاسخ‌نامه جدید در بخش آزمون‌های روان‌شناختی ثبت شد:',
+     rows:[['آزمون',titleFa],['کاربر',cl?(cl.full_name||cl.username):'مهمان / کد گروهی']]
+    });
+   }catch{}
+  })();
+  return res;
+ }
 }

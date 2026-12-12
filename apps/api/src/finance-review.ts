@@ -1,3 +1,4 @@
+import {fireEmail,PUB_ORIGIN} from './notifications';
 import {ConflictException} from '@nestjs/common';
 import {DataSource,MigrationInterface,QueryRunner} from 'typeorm';
 
@@ -43,5 +44,20 @@ export async function recordReceipt(db:DataSource,quote:string,staff:string,amou
  const rows=await db.query(`WITH u AS (INSERT INTO refund_receipts(quote_id,reference,amount_irr,recorded_by)
  SELECT r.quote_id,upper($4),r.proposed_irr,a.id FROM cancellation_reviews r JOIN staff_accounts a ON a.id=$2
  WHERE r.quote_id=$1 AND a.active AND (a.role='super_admin' OR (a.role='reception' AND a.refund_approver)) AND a.id<>r.staff_id AND r.refund_decision='approved' AND r.proposed_irr=$3 AND r.proposed_irr>0
- ON CONFLICT DO NOTHING RETURNING quote_id) SELECT * FROM u`,[quote,staff,amount,reference]);if(!rows.length)throw new ConflictException();return {ok:true};
+ ON CONFLICT DO NOTHING RETURNING quote_id) SELECT * FROM u`,[quote,staff,amount,reference]);if(!rows.length)throw new ConflictException();
+ void (async()=>{
+  try{
+   const [c]=await db.query('SELECT c.full_name,c.username,c.email FROM booking_quotes q JOIN client_accounts c ON c.id=q.client_id WHERE q.id=$1',[quote]);
+   const toman=Math.round(Number(amount)/10).toLocaleString('fa-IR')+' تومان';
+   fireEmail(c?.email,'refund_receipt_recorded',{
+    subject:'رسید واریز بازپرداخت — مؤسسه آرامش بادصبا',
+    title:'بازپرداخت شما ثبت و واریز شد',
+    intro:`${c?.full_name||c?.username||''} عزیز، رسید واریز وجه بازپرداخت شما در سامانه ثبت گردید.`,
+    rows:[['مبلغ واریزی',toman],['شماره پیگیری واریز',reference.toUpperCase()]],
+    ctaUrl:PUB_ORIGIN()+'/account/',
+    ctaLabel:'مشاهده در پنل کاربری'
+   });
+  }catch{}
+ })();
+ return {ok:true};
 }

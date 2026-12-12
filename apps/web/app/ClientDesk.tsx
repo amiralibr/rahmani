@@ -19,7 +19,7 @@ import SiteHeader from './SiteHeader';
 import Foot from './Foot';
 
 type Quote={payment_state:'confirmed'|'pending'|'review'|null;reference:string|null;id:string;slot_id:string;amount_irr:number;gross_amount_irr:number|null;discount_code_id:string|null;discount_code:string|null;discount_irr:number;expires_at:string;issued_at:string;service:number;mode:string;starts_at:string;state:'active'|'inactive'|'expired'};
-type Account={tuition:{course:string;amount_irr:number;reference:string|null;state:string;expires_at:string;outcome:'admitted'|'rejected'|null}[];enrolments:{exam_open:boolean;id:string;course:string;starts_at:string;instructor:string;class_link?:string|null;schedule_fa?:string|null;schedule_en?:string|null}[];library:string[];decisions:{refund_reference:string|null;refund_decision:string|null;proposed_irr:number|null;finance_started:boolean;quote_id:string;decision:string;starts_at:string}[];moves:MoveNotice[];past:{id:string;service:number;mode:string;starts_at:string;status:string|null}[];confirmed:(Slot&{reference:string;cancellation:string|null;quote:string})[];payment_enabled:boolean;username:string;full_name?:string|null;phone_e164?:string|null;quotes:Quote[];holds:(Slot&{hold_until:string})[]};
+type Account={tuition:{course:string;amount_irr:number;reference:string|null;state:string;expires_at:string;outcome:'admitted'|'rejected'|null}[];enrolments:{exam_open:boolean;id:string;course:string;starts_at:string;instructor:string;class_link?:string|null;schedule_fa?:string|null;schedule_en?:string|null}[];library:string[];decisions:{refund_reference:string|null;refund_decision:string|null;proposed_irr:number|null;finance_started:boolean;quote_id:string;decision:string;starts_at:string}[];moves:MoveNotice[];past:{id:string;service:number;mode:string;starts_at:string;status:string|null}[];confirmed:(Slot&{reference:string;cancellation:string|null;quote:string})[];payment_enabled:boolean;username:string;full_name?:string|null;phone_e164?:string|null;email?:string|null;email_verified?:boolean;quotes:Quote[];holds:(Slot&{hold_until:string})[]};
 type TabKey='appointments'|'finance'|'academy'|'support'|'profile';
 
 const base='/api/v1/client',holdKey='rahmani.session.hold';
@@ -56,10 +56,30 @@ export default function ClientDesk({en}:{en:boolean}){
  const [regNormalizedPhone,setRegNormalizedPhone]=useState('');
  const [regPassword,setRegPassword]=useState('');
  const [regConfirm,setRegConfirm]=useState('');
+ const [regEmail,setRegEmail]=useState('');
+ const [regNormalizedEmail,setRegNormalizedEmail]=useState('');
  const [regCode,setRegCode]=useState('');
+ const [regEmailCode,setRegEmailCode]=useState('');
+ const [profileEmail,setProfileEmail]=useState('');
+ const [profileEmailStep,setProfileEmailStep]=useState<'idle'|'verify'>('idle');
+ const [profileEmailCode,setProfileEmailCode]=useState('');
+ const [profileEmailResend,setProfileEmailResend]=useState(0);
+ const [profileEmailMsg,setProfileEmailMsg]=useState('');
+ const [profileEmailKind,setProfileEmailKind]=useState<'info'|'error'|'success'>('info');
  const [resendLeft,setResendLeft]=useState(0);
  const [showLoginPass,setShowLoginPass]=useState(false);
  const [showRegPass,setShowRegPass]=useState(false);
+ const [loginMode,setLoginMode]=useState<'password'|'email_otp'>('password');
+ const [emailLoginAddr,setEmailLoginAddr]=useState('');
+ const [emailLoginStep,setEmailLoginStep]=useState<1|2>(1);
+ const [emailLoginCode,setEmailLoginCode]=useState('');
+ const [emailLoginResend,setEmailLoginResend]=useState(0);
+ const [emailRecAddr,setEmailRecAddr]=useState('');
+ const [emailRecStep,setEmailRecStep]=useState<1|2>(1);
+ const [emailRecCode,setEmailRecCode]=useState('');
+ const [emailRecPass,setEmailRecPass]=useState('');
+ const [emailRecMsg,setEmailRecMsg]=useState('');
+ const [emailRecKind,setEmailRecKind]=useState<'info'|'error'|'success'>('info');
 
  function notify(text:string,kind:'info'|'error'|'success'='info'){setMessage(text);setMsgKind(kind);}
 
@@ -69,6 +89,9 @@ export default function ClientDesk({en}:{en:boolean}){
   if(rawMsg.includes('OTP_RATE_LIMIT'))return t('تعداد درخواست کد بیش از حد مجاز است. لطفاً ۱۵ دقیقه دیگر تلاش کنید.','Too many code requests. Please try again in 15 minutes.');
   if(rawMsg.includes('OTP_COOLDOWN'))return t('لطفاً چند ثانیه صبر کنید و دوباره درخواست کد بدهید.','Please wait a few seconds before requesting a new code.');
   if(rawMsg.includes('SMS_SEND_FAILED'))return t('ارسال پیامک تأیید انجام نشد. لطفاً لحظاتی دیگر دوباره تلاش کنید.','Could not send verification SMS. Please try again shortly.');
+  if(rawMsg.includes('EMAIL_TAKEN'))return t('این نشانی ایمیل قبلاً در سامانه ثبت شده است.','This email address is already registered.');
+  if(rawMsg.includes('EMAIL_SEND_FAILED'))return t('ارسال ایمیل تأیید انجام نشد. لطفاً نشانی ایمیل را بررسی کرده و دوباره تلاش کنید.','Could not send verification email. Please check the email address and try again.');
+  if(rawMsg.includes('EMAIL_OTP_INVALID'))return t('کد تأیید ایمیل نادرست یا منقضی شده است.','The email verification code is incorrect or expired.');
   if(rawMsg.includes('OTP_INVALID'))return t('کد تأیید پیامکی نادرست یا منقضی شده است.','The SMS verification code is incorrect or expired.');
   if(rawMsg.includes('INVALID_FULL_NAME'))return t('لطفاً نام و نام خانوادگی معتبر وارد کنید.','Please enter a valid full name.');
   if(status===429)return t('تعداد تلاش‌ها زیاد بوده است. لطفاً چند دقیقه دیگر دوباره تلاش کنید.','Too many attempts. Please wait a few minutes.');
@@ -78,7 +101,7 @@ export default function ClientDesk({en}:{en:boolean}){
    if(path==='/phone')return t('این شماره موبایل قبلاً به حساب دیگری متصل است.','This mobile number is already linked to another account.');
    return t('وقت منقضی یا قبلاً متصل شده است.','The hold expired or is already linked.');
   }
-  if(status===401)return t('نام کاربری یا گذرواژه نادرست است.','Incorrect username or password.');
+  if(status===401)return t('نام کاربری / ایمیل یا گذرواژه نادرست است.','Incorrect username, email, or password.');
   return t('درخواست انجام نشد. لطفاً دوباره تلاش کنید.','Request failed. Please try again.');
  }
 
@@ -89,6 +112,7 @@ export default function ClientDesk({en}:{en:boolean}){
   const acc:Account=await r.json();
   setData(acc);
   setProfileName(acc.full_name||'');
+  setProfileEmail(acc.email||'');
   const [c,p,i]=await Promise.all([
    fetch(base+'/consent',{cache:'no-store'}),
    fetch(base+'/finance/packages',{cache:'no-store'}),
@@ -117,32 +141,170 @@ export default function ClientDesk({en}:{en:boolean}){
   return()=>clearTimeout(id);
  },[resendLeft]);
 
+ useEffect(()=>{
+  if(profileEmailResend<=0)return;
+  const id=setTimeout(()=>setProfileEmailResend(s=>Math.max(0,s-1)),1000);
+  return()=>clearTimeout(id);
+ },[profileEmailResend]);
+
+ useEffect(()=>{
+  if(emailLoginResend<=0)return;
+  const id=setTimeout(()=>setEmailLoginResend(s=>Math.max(0,s-1)),1000);
+  return()=>clearTimeout(id);
+ },[emailLoginResend]);
+
+ async function requestProfileEmailOtp(e?:React.FormEvent){
+  if(e)e.preventDefault();
+  setProfileEmailMsg('');
+  const email=profileEmail.trim().toLowerCase();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){setProfileEmailMsg(t('نشانی ایمیل معتبر وارد کنید.','Enter a valid email address.'));setProfileEmailKind('error');return}
+  setBusy(true);
+  try{
+   const r=await fetch(base+'/email/otp',{method:'POST',headers:{'X-Rahmani-Client':'1','Content-Type':'application/json'},body:JSON.stringify({email}),cache:'no-store'});
+   const payload=await r.json().catch(()=>null);
+   if(!r.ok){const msg=Array.isArray(payload?.message)?payload.message.join(' '):String(payload?.message||'');throw Error(mapServerError(msg,r.status,'/email/otp'));}
+   setProfileEmailStep('verify');
+   setProfileEmailCode('');
+   setProfileEmailResend(60);
+   setProfileEmailMsg(t(`کد تأیید ۶ رقمی به ایمیل ${email} ارسال شد.`,`A 6-digit verification code was sent to ${email}.`));
+   setProfileEmailKind('success');
+  }catch(err:any){
+   setProfileEmailMsg(err instanceof Error?err.message:t('ارسال کد ایمیل انجام نشد.','Could not send email code.'));
+   setProfileEmailKind('error');
+  }finally{setBusy(false)}
+ }
+
+ async function verifyProfileEmail(e:React.FormEvent){
+  e.preventDefault();
+  setProfileEmailMsg('');
+  const email=profileEmail.trim().toLowerCase(), code=toLatinDigits(profileEmailCode).trim();
+  if(!/^[0-9]{6}$/.test(code)){setProfileEmailMsg(t('کد ۶ رقمی ایمیل را کامل وارد کنید.','Enter the 6-digit email code.'));setProfileEmailKind('error');return}
+  setBusy(true);
+  try{
+   const r=await fetch(base+'/email/verify',{method:'POST',headers:{'X-Rahmani-Client':'1','Content-Type':'application/json'},body:JSON.stringify({email,code}),cache:'no-store'});
+   const payload=await r.json().catch(()=>null);
+   if(!r.ok){const msg=Array.isArray(payload?.message)?payload.message.join(' '):String(payload?.message||'');throw Error(mapServerError(msg,r.status,'/email/verify'));}
+   setProfileEmailStep('idle');
+   setProfileEmailCode('');
+   setProfileEmailMsg(t('ایمیل شما با موفقیت ثبت و تأیید شد.','Your email address has been verified and saved.'));
+   setProfileEmailKind('success');
+   await load();
+  }catch(err:any){
+   setProfileEmailMsg(err instanceof Error?err.message:t('تأیید ایمیل انجام نشد.','Email verification failed.'));
+   setProfileEmailKind('error');
+  }finally{setBusy(false)}
+ }
+
+ async function requestEmailLogin(e?:React.FormEvent){
+  if(e)e.preventDefault();
+  setMessage('');
+  const email=emailLoginAddr.trim().toLowerCase();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){notify(t('لطفاً نشانی ایمیل معتبر وارد کنید.','Enter a valid email address.'),'error');return}
+  setBusy(true);
+  try{
+   const r=await fetch(base+'/email/login/request',{method:'POST',headers:{'X-Rahmani-Client':'1','Content-Type':'application/json'},body:JSON.stringify({email}),cache:'no-store'});
+   const payload=await r.json().catch(()=>null);
+   if(!r.ok){const msg=Array.isArray(payload?.message)?payload.message.join(' '):String(payload?.message||'');throw Error(mapServerError(msg,r.status,'/email/login/request'));}
+   setEmailLoginStep(2);
+   setEmailLoginCode('');
+   setEmailLoginResend(60);
+   notify(t(`در صورت وجود حساب با ایمیل ${email}، کد ورود ۶ رقمی به آن ارسال شد.`,`If an account matches ${email}, a 6-digit sign-in code has been sent.`),'success');
+  }catch(err:any){
+   notify(err instanceof Error?err.message:t('ارسال کد ورود ایمیلی انجام نشد.','Could not send sign-in code.'),'error');
+  }finally{setBusy(false)}
+ }
+
+ async function verifyEmailLogin(e:React.FormEvent){
+  e.preventDefault();
+  setMessage('');
+  const email=emailLoginAddr.trim().toLowerCase(), code=toLatinDigits(emailLoginCode).trim();
+  if(!/^[0-9]{6}$/.test(code)){notify(t('کد ۶ رقمی ایمیل را کامل وارد کنید.','Enter the 6-digit email code.'),'error');return}
+  setBusy(true);
+  try{
+   const r=await fetch(base+'/email/login/verify',{method:'POST',headers:{'X-Rahmani-Client':'1','Content-Type':'application/json'},body:JSON.stringify({email,code}),cache:'no-store'});
+   const payload=await r.json().catch(()=>null);
+   if(!r.ok){const msg=Array.isArray(payload?.message)?payload.message.join(' '):String(payload?.message||'');throw Error(mapServerError(msg,r.status,'/email/login/verify'));}
+   setEmailLoginStep(1);
+   setEmailLoginCode('');
+   await load();
+   notify(t('با موفقیت وارد حساب کاربری شدید.','Signed in successfully.'),'success');
+  }catch(err:any){
+   notify(err instanceof Error?err.message:t('ورود با کد ایمیل انجام نشد.','Email code sign-in failed.'),'error');
+  }finally{setBusy(false)}
+ }
+
+ async function requestEmailRecovery(e:React.FormEvent){
+  e.preventDefault();
+  setEmailRecMsg('');
+  const email=emailRecAddr.trim().toLowerCase();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){setEmailRecMsg(t('نشانی ایمیل معتبر وارد کنید.','Enter a valid email address.'));setEmailRecKind('error');return}
+  setBusy(true);
+  try{
+   const r=await fetch(base+'/email/recovery/request',{method:'POST',headers:{'X-Rahmani-Client':'1','Content-Type':'application/json'},body:JSON.stringify({email}),cache:'no-store'});
+   const payload=await r.json().catch(()=>null);
+   if(!r.ok){const msg=Array.isArray(payload?.message)?payload.message.join(' '):String(payload?.message||'');throw Error(mapServerError(msg,r.status,'/email/recovery/request'));}
+   setEmailRecStep(2);
+   setEmailRecCode('');
+   setEmailRecMsg(t(`در صورت ثبت ایمیل ${email} در سامانه، کد ۶ رقمی بازیابی ارسال شد.`,`If ${email} is registered, a 6-digit reset code has been sent.`));
+   setEmailRecKind('success');
+  }catch(err:any){
+   setEmailRecMsg(err instanceof Error?err.message:t('ارسال کد بازیابی انجام نشد.','Could not send reset code.'));
+   setEmailRecKind('error');
+  }finally{setBusy(false)}
+ }
+
+ async function completeEmailRecovery(e:React.FormEvent){
+  e.preventDefault();
+  setEmailRecMsg('');
+  const email=emailRecAddr.trim().toLowerCase(), code=toLatinDigits(emailRecCode).trim();
+  if(!/^[0-9]{6}$/.test(code)){setEmailRecMsg(t('کد ۶ رقمی ایمیل را کامل وارد کنید.','Enter the 6-digit email code.'));setEmailRecKind('error');return}
+  if(emailRecPass.length<8){setEmailRecMsg(t('گذرواژه جدید باید حداقل ۸ کاراکتر باشد.','New password must be at least 8 characters.'));setEmailRecKind('error');return}
+  setBusy(true);
+  try{
+   const r=await fetch(base+'/email/recovery/reset',{method:'POST',headers:{'X-Rahmani-Client':'1','Content-Type':'application/json'},body:JSON.stringify({email,code,new_password:emailRecPass}),cache:'no-store'});
+   const payload=await r.json().catch(()=>null);
+   if(!r.ok){const msg=Array.isArray(payload?.message)?payload.message.join(' '):String(payload?.message||'');throw Error(mapServerError(msg,r.status,'/email/recovery/reset'));}
+   setEmailRecStep(1);
+   setEmailRecCode('');
+   setEmailRecPass('');
+   setEmailRecMsg(t('گذرواژه با موفقیت تغییر یافت. اکنون می‌توانید با ایمیل و گذرواژه جدید وارد شوید.','Password updated. You can now sign in with your email and new password.'));
+   setEmailRecKind('success');
+  }catch(err:any){
+   setEmailRecMsg(err instanceof Error?err.message:t('تغییر گذرواژه انجام نشد.','Password reset failed.'));
+   setEmailRecKind('error');
+  }finally{setBusy(false)}
+ }
+
  async function requestRegisterOtp(e?:React.FormEvent){
   if(e)e.preventDefault();
   setMessage('');
   const fullName=regFullName.trim();
   const username=regUsername.trim().toLowerCase();
   const phone=normalizePhoneToE164(regPhone);
+  const email=regEmail.trim().toLowerCase();
   if(fullName.length<2){notify(t('لطفاً نام و نام خانوادگی خود را کامل وارد کنید.','Please enter your full name.'),'error');return}
   if(!/^[a-z0-9._-]{3,48}$/.test(username)){notify(t('نام کاربری باید ۳ تا ۴۸ کاراکتر انگلیسی کوچک، عدد، نقطه یا خط تیره باشد.','Username must be 3–48 lowercase Latin characters, digits, dots, hyphens, or underscores.'),'error');return}
   if(!/^\+[1-9][0-9]{7,14}$/.test(phone)){notify(t('شماره موبایل معتبر وارد کنید (مثلاً 09123456789).','Enter a valid mobile number (e.g. 09123456789).'),'error');return}
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){notify(t('لطفاً نشانی ایمیل معتبر وارد کنید (مثلاً name@gmail.com).','Enter a valid email address (e.g. name@gmail.com).'),'error');return}
   if(regPassword.length<8){notify(t('گذرواژه باید حداقل ۸ کاراکتر باشد.','Password must be at least 8 characters.'),'error');return}
   if(regPassword!==regConfirm){notify(t('گذرواژه و تکرار آن یکسان نیستند.','Passwords do not match.'),'error');return}
   setBusy(true);
   try{
-   const r=await fetch(base+'/register/otp',{method:'POST',headers:{'X-Rahmani-Client':'1','Content-Type':'application/json'},body:JSON.stringify({username,full_name:fullName,phone}),cache:'no-store'});
+   const r=await fetch(base+'/register/otp',{method:'POST',headers:{'X-Rahmani-Client':'1','Content-Type':'application/json'},body:JSON.stringify({username,full_name:fullName,phone,email}),cache:'no-store'});
    const payload=await r.json().catch(()=>null);
    if(!r.ok){
     const msg=Array.isArray(payload?.message)?payload.message.join(' '):String(payload?.message||'');
     throw Error(mapServerError(msg,r.status,'/register/otp'));
    }
    setRegNormalizedPhone(phone);
+   setRegNormalizedEmail(email);
    setRegStep(2);
    setRegCode('');
+   setRegEmailCode('');
    setResendLeft(60);
-   notify(t(`کد تأیید ۶ رقمی به شماره ${formatPhoneDisplay(phone)} پیامک شد.`,`A 6-digit verification code was sent to ${formatPhoneDisplay(phone)}.`),'success');
+   notify(t(`کدهای تأیید ۶ رقمی به شماره ${formatPhoneDisplay(phone)} و ایمیل ${email} ارسال شدند.`,`6-digit verification codes were sent to ${formatPhoneDisplay(phone)} and ${email}.`),'success');
   }catch(err:any){
-   notify(err instanceof Error?err.message:t('خطا در ارسال کد تأیید.','Could not send verification code.'),'error');
+   notify(err instanceof Error?err.message:t('خطا در ارسال کدهای تأیید.','Could not send verification codes.'),'error');
   }finally{setBusy(false)}
  }
 
@@ -150,10 +312,12 @@ export default function ClientDesk({en}:{en:boolean}){
   e.preventDefault();
   setMessage('');
   const code=toLatinDigits(regCode).trim();
-  if(!/^[0-9]{6}$/.test(code)){notify(t('کد تأیید ۶ رقمی را کامل وارد کنید.','Enter the 6-digit SMS verification code.'),'error');return}
+  const emailCode=toLatinDigits(regEmailCode).trim();
+  if(!/^[0-9]{6}$/.test(code)){notify(t('کد تأیید ۶ رقمی پیامکی را کامل وارد کنید.','Enter the 6-digit SMS verification code.'),'error');return}
+  if(!/^[0-9]{6}$/.test(emailCode)){notify(t('کد تأیید ۶ رقمی ایمیل را کامل وارد کنید.','Enter the 6-digit email verification code.'),'error');return}
   setBusy(true);
   try{
-   const r=await fetch(base+'/register',{method:'POST',headers:{'X-Rahmani-Client':'1','Content-Type':'application/json'},body:JSON.stringify({username:regUsername.trim().toLowerCase(),full_name:regFullName.trim(),phone:regNormalizedPhone,password:regPassword,code}),cache:'no-store'});
+   const r=await fetch(base+'/register',{method:'POST',headers:{'X-Rahmani-Client':'1','Content-Type':'application/json'},body:JSON.stringify({username:regUsername.trim().toLowerCase(),full_name:regFullName.trim(),phone:regNormalizedPhone,email:regNormalizedEmail,password:regPassword,code,email_code:emailCode}),cache:'no-store'});
    const payload=await r.json().catch(()=>null);
    if(!r.ok){
     const msg=Array.isArray(payload?.message)?payload.message.join(' '):String(payload?.message||'');
@@ -488,6 +652,25 @@ export default function ClientDesk({en}:{en:boolean}){
         </form>
        </div>
        <ClientPhoneLink en={en} busy={busy} currentPhone={data.phone_e164} onSave={v=>action('/phone',{phone:v.phone,password:v.password})}/>
+       <div className="cp-card">
+        <div className="cp-card-top">
+         <strong className="cp-card-title">{t('ایمیل و یادآوری‌های ایمیلی','Email & notifications')}</strong>
+         {data.email&&data.email_verified?<span className="cp-pill cp-pill-green">{t('تأییدشده ✓','Verified ✓')}</span>:<span className="cp-pill cp-pill-navy">{t('ثبت‌نشده','Not verified')}</span>}
+        </div>
+        {data.email&&<p style={{margin:'4px 0 10px',fontSize:'13.5px',color:'#345367'}}>{t('ایمیل فعلی: ','Current email: ')}<strong dir="ltr">{data.email}</strong></p>}
+        {profileEmailStep==='idle'?<form onSubmit={requestProfileEmailOtp}>
+         <label>{t('نشانی ایمیل جدید یا فعلی','Email address')}<input type="email" dir="ltr" value={profileEmail} onChange={e=>setProfileEmail(e.target.value)} placeholder="name@gmail.com" maxLength={254} required/></label>
+         <button className="cp-btn-primary" disabled={busy}>{t('ارسال کد تأیید ایمیل','Send email verification code')}</button>
+        </form>:<form onSubmit={verifyProfileEmail}>
+         <label>{t('کد تأیید ۶ رقمی ارسال‌شده به ایمیل','6-digit code sent to email')}<input className="cp-otp-input" inputMode="numeric" dir="ltr" maxLength={6} value={profileEmailCode} onChange={e=>setProfileEmailCode(toLatinDigits(e.target.value).replace(/\D/g,'').slice(0,6))} placeholder="••••••" required/></label>
+         <div className="cp-card-actions">
+          <button className="cp-btn-success" disabled={busy||profileEmailCode.length<6}>{t('تأیید و ذخیره ایمیل','Verify & save email')}</button>
+          <button type="button" className="cp-btn-ghost" disabled={busy||profileEmailResend>0} onClick={()=>void requestProfileEmailOtp()}>{profileEmailResend>0?t(`ارسال مجدد (${profileEmailResend})`,`Resend (${profileEmailResend}s)`):t('ارسال مجدد','Resend')}</button>
+          <button type="button" className="cp-btn-ghost" disabled={busy} onClick={()=>{setProfileEmailStep('idle');setProfileEmailMsg('')}}>{t('انصراف','Cancel')}</button>
+         </div>
+        </form>}
+        {profileEmailMsg&&<div role="status" className={`cp-alert cp-alert-${profileEmailKind}`} style={{marginTop:'10px'}}>{profileEmailMsg}</div>}
+       </div>
       </div>
       {consent?.consent&&<div className="cp-card">
        <div className="cp-card-top"><strong className="cp-card-title">{t('رضایت‌نامه معتبر ثبت‌شده','Recorded consent')}</strong><span className="cp-pill cp-pill-green">{consent.policy_version}</span></div>
@@ -507,8 +690,15 @@ export default function ClientDesk({en}:{en:boolean}){
       </div>
 
       {!register?<>
-       <form key="login-form" onSubmit={e=>{e.preventDefault();const f=e.currentTarget,v=new FormData(f);void action('/login',{username:String(v.get('username')||'').trim().toLowerCase(),password:String(v.get('password')||'')})}}>
-        <label>{t('نام کاربری','Username')}<input autoComplete="username" name="username" placeholder="ali.rezaei" pattern="[a-zA-Z0-9._\-]{3,48}" dir="ltr" required/></label>
+       <div className="cp-login-modes" role="tablist" aria-label={t('روش ورود','Sign-in method')}>
+        <button type="button" role="tab" aria-selected={loginMode==='password'} className={`cp-login-mode-btn ${loginMode==='password'?'active':''}`} onClick={()=>{setLoginMode('password');setMessage('')}}>{t('ورود با ایمیل یا نام کاربری','Email / Username')}</button>
+        <button type="button" role="tab" aria-selected={loginMode==='email_otp'} className={`cp-login-mode-btn ${loginMode==='email_otp'?'active':''}`} onClick={()=>{setLoginMode('email_otp');setMessage('')}}>{t('ورود سریع با کد ایمیل','One-time Email Code')}</button>
+       </div>
+
+       {loginMode==='password'?<form key="login-form" onSubmit={e=>{e.preventDefault();const f=e.currentTarget,v=new FormData(f);void action('/login',{username:String(v.get('username')||'').trim().toLowerCase(),password:String(v.get('password')||'')})}}>
+        <label>{t('نام کاربری یا نشانی ایمیل','Username or email address')}
+         <input autoComplete="username" name="username" placeholder={t('ali.rezaei یا name@gmail.com','ali.rezaei or name@gmail.com')} maxLength={254} dir="ltr" required/>
+        </label>
         <label>{t('گذرواژه','Password')}
          <div className="cp-pass-box">
           <input type={showLoginPass?'text':'password'} autoComplete="current-password" name="password" minLength={8} maxLength={128} required/>
@@ -516,17 +706,65 @@ export default function ClientDesk({en}:{en:boolean}){
          </div>
         </label>
         <button disabled={busy} className="cp-btn-primary">{busy?t('لطفاً صبر کنید...','Please wait...'):t('ورود به پنل کاربری','Sign in')}</button>
-       </form>
+       </form>:
+       emailLoginStep===1?<form key="email-otp-1" onSubmit={requestEmailLogin}>
+        <label>{t('نشانی ایمیل ثبت‌شده در حساب','Registered email address')}
+         <input type="email" autoComplete="email" value={emailLoginAddr} onChange={e=>setEmailLoginAddr(e.target.value)} placeholder="name@gmail.com" maxLength={254} dir="ltr" required/>
+         <span className="cp-hint">{t('کد ورود ۶ رقمی بدون نیاز به گذرواژه به ایمیل شما ارسال می‌شود','A 6-digit passwordless sign-in code will be emailed to you')}</span>
+        </label>
+        <button disabled={busy} className="cp-btn-primary">{busy?t('در حال ارسال کد به ایمیل...','Sending code to email...'):t('ارسال کد ورود به ایمیل','Send sign-in code to email')}</button>
+       </form>:
+       <form key="email-otp-2" onSubmit={verifyEmailLogin}>
+        <div className="cp-otp-summary">
+         <div>
+          <strong>{t('ورود با ایمیل','Email sign-in')}</strong>
+          <span dir="ltr">{emailLoginAddr.trim().toLowerCase()}</span>
+         </div>
+         <button type="button" className="cp-btn-ghost" disabled={busy} onClick={()=>{setEmailLoginStep(1);setMessage('')}}>{t('تغییر ایمیل','Change email')}</button>
+        </div>
+        <label>{t('کد ۶ رقمی ارسال‌شده به ایمیل','6-digit code sent to your email')}
+         <input className="cp-otp-input" inputMode="numeric" value={emailLoginCode} onChange={e=>setEmailLoginCode(toLatinDigits(e.target.value).replace(/\D/g,'').slice(0,6))} placeholder="••••••" maxLength={6} dir="ltr" required autoFocus/>
+         <span className="cp-hint">{t('در صورت مشاهده نکردن در Inbox، پوشه Spam را بررسی کنید','Check Inbox or Spam folder')}</span>
+        </label>
+        <button disabled={busy||emailLoginCode.length<6} className="cp-btn-success">{busy?t('در حال بررسی کد...','Verifying code...'):t('تأیید کد و ورود به پنل','Verify code & sign in')}</button>
+        <div style={{display:'flex',justifyContent:'center',marginTop:'4px'}}>
+         <button type="button" className="cp-btn-ghost" disabled={busy||emailLoginResend>0} onClick={()=>void requestEmailLogin()}>
+          {emailLoginResend>0?t(`ارسال مجدد کد پس از ${emailLoginResend} ثانیه`,`Resend code in ${emailLoginResend}s`):t('ارسال مجدد کد ایمیل','Resend email code')}
+         </button>
+        </div>
+       </form>}
+
        {message&&<div role="status" className={`cp-alert cp-alert-${msgKind}`}>{message}</div>}
        <div className="cp-auth-extras">
+        <details className="cp-email-recovery">
+         <summary>{t('فراموشی گذرواژه؟ بازیابی با ایمیل','Forgot password? Reset via email')}</summary>
+         {emailRecStep===1?<form onSubmit={requestEmailRecovery} style={{marginTop:'12px',display:'grid',gap:'10px'}}>
+          <label>{t('نشانی ایمیل حساب کاربری','Account email address')}
+           <input type="email" dir="ltr" value={emailRecAddr} onChange={e=>setEmailRecAddr(e.target.value)} placeholder="name@gmail.com" maxLength={254} required/>
+          </label>
+          <button disabled={busy} className="cp-btn-primary">{busy?t('در حال ارسال...','Sending...'):t('ارسال کد بازیابی به ایمیل','Send reset code to email')}</button>
+         </form>:<form onSubmit={completeEmailRecovery} style={{marginTop:'12px',display:'grid',gap:'10px'}}>
+          <label>{t('کد ۶ رقمی ایمیل','6-digit email code')}
+           <input className="cp-otp-input" inputMode="numeric" dir="ltr" maxLength={6} value={emailRecCode} onChange={e=>setEmailRecCode(toLatinDigits(e.target.value).replace(/\D/g,'').slice(0,6))} placeholder="••••••" required/>
+          </label>
+          <label>{t('گذرواژه جدید (حداقل ۸ کاراکتر)','New password (min 8 characters)')}
+           <input type="password" autoComplete="new-password" minLength={8} maxLength={128} value={emailRecPass} onChange={e=>setEmailRecPass(e.target.value)} required/>
+          </label>
+          <div className="cp-card-actions">
+           <button disabled={busy||emailRecCode.length<6||emailRecPass.length<8} className="cp-btn-success">{t('تغییر گذرواژه','Reset password')}</button>
+           <button type="button" className="cp-btn-ghost" disabled={busy} onClick={()=>{setEmailRecStep(1);setEmailRecMsg('')}}>{t('بازگشت','Back')}</button>
+          </div>
+         </form>}
+         {emailRecMsg&&<div role="status" className={`cp-alert cp-alert-${emailRecKind}`} style={{marginTop:'10px'}}>{emailRecMsg}</div>}
+        </details>
         <ClientOtpLogin en={en} busy={busy} onBusy={setBusy} onDone={load} onMessage={m=>notify(m,'info')}/>
         <Recovery en={en} signedIn={false}/>
        </div>
       </>:<>
-       {/* 2-Step Verified Registration */}
+       {/* 2-Step Verified Registration (SMS + Email) */}
        <div className="cp-stepper" aria-label={t('مراحل ثبت‌نام','Registration steps')}>
-        <div className={`cp-step ${regStep===1?'active':'done'}`}><span className="cp-step-num">{regStep===1?'۱':'✓'}</span><span>{t('اطلاعات حساب و موبایل','Account & Mobile')}</span></div>
-        <div className={`cp-step ${regStep===2?'active':''}`}><span className="cp-step-num">۲</span><span>{t('تأیید کد پیامکی','SMS Verification')}</span></div>
+        <div className={`cp-step ${regStep===1?'active':'done'}`}><span className="cp-step-num">{regStep===1?'۱':'✓'}</span><span>{t('اطلاعات حساب، موبایل و ایمیل','Account, Mobile & Email')}</span></div>
+        <div className={`cp-step ${regStep===2?'active':''}`}><span className="cp-step-num">۲</span><span>{t('تأیید پیامک و ایمیل','SMS & Email Verification')}</span></div>
        </div>
 
        {regStep===1?<form key="reg-step-1" onSubmit={requestRegisterOtp}>
@@ -540,9 +778,13 @@ export default function ClientDesk({en}:{en:boolean}){
          </label>
          <label>{t('شماره موبایل','Mobile number')}
           <input name="phone" type="tel" autoComplete="tel" value={regPhone} onChange={e=>setRegPhone(e.target.value)} placeholder="09123456789" dir="ltr" required/>
-          <span className="cp-hint">{t('کد تأیید قبل از ساخت حساب به این شماره پیامک می‌شود','A verification SMS will be sent before creating the account')}</span>
+          <span className="cp-hint">{t('کد تأیید پیامکی به این شماره ارسال می‌شود','Verification SMS will be sent here')}</span>
          </label>
         </div>
+        <label>{t('نشانی ایمیل','Email address')}
+         <input name="email" type="email" autoComplete="email" value={regEmail} onChange={e=>setRegEmail(e.target.value)} placeholder="name@gmail.com" dir="ltr" maxLength={254} required/>
+         <span className="cp-hint">{t('کد تأیید ایمیل، یادآوری نوبت‌ها و رسیدها به این ایمیل ارسال می‌شوند','Verification code, session reminders & receipts are sent here')}</span>
+        </label>
         <div className="cp-field-grid">
          <label>{t('گذرواژه','Password')}
           <div className="cp-pass-box">
@@ -555,23 +797,30 @@ export default function ClientDesk({en}:{en:boolean}){
           <input type={showRegPass?'text':'password'} autoComplete="new-password" value={regConfirm} onChange={e=>setRegConfirm(e.target.value)} minLength={8} maxLength={128} required/>
          </label>
         </div>
-        <button disabled={busy} className="cp-btn-primary">{busy?t('در حال ارسال کد پیامکی...','Sending verification SMS...'):t('دریافت کد تأیید پیامکی','Send SMS verification code')}</button>
+        <button disabled={busy} className="cp-btn-primary">{busy?t('در حال ارسال کدهای تأیید...','Sending verification codes...'):t('دریافت کد تأیید پیامکی و ایمیلی','Send SMS & Email verification codes')}</button>
        </form>:
        <form key="reg-step-2" onSubmit={completeRegister}>
         <div className="cp-otp-summary">
          <div>
           <strong>{regFullName} (<bdi>@{regUsername.trim().toLowerCase()}</bdi>)</strong>
           <span>{t('شماره موبایل: ','Mobile: ')}<bdi>{formatPhoneDisplay(regNormalizedPhone)}</bdi></span>
+          <span>{t('ایمیل: ','Email: ')}<bdi>{regNormalizedEmail}</bdi></span>
          </div>
          <button type="button" className="cp-btn-ghost" disabled={busy} onClick={()=>{setRegStep(1);setMessage('')}}>{t('ویرایش اطلاعات','Edit details')}</button>
         </div>
-        <label>{t('کد تأیید ۶ رقمی پیامک‌شده','Enter 6-digit SMS code')}
-         <input className="cp-otp-input" inputMode="numeric" autoComplete="one-time-code" value={regCode} onChange={e=>setRegCode(toLatinDigits(e.target.value).replace(/\D/g,'').slice(0,6))} placeholder="••••••" maxLength={6} dir="ltr" required autoFocus/>
-        </label>
-        <button disabled={busy||regCode.length<6} className="cp-btn-success">{busy?t('در حال تأیید و ساخت حساب...','Verifying & creating account...'):t('تأیید شماره و ساخت حساب کاربری','Verify mobile & create account')}</button>
+        <div className="cp-otp-dual">
+         <label>{t('کد تأیید ۶ رقمی پیامک (SMS)','6-digit SMS code')}
+          <input className="cp-otp-input" inputMode="numeric" autoComplete="one-time-code" value={regCode} onChange={e=>setRegCode(toLatinDigits(e.target.value).replace(/\D/g,'').slice(0,6))} placeholder="••••••" maxLength={6} dir="ltr" required autoFocus/>
+         </label>
+         <label>{t('کد تأیید ۶ رقمی ایمیل','6-digit Email code')}
+          <input className="cp-otp-input" inputMode="numeric" value={regEmailCode} onChange={e=>setRegEmailCode(toLatinDigits(e.target.value).replace(/\D/g,'').slice(0,6))} placeholder="••••••" maxLength={6} dir="ltr" required/>
+          <span className="cp-hint">{t('در صورت مشاهده نکردن در Inbox، پوشه Spam را بررسی کنید','Check Inbox or Spam folder')}</span>
+         </label>
+        </div>
+        <button disabled={busy||regCode.length<6||regEmailCode.length<6} className="cp-btn-success">{busy?t('در حال تأیید و ساخت حساب...','Verifying & creating account...'):t('تأیید موبایل و ایمیل و ساخت حساب','Verify mobile & email and create account')}</button>
         <div style={{display:'flex',justifyContent:'center',marginTop:'4px'}}>
          <button type="button" className="cp-btn-ghost" disabled={busy||resendLeft>0} onClick={()=>void requestRegisterOtp()}>
-          {resendLeft>0?t(`ارسال مجدد کد پس از ${resendLeft} ثانیه`,`Resend code in ${resendLeft}s`):t('ارسال مجدد کد پیامکی','Resend verification code')}
+          {resendLeft>0?t(`ارسال مجدد کدها پس از ${resendLeft} ثانیه`,`Resend codes in ${resendLeft}s`):t('ارسال مجدد کد پیامک و ایمیل','Resend SMS & Email codes')}
          </button>
         </div>
        </form>}
