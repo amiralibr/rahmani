@@ -2,7 +2,7 @@
 import {useState} from 'react';
 type SubRow={id:string;slug:string;title_fa:string;title_en:string;form_type:string;age_group:string;respondent_meta:any;scores_json:any;assigned_specialist_id:string|null;assigned_specialist_username:string|null;interpretation_text:string|null;interpreted_at:string|null;interpreted_by_username:string|null;created_at:string};
 export default function ClinicalAssessmentsDesk({en,isManager,busy,run,request}:{en:boolean;isManager:boolean;busy:boolean;run:(f:()=>Promise<void>)=>Promise<void>;request:(path:string,opts?:RequestInit)=>Promise<any>}){
- const t=(fa:string,eng:string)=>en?eng:fa;const loc=en?'en-GB':'fa-IR';
+ const t=(fa:string,eng:string)=>en?eng:fa;const loc=en?'en-GB':'fa-IR-u-ca-persian-nu-arabext';
  const [rows,setRows]=useState<SubRow[]>([]),[staffList,setStaffList]=useState<{id:string;username:string;role:string;active:boolean}[]>([]),[msg,setMsg]=useState('');
  async function load(){const list=await request('/api/v1/clinical-assessments/specialist/submissions');setRows(Array.isArray(list)?list:[]);if(isManager){try{const st=await request('/api/v1/manager/staff');setStaffList(Array.isArray(st)?st.filter((x:any)=>x.active&&['specialist','manager','super_admin'].includes(x.role)):[]);}catch{}}}
  return <details className="desk-item" onToggle={e=>{if(e.currentTarget.open)void run(load)}}>

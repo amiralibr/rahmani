@@ -374,7 +374,7 @@ export class Phase1Worker implements OnModuleInit, OnModuleDestroy {
       const pub = (process.env.PUBLIC_ORIGIN || 'https://saba-aramesh.ir').replace(/\/+$/, '');
       const adminEmail = process.env.ADMIN_NOTIFY_EMAIL || 'info@saba-aramesh.ir';
       for (const r of dueEmail) {
-        const whenFa = new Date(r.starts_at).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran', dateStyle: 'full', timeStyle: 'short' });
+        const whenFa = new Date(r.starts_at).toLocaleString('fa-IR-u-ca-persian-nu-arabext', { timeZone: 'Asia/Tehran', dateStyle: 'full', timeStyle: 'short' });
         const modeFa = r.mode === 'online' ? 'آنلاین (تصویری در پنل)' : 'حضوری در مرکز';
         const clientLabel = r.full_name || r.username;
         const recipient = r.email || adminEmail;
@@ -441,7 +441,7 @@ export class Phase1Worker implements OnModuleInit, OnModuleDestroy {
       );
       const pub = PUB_ORIGIN();
       for (const r of due1h) {
-        const whenFa = new Date(r.starts_at).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran', dateStyle: 'medium', timeStyle: 'short' });
+        const whenFa = new Date(r.starts_at).toLocaleString('fa-IR-u-ca-persian-nu-arabext', { timeZone: 'Asia/Tehran', dateStyle: 'medium', timeStyle: 'short' });
         const modeFa = r.mode === 'online' ? 'آنلاین (اتاق تصویری در پنل)' : 'حضوری در مرکز';
         const job = await this.db.query(
           `INSERT INTO notification_jobs(kind,recipient,template,payload) VALUES('email',$1,'appointment_reminder_1h_email',jsonb_build_object('quote_id',$2::text,'starts_at',$3::text)) RETURNING id`,
@@ -482,7 +482,7 @@ export class Phase1Worker implements OnModuleInit, OnModuleDestroy {
       );
       const pub = PUB_ORIGIN();
       for (const r of dueInst) {
-        const toman = Math.round(Number(r.amount_irr || 0) / 10).toLocaleString('fa-IR') + ' تومان';
+        const toman = Math.round(Number(r.amount_irr || 0) / 10).toLocaleString('fa-IR-u-ca-persian-nu-arabext') + ' تومان';
         const job = await this.db.query(
           `INSERT INTO notification_jobs(kind,recipient,template,payload) VALUES('email',$1,'installment_due_reminder',jsonb_build_object('item_id',$2::text,'due_date',$3::text)) RETURNING id`,
           [r.email, r.id, String(r.due_date)],
@@ -495,7 +495,7 @@ export class Phase1Worker implements OnModuleInit, OnModuleDestroy {
               subject: `یادآوری سررسید قسط شماره ${r.seq_no} — مؤسسه آرامش بادصبا`,
               title: 'یادآوری سررسید قسط',
               intro: `${r.full_name || r.username} عزیز، سررسید قسط شماره ${r.seq_no} طرح اقساط شما فرا رسیده یا نزدیک است.`,
-              rows: [['شماره قسط', String(r.seq_no)], ['مبلغ قسط', toman], ['تاریخ سررسید', String(r.due_date).slice(0, 10)]],
+              rows: [['شماره قسط', String(r.seq_no)], ['مبلغ قسط', toman], ['تاریخ سررسید', new Date(r.due_date).toLocaleDateString('fa-IR-u-ca-persian-nu-arabext', { timeZone: 'Asia/Tehran', dateStyle: 'full' })]],
               ctaUrl: pub + '/account/',
               ctaLabel: 'مشاهده وضعیت اقساط در پنل',
             },

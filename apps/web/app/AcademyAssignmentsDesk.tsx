@@ -1,4 +1,5 @@
 'use client';
+import {JalaliDateInput} from './JalaliCalendar';
 import {useEffect,useState} from 'react';
 import {fetchCmsList,type CmsEntry} from './cms-client';
 
@@ -18,7 +19,7 @@ type StaffSubmission={
 
 export function AcademyAssignmentsClient({en,course}:{en:boolean;course?:string}){
  const t=(fa:string,eng:string)=>en?eng:fa;
- const loc=en?'en-GB':'fa-IR';
+ const loc=en?'en-GB':'fa-IR-u-ca-persian-nu-arabext';
  const [rows,setRows]=useState<ClientAssignment[]>([]);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState('');
@@ -86,7 +87,7 @@ export function AcademyAssignmentsClient({en,course}:{en:boolean;course?:string}
 
 export function AcademyAssignmentsStaff({en,busy,run,request}:{en:boolean;busy:boolean;run:(f:()=>Promise<void>)=>Promise<void>;request:(path:string,opts?:RequestInit)=>Promise<any>}){
  const t=(fa:string,eng:string)=>en?eng:fa;
- const loc=en?'en-GB':'fa-IR';
+ const loc=en?'en-GB':'fa-IR-u-ca-persian-nu-arabext';
  const [rows,setRows]=useState<StaffAssignment[]>([]);
  const [cmsCourses,setCmsCourses]=useState<CmsEntry[]>([]);
  const [selected,setSelected]=useState<{assignment:{id:string;course_slug:string;title:string};submissions:StaffSubmission[]}|null>(null);
@@ -125,7 +126,7 @@ export function AcademyAssignmentsStaff({en,busy,run,request}:{en:boolean;busy:b
    </select></label>
    <label>{t('عنوان تکلیف','Assignment title')}<input name="title" required maxLength={160}/></label>
    <label>{t('شرح و دستورالعمل','Instructions')}<textarea name="instructions" required maxLength={4000} rows={3}/></label>
-   <label>{t('مهلت ارسال (اختیاری)','Due date (optional)')}<input name="due_at" type="datetime-local" dir="ltr"/></label>
+   <label>{t('مهلت ارسال (اختیاری)','Due date (optional)')}<JalaliDateInput en={en} mode="datetime" name="due_at"/></label>
    <button className="outline" disabled={busy}>{t('ایجاد تکلیف','Create assignment')}</button>
   </form>
   <div className="desk-tabs"><button type="button" disabled={busy} onClick={()=>void run(load)}>{t('تازه‌سازی فهرست','Refresh list')}</button></div>

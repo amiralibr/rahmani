@@ -1,4 +1,5 @@
 'use client';
+import {JalaliDateInput} from './JalaliCalendar';
 import { useEffect, useMemo, useState } from 'react';
 import Foot from './Foot';
 import SiteHeader from './SiteHeader';
@@ -174,7 +175,7 @@ export default function Specialists({ en }: { en: boolean }) {
             </div>
             <div className="sp-hero-stats">
               <div className="sp-stat-box">
-                <strong>{loading ? '…' : items.length.toLocaleString(en ? 'en-US' : 'fa-IR')}</strong>
+                <strong>{loading ? '…' : items.length.toLocaleString(en ? 'en-US' : 'fa-IR-u-ca-persian-nu-arabext')}</strong>
                 <span>{t('متخصص تأییدشده در سامانه', 'Approved specialists listed')}</span>
               </div>
               <div className="sp-stat-box">
@@ -385,7 +386,7 @@ export default function Specialists({ en }: { en: boolean }) {
                 </label>
                 <label className="sp-col-full">
                   {t('تاریخ انقضای پروانه (اختیاری)', 'Licence expiry (optional)')}
-                  <input name="license_expires_at" type="date" />
+                  <JalaliDateInput en={en} mode="date" name="license_expires_at"/>
                 </label>
                 <label className="sp-col-full">
                   {t('معرفی و سوابق (فارسی)', 'Biography (Persian)')}

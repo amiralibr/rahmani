@@ -2,7 +2,7 @@
 import {useState} from 'react';
 type Props={en:boolean;role:'client'|'specialist';targetId:string;busy?:boolean;request?:(path:string,opts?:RequestInit)=>Promise<any>};
 export default function OnlineSessionRoom({en,role,targetId,busy,request}:Props){
- const t=(fa:string,eng:string)=>en?eng:fa;const loc=en?'en-GB':'fa-IR';
+ const t=(fa:string,eng:string)=>en?eng:fa;const loc=en?'en-GB':'fa-IR-u-ca-persian-nu-arabext';
  const [open,setOpen]=useState(false),[checking,setChecking]=useState(false),[deviceStatus,setDeviceStatus]=useState(''),[recordingConsent,setRecordingConsent]=useState(false),[session,setSession]=useState<{url:string;started_at:string|null;ended_at:string|null;recording_consent:boolean;authenticated_room?:boolean}|null>(null),[working,setWorking]=useState(false),[error,setError]=useState('');
  async function checkDevices(){
   setChecking(true);setDeviceStatus('');

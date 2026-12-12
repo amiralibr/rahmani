@@ -35,7 +35,7 @@ type CandCourse={slug:string;title_fa:string;title_en:string;status:string};
 type CandEnrol={client_id:string;username:string;course_slug:string;total_lessons:number;completed_lessons:number};
 
 export function AcademyManager({en,request,busy}:{en:boolean;request:(path:string,opts?:RequestInit)=>Promise<any>;busy:boolean}){
- const t=(a:string,b:string)=>en?b:a,loc=en?'en-GB':'fa-IR';
+ const t=(a:string,b:string)=>en?b:a,loc=en?'en-GB':'fa-IR-u-ca-persian-nu-arabext';
  const [rows,R]=useState<any[]>([]),[certs,C]=useState<any[]>([]),[err,E]=useState(''),[okMsg,setOkMsg]=useState('');
  const [clients,setClients]=useState<CandClient[]>([]),[courses,setCourses]=useState<CandCourse[]>([]),[enrolments,setEnrolments]=useState<CandEnrol[]>([]);
  const [customSlugMode,setCustomSlugMode]=useState(false);

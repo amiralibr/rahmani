@@ -1,4 +1,5 @@
 'use client';
+import {JalaliDateInput} from './JalaliCalendar';
 import {useEffect,useState} from 'react';
 import {fetchCmsList,type CmsEntry} from './cms-client';
 type ExamQ={id:string;type:'mcq'|'essay';prompt_fa:string;prompt_en:string;points:number;options_fa?:string[];options_en?:string[];correct_index?:number};
@@ -154,7 +155,7 @@ export function AcademyEnhancedStaff({en,busy,run,request}:{en:boolean;busy:bool
     <option value="">{t('— انتخاب نوبت/گروه دوره —','— Select cohort —')}</option>
     {cohorts.map(c=><option key={c.id} value={c.id}>{courseLabel(c.course)} · {c.instructor} ({c.enrolled} {t('دانشجو','students')})</option>)}
    </select>
-   <input type="date" dir="ltr" value={attDate} onChange={e=>{setAttDate(e.target.value);if(cohortId)void run(()=>loadRoster(cohortId,e.target.value))}}/>
+   <JalaliDateInput en={en} mode="date" value={attDate} onChange={v=>{setAttDate(v);if(cohortId)void run(()=>loadRoster(cohortId,v))}}/>
   </div>
   {roster&&<div className="pro-roster-list">
    {!roster.students.length&&<p>{t('دانشجویی در این گروه ثبت‌نام نکرده است.','No students enrolled in this cohort.')}</p>}

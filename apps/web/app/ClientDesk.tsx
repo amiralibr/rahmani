@@ -1,4 +1,6 @@
 'use client';
+import {formatJalaliFromIsoDate} from './jalali';
+import {JalaliDateInput} from './JalaliCalendar';
 import {locationLabel} from './Branches';
 import {Notices,CalendarReminder,type MoveNotice} from './AppointmentTools';
 import {Exam} from './AcademyExam';
@@ -28,7 +30,7 @@ export default function ClientDesk({en}:{en:boolean}){
  const [cmsCourseTitles,setCmsCourseTitles]=useState<Record<string,[string,string]>>({});
  useEffect(()=>{let active=true;void fetchCmsList('course').then(r=>{if(active){const m:Record<string,[string,string]>={};for(const x of r.items)m[x.slug]=[x.title_fa,x.title_en];setCmsCourseTitles(m)}});return()=>{active=false}},[]);
  const courseTitle=(slug:string)=>cmsCourseTitles[slug]?.[+en]||courses.find(x=>x.id===slug)?.title[+en]||slug;
- const t=(fa:string,eng:string)=>en?eng:fa,home=en?'/en/':'/',loc=en?'en-GB':'fa-IR';
+ const t=(fa:string,eng:string)=>en?eng:fa,home=en?'/en/':'/',loc=en?'en-GB':'fa-IR-u-ca-persian-nu-arabext';
 
  const [data,setData]=useState<Account|null>(null);
  const [consent,setConsent]=useState<any>(null);
@@ -469,7 +471,7 @@ export default function ClientDesk({en}:{en:boolean}){
        <label className="cp-check"><input type="checkbox" name="terms" required/><span>{t('قوانین خدمات را خوانده‌ام و می‌پذیرم','I accept the service terms')} · <a href={home+'terms/'} target="_blank" rel="noreferrer">{t('مشاهده قوانین','Read terms')}</a></span></label>
        <label className="cp-check"><input type="checkbox" name="privacy" required/><span>{t('اطلاعیه محرمانگی را خوانده‌ام و می‌پذیرم','I accept the privacy notice')} · <a href={home+'privacy/'} target="_blank" rel="noreferrer">{t('مشاهده محرمانگی','Read privacy')}</a></span></label>
        <label className="cp-check"><input type="checkbox" name="is_minor" checked={minorChoice} onChange={e=>setMinorChoice(e.target.checked)}/><span>{t('مراجع زیر ۱۸ سال است','Client is under 18')}</span></label>
-       <label>{t('تاریخ تولد مراجع (اختیاری)','Birth date (optional)')}<input type="date" name="birth_date" value={birthDate} onChange={e=>setBirthDate(e.target.value)}/></label>
+       <label>{t('تاریخ تولد مراجع (اختیاری)','Birth date (optional)')}<JalaliDateInput en={en} mode="date" name="birth_date" value={birthDate} onChange={setBirthDate}/></label>
        {(minorChoice||Boolean(birthDate&&((Date.now()-new Date(birthDate+'T00:00:00').getTime())/31557600000)<18))&&<fieldset style={{border:'1px solid #e3c891',borderRadius:'12px',padding:'14px',display:'grid',gap:'12px'}}><legend style={{fontWeight:700,color:'#7a4d03',padding:'0 6px'}}>{t('اطلاعات ولی/سرپرست قانونی','Parent / Legal Guardian Details')}</legend><div className="cp-field-grid"><label>{t('نام کامل ولی','Guardian full name')}<input name="guardian_full_name" required maxLength={160}/></label><label>{t('نسبت','Relationship')}<select name="guardian_relation" required defaultValue=""><option value="" disabled>{t('انتخاب کنید','Select')}</option><option value="father">{t('پدر','Father')}</option><option value="mother">{t('مادر','Mother')}</option><option value="legal_guardian">{t('قیم قانونی','Legal guardian')}</option></select></label></div><label>{t('شماره تماس ولی','Guardian phone')}<input name="guardian_phone" required maxLength={32} dir="ltr"/></label><label className="cp-check"><input type="checkbox" name="guardian_consent" required/><span>{t('من ولی/سرپرست قانونی هستم و رضایت خود را اعلام می‌کنم.','I am the parent/legal guardian and consent to services.')}</span></label></fieldset>}
        {consentError&&<div role="alert" className="cp-alert cp-alert-error">{consentError}</div>}
        <button className="cp-btn-primary" style={{maxWidth:'260px'}} disabled={busy}>{t('ثبت و تأیید قوانین','Save & confirm')}</button>
@@ -599,7 +601,7 @@ export default function ClientDesk({en}:{en:boolean}){
       {clientInstallments.length>0&&<section className="cp-section">
        <div className="cp-section-head"><h3>{t('طرح‌های اقساط من','My installment plans')}</h3></div>
        <div className="cp-cards-grid">
-        {clientInstallments.map(p=><article className="cp-card" key={p.id}><strong className="cp-card-title">{Number(p.total_amount_irr).toLocaleString(loc)} {t('ریال','IRR')} · {p.status}</strong>{p.items.map((item:any)=><p key={item.id}>#{item.seq_no} · {Number(item.amount_irr).toLocaleString(loc)} · {item.due_date} · {item.status}</p>)}</article>)}
+        {clientInstallments.map(p=><article className="cp-card" key={p.id}><strong className="cp-card-title">{Number(p.total_amount_irr).toLocaleString(loc)} {t('ریال','IRR')} · {p.status}</strong>{p.items.map((item:any)=><p key={item.id}>#{item.seq_no} · {Number(item.amount_irr).toLocaleString(loc)} · {formatJalaliFromIsoDate(item.due_date,en)} · {item.status}</p>)}</article>)}
        </div>
       </section>}
 

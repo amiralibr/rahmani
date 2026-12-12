@@ -1530,3 +1530,559 @@ figcaption small{font-size:11px;line-height:1.6}
   padding-top: clamp(96px, 10vw, 118px) !important;
 }
 /* SABA_PORTAL_HERO_PAD_END */
+
+/* SABA_JALALI_CALENDAR_START */
+.jp-wrap {
+  position: relative;
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+.jp-trigger {
+  width: 100%;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 13px;
+  border-radius: 12px;
+  border: 1px solid #c6d7e4;
+  background: #ffffff;
+  color: #5a7486;
+  font: inherit;
+  font-size: 14px;
+  text-align: right;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(13, 58, 92, 0.04);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+.jp-trigger.has-value {
+  color: #0d3a5c;
+  font-weight: 700;
+  border-color: #9ec0d8;
+  background: #fafdff;
+}
+.jp-trigger:hover:not(:disabled) {
+  border-color: #1b5e8a;
+  box-shadow: 0 4px 12px rgba(13, 58, 92, 0.1);
+}
+.jp-trigger-ico {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  color: #1b5e8a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.jp-trigger-ico svg {
+  width: 18px;
+  height: 18px;
+}
+.jp-trigger-text {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jp-trigger-caret {
+  color: #6b8496;
+  font-size: 12px;
+}
+.jp-hidden-input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+  bottom: 0;
+  left: 50%;
+  border: 0;
+  padding: 0;
+}
+.jp-time-inline {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  direction: ltr;
+}
+.jp-time-select {
+  min-width: 74px;
+  min-height: 42px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid #c6d7e4;
+  background: #ffffff;
+  color: #0d3a5c;
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+}
+.jp-time-sep {
+  font-weight: 800;
+  color: #0d3a5c;
+}
+.jp-portal-root {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+}
+.jp-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(9, 44, 69, 0.48);
+  backdrop-filter: blur(3px);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+.jp-popover {
+  position: fixed;
+  pointer-events: auto;
+  width: 320px;
+  max-width: calc(100vw - 24px);
+  background: #ffffff;
+  border-radius: 18px;
+  border: 1px solid #cfe0ec;
+  box-shadow: 0 22px 54px rgba(9, 44, 69, 0.24);
+  overflow: hidden;
+  font-family: v, Vazirmatn, Tahoma, sans-serif;
+}
+.jp-popover.is-mobile {
+  position: relative;
+  width: min(350px, 100%);
+}
+.jp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  background: linear-gradient(135deg, #0d3a5c 0%, #1b5e8a 100%);
+  color: #ffffff;
+}
+.jp-nav {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.jp-nav:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+.jp-ym {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+  justify-content: center;
+}
+.jp-ym select {
+  padding: 5px 8px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.jp-ym select option {
+  color: #0d3a5c;
+  background: #ffffff;
+}
+.jp-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  background: #f2f7fb;
+  border-bottom: 1px solid #e1ecf4;
+  padding: 8px 10px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: #466376;
+}
+.jp-weekdays .is-fri {
+  color: #c24141;
+}
+.jp-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  padding: 10px;
+}
+.jp-day {
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #173247;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: all 0.14s ease;
+}
+.jp-day:hover {
+  background: #e9f3fa;
+  color: #0d3a5c;
+}
+.jp-day.is-fri {
+  color: #c24141;
+}
+.jp-day.is-today {
+  border-color: #27a96c;
+  background: #eef9f3;
+  color: #0f623e;
+  font-weight: 800;
+}
+.jp-day.is-selected {
+  background: linear-gradient(135deg, #0d3a5c 0%, #1b5e8a 100%) !important;
+  border-color: #0d3a5c !important;
+  color: #ffffff !important;
+  font-weight: 800;
+  box-shadow: 0 4px 10px rgba(13, 58, 92, 0.25);
+}
+.jp-time-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  background: #f6fafd;
+  border-top: 1px solid #e3edf5;
+}
+.jp-time-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #355469;
+}
+.jp-time-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  direction: ltr;
+}
+.jp-time-controls select {
+  padding: 5px 8px;
+  border-radius: 9px;
+  border: 1px solid #c3d5e3;
+  background: #ffffff;
+  color: #0d3a5c;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.jp-time-colon {
+  font-weight: 800;
+  color: #0d3a5c;
+}
+.jp-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #fbfdff;
+  border-top: 1px solid #e6eff6;
+}
+.jp-foot-actions {
+  display: flex;
+  gap: 6px;
+}
+.jp-foot-btn {
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 1px solid #c6d7e4;
+  background: #ffffff;
+  color: #0d3a5c;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.jp-foot-btn:hover {
+  border-color: #1b5e8a;
+  background: #f0f6fb;
+}
+.jp-foot-btn.is-primary {
+  background: #0d3a5c;
+  border-color: #0d3a5c;
+  color: #ffffff;
+}
+.jp-foot-btn.is-muted {
+  color: #704040;
+  border-color: #e4caca;
+}
+
+/* Full Monthly Booking Calendar (/profile/#calendar) */
+.saba-bcal {
+  display: grid;
+  gap: 18px;
+  margin: 14px 0 18px;
+}
+.saba-bcal-card {
+  background: #ffffff;
+  border: 1px solid #d2e1ec;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 12px 32px rgba(13, 58, 92, 0.08);
+}
+.saba-bcal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  background: linear-gradient(135deg, #0d3a5c 0%, #1b5e8a 100%);
+  color: #ffffff;
+  border-bottom: 3px solid #27a96c;
+}
+.saba-bcal-title-wrap {
+  display: grid;
+  gap: 2px;
+}
+.saba-bcal-month {
+  font-size: 18px;
+  font-weight: 800;
+  color: #ffffff;
+}
+.saba-bcal-sub {
+  font-size: 12px;
+  color: #cde3f2;
+}
+.saba-bcal-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.saba-bcal-today {
+  padding: 6px 13px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.saba-bcal-today:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+.saba-bcal-nav {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 18px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.saba-bcal-nav:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+.saba-bcal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  background: #f2f7fb;
+  border-bottom: 1px solid #e1ecf4;
+  padding: 10px 12px;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #3d5b6f;
+}
+.saba-bcal-weekdays .is-fri {
+  color: #c24141;
+}
+.bcal-wd-short {
+  display: none;
+}
+.saba-bcal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  padding: 12px;
+}
+.saba-bcal-day {
+  min-height: 58px;
+  padding: 6px 4px;
+  border-radius: 13px;
+  border: 1px solid transparent;
+  background: #f8fbfd;
+  color: #93a7b6;
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  transition: all 0.16s ease;
+}
+.saba-bcal-day.is-disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+.saba-bcal-day.has-slots {
+  background: #eef9f3;
+  border-color: #b7e2cc;
+  color: #0d3a5c;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(39, 169, 108, 0.08);
+}
+.saba-bcal-day.has-slots:hover {
+  border-color: #27a96c;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px rgba(13, 58, 92, 0.12);
+}
+.saba-bcal-day.is-today {
+  box-shadow: inset 0 0 0 2px #c8860a;
+}
+.saba-bcal-day.is-fri.has-slots {
+  color: #a63434;
+}
+.saba-bcal-day.is-selected {
+  background: linear-gradient(135deg, #0d3a5c 0%, #1b5e8a 100%) !important;
+  border-color: #0d3a5c !important;
+  color: #ffffff !important;
+  box-shadow: 0 8px 20px rgba(13, 58, 92, 0.25) !important;
+}
+.saba-bcal-num {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.saba-bcal-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(39, 169, 108, 0.16);
+  color: #136841;
+}
+.saba-bcal-day.is-selected .saba-bcal-badge {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+.saba-bcal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 10px 18px 14px;
+  border-top: 1px solid #e7f0f6;
+  background: #fbfdff;
+  font-size: 12px;
+  color: #516c7e;
+}
+.saba-bcal-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.leg-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 4px;
+  display: inline-block;
+}
+.leg-dot.is-open {
+  background: #27a96c;
+}
+.leg-dot.is-sel {
+  background: #0d3a5c;
+}
+.leg-dot.is-today {
+  background: #ffffff;
+  border: 2px solid #c8860a;
+}
+.saba-bcal-slots {
+  background: #f8fbfd;
+  border: 1px solid #d6e4ee;
+  border-radius: 18px;
+  padding: 16px 18px;
+}
+.saba-bcal-slots-head h3 {
+  margin: 4px 0 12px;
+  font-size: 16px;
+  color: #0d3a5c;
+}
+.saba-bcal-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 10px;
+}
+.saba-slot-pill {
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1.5px solid #cde0ec;
+  background: #ffffff;
+  color: #0d3a5c;
+  font: inherit;
+  text-align: right;
+  display: grid;
+  gap: 4px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.saba-slot-pill:hover {
+  border-color: #1b5e8a;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px rgba(13, 58, 92, 0.1);
+}
+.saba-slot-pill.is-active {
+  background: linear-gradient(135deg, #0d3a5c 0%, #1b5e8a 100%);
+  border-color: #0d3a5c;
+  color: #ffffff;
+  box-shadow: 0 8px 18px rgba(13, 58, 92, 0.24);
+}
+.saba-slot-clock {
+  font-size: 14.5px;
+  font-weight: 800;
+}
+.saba-slot-meta {
+  font-size: 12px;
+  opacity: 0.88;
+}
+.saba-slot-branch {
+  font-size: 11.5px;
+  opacity: 0.78;
+}
+@media (max-width: 640px) {
+  .bcal-wd-full {
+    display: none;
+  }
+  .bcal-wd-short {
+    display: inline;
+  }
+  .saba-bcal-grid {
+    gap: 4px;
+    padding: 8px;
+  }
+  .saba-bcal-day {
+    min-height: 48px;
+    border-radius: 10px;
+  }
+  .saba-bcal-badge {
+    font-size: 9.5px;
+    padding: 0 4px;
+  }
+}
+/* SABA_JALALI_CALENDAR_END */

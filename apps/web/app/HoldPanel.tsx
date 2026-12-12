@@ -6,7 +6,7 @@ import {serviceNames,type Slot} from './SlotEditor';
 type Held=Slot&{hold_until:string};
 const key='rahmani.session.hold',api='/api/v1/holds';
 export default function HoldPanel({selection,en,refresh}:{selection?:Slot;en:boolean;refresh:()=>void}){
- const t=(fa:string,eng:string)=>en?eng:fa,locale=en?'en-GB':'fa-IR';
+ const t=(fa:string,eng:string)=>en?eng:fa,locale=en?'en-GB':'fa-IR-u-ca-persian-nu-arabext';
  const [held,setHeld]=useState<Held|null>(null),[busy,setBusy]=useState(true),[error,setError]=useState(''),[restoreFailed,setRestoreFailed]=useState(false),[remaining,setRemaining]=useState(0),[attempt,setAttempt]=useState(0);
  const token=useRef(''),refreshRef=useRef(refresh);refreshRef.current=refresh;
  function clear(){token.current='';try{sessionStorage.removeItem(key)}catch{}setHeld(null);refreshRef.current()}

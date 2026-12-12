@@ -1,4 +1,6 @@
 'use client';
+import {formatJalaliFromIsoDate} from './jalali';
+import {JalaliDateInput} from './JalaliCalendar';
 import {useState} from 'react';
 type Props={en:boolean;role:string;refundApprover?:boolean;busy:boolean;run:(f:()=>Promise<void>)=>Promise<void>;request:(path:string,opts?:RequestInit)=>Promise<any>};
 type InstRow={amount_irr:number;due_date:string};
@@ -14,7 +16,7 @@ function addMonthsIso(baseIso:string,months:number){
 }
 
 export default function FinanceAdvancedDesk({en,role,refundApprover=false,busy,run,request}:Props){
- const t=(fa:string,b:string)=>en?b:fa,loc=en?'en-GB':'fa-IR';
+ const t=(fa:string,b:string)=>en?b:fa,loc=en?'en-GB':'fa-IR-u-ca-persian-nu-arabext';
  const [discounts,setDiscounts]=useState<any[]>([]),[packages,setPackages]=useState<any[]>([]),[settlements,setSettlements]=useState<any[]>([]),[installments,setInstallments]=useState<any[]>([]);
  const [options,setOptions]=useState<{clients:any[];bookings:any[];packages:any[];cohorts:any[]}>({clients:[],bookings:[],packages:[],cohorts:[]});
  const [payRefs,setPayRefs]=useState<Record<string,string>>({}),[error,setError]=useState(''),[info,setInfo]=useState('');
@@ -203,7 +205,7 @@ export default function FinanceAdvancedDesk({en,role,refundApprover=false,busy,r
      </label>
      <label>{t('مبلغ کل (ریال)','Total amount (IRR)')}<input type="number" dir="ltr" min={2} required value={instTotal} onChange={e=>setInstTotal(Number(e.target.value)||0)}/></label>
      <label>{t('تعداد قسط (۲ تا ۲۴)','Number of installments (2–24)')}<input type="number" dir="ltr" min={2} max={24} value={instCount} onChange={e=>setInstCount(Number(e.target.value)||2)}/></label>
-     <label>{t('تاریخ سررسید قسط اول','First due date')}<input type="date" dir="ltr" value={instFirstDate} onChange={e=>setInstFirstDate(e.target.value)}/></label>
+     <label>{t('تاریخ سررسید قسط اول','First due date')}<JalaliDateInput en={en} mode="date" value={instFirstDate} onChange={setInstFirstDate}/></label>
     </div>
     <div className="actions">
      <button type="button" className="outline" onClick={()=>splitInstallments()}>{t('تقسیم خودکار اقساط (ماهانه)','Auto-split monthly installments')}</button>
@@ -213,7 +215,7 @@ export default function FinanceAdvancedDesk({en,role,refundApprover=false,busy,r
      {instRows.map((row,idx)=><div key={idx} className="mgr-inline-row">
       <strong>{t(`قسط ${idx+1}`,`#${idx+1}`)}</strong>
       <label>{t('مبلغ (ریال)','Amount (IRR)')}<input type="number" dir="ltr" min={1} required value={row.amount_irr} onChange={e=>setInstRows(rs=>rs.map((x,k)=>k===idx?{...x,amount_irr:Number(e.target.value)||0}:x))}/></label>
-      <label>{t('تاریخ سررسید','Due date')}<input type="date" dir="ltr" required value={row.due_date} onChange={e=>setInstRows(rs=>rs.map((x,k)=>k===idx?{...x,due_date:e.target.value}:x))}/></label>
+      <label>{t('تاریخ سررسید','Due date')}<JalaliDateInput en={en} mode="date" required value={row.due_date} onChange={v=>setInstRows(rs=>rs.map((x,k)=>k===idx?{...x,due_date:v}:x))}/></label>
       {instRows.length>2&&<button type="button" className="outline" onClick={()=>setInstRows(rs=>rs.filter((_,k)=>k!==idx))}>{t('حذف','Remove')}</button>}
      </div>)}
      <p className={instDiff===0?'mgr-status-ok':'mgr-status-warn'}>
@@ -227,7 +229,7 @@ export default function FinanceAdvancedDesk({en,role,refundApprover=false,busy,r
    {installments.map(plan=><article className="desk-item" key={plan.id}>
     <strong><bdi>{plan.client_username||plan.client_id}</bdi> · {planStatus(plan.status)} · {num(plan.total_amount_irr)} {t('ریال','IRR')}</strong>
     {(plan.items||[]).map((item:any)=><div className="actions" key={item.id}>
-     <span>{t(`قسط ${item.seq_no}`,`#${item.seq_no}`)} · {num(item.amount_irr)} {t('ریال','IRR')} · {t('سررسید: ','Due: ')}<bdi>{String(item.due_date).slice(0,10)}</bdi> · {itemStatus(item.status)}</span>
+     <span>{t(`قسط ${item.seq_no}`,`#${item.seq_no}`)} · {num(item.amount_irr)} {t('ریال','IRR')} · {t('سررسید: ','Due: ')}<bdi>{formatJalaliFromIsoDate(item.due_date,en)}</bdi> · {itemStatus(item.status)}</span>
      {item.status!=='paid'&&<>
       <input aria-label={t('شماره مرجع پرداخت قسط','Installment payment reference')} placeholder={t('شماره پیگیری پرداخت','Payment ref')} value={payRefs[item.id]||''} onChange={e=>setPayRefs(p=>({...p,[item.id]:e.target.value}))} dir="ltr"/>
       <button disabled={busy||!(payRefs[item.id]||'').trim()} onClick={()=>void act(async()=>{await request(`/api/v1/manager/finance/installments/${plan.id}/items/${item.id}/pay`,{method:'POST',body:JSON.stringify({payment_ref:payRefs[item.id]})});await loadInstallments()})}>{t('ثبت پرداخت قسط','Record payment')}</button>
@@ -258,8 +260,8 @@ export default function FinanceAdvancedDesk({en,role,refundApprover=false,busy,r
    <summary>{t('گزارش درآمد به تفکیک دپارتمان','Revenue by department report')}</summary>
    <p>{t('تفکیک درآمد تأییدشدهٔ آنلاین و حضوری در دپارتمان‌های مشاوره، آکادمی و آزمون‌های روان‌شناختی.','Verified online and cash revenue broken down by counselling department, academy and assessments.')}</p>
    <div className="desk-tabs">
-    <label>{t('از تاریخ','From')}<input type="date" dir="ltr" value={deptFrom} onChange={e=>setDeptFrom(e.target.value)}/></label>
-    <label>{t('تا تاریخ','To')}<input type="date" dir="ltr" value={deptTo} onChange={e=>setDeptTo(e.target.value)}/></label>
+    <label>{t('از تاریخ','From')}<JalaliDateInput en={en} mode="date" value={deptFrom} onChange={setDeptFrom}/></label>
+    <label>{t('تا تاریخ','To')}<JalaliDateInput en={en} mode="date" value={deptTo} onChange={setDeptTo}/></label>
     <button type="button" className="outline" disabled={busy} onClick={()=>void act(()=>loadDeptRevenue())}>{t('بروزرسانی گزارش','Run report')}</button>
    </div>
    {deptReport&&<>

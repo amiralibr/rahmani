@@ -1,3 +1,4 @@
+import {toFaDigits,todayJalali} from './jalali';
 import SocialIcon from './SocialIcon';
 /**
  * Single global footer: 4 responsive columns + bottom bar.
@@ -11,7 +12,7 @@ export default function Foot({en,switchHref}:{en:boolean;switchHref?:string}){
   const t=(a:string,b:string)=>en?b:a,home=en?'/en/':'/';
   const rawTarget=safePath(switchHref||home,home);
   const langTarget=en?(rawTarget.startsWith('/en/')?rawTarget.slice(3):rawTarget==='/en'?'/':rawTarget):(rawTarget.startsWith('/en/')||rawTarget==='/en'?rawTarget:'/en'+(rawTarget.startsWith('/')?rawTarget:'/'+rawTarget));
-  const year=new Date().getFullYear();
+  const year=en?new Date().getFullYear():toFaDigits(todayJalali().jy);
   return <footer className="foot">
     <div className="wrap foot-grid">
       <div className="foot-col foot-brand-col">

@@ -2,7 +2,7 @@
 export type MoveNotice={id:string;at:string;previous_start:string;new_start:string};
 export function Notices({items,en}:{items:MoveNotice[];en:boolean}){
  if(!items.length)return null;
- const fmt=(s:string)=>new Date(s).toLocaleString(en?'en-GB':'fa-IR',{timeZone:'Asia/Tehran',dateStyle:'medium',timeStyle:'short'});
+ const fmt=(s:string)=>new Date(s).toLocaleString(en?'en-GB':'fa-IR-u-ca-persian-nu-arabext',{timeZone:'Asia/Tehran',dateStyle:'medium',timeStyle:'short'});
  return <section><h3>{en?'Appointment changes':'اعلان‌های تغییر نوبت'}</h3><p>{en?'Latest 20 changes, newest first. Times are in Tehran time.':'۲۰ تغییر اخیر، از تازه‌ترین به قدیمی‌ترین؛ همهٔ زمان‌ها به وقت تهران هستند.'}</p>{items.map(n=><article className="desk-item" key={n.id}><strong>{en?'Reception changed your appointment':'پذیرش زمان نوبت شما را تغییر داد'}</strong><p>{en?'Previous: ':'زمان قبلی: '}{fmt(n.previous_start)}</p><p>{en?'Replacement: ':'زمان جایگزین: '}{fmt(n.new_start)}</p><small>{en?'Recorded: ':'ثبت تغییر: '}{fmt(n.at)}</small></article>)}</section>;
 }
 export function CalendarReminder({quote,start,end,en}:{quote:string;start:string;end:string;en:boolean}){

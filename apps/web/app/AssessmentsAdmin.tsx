@@ -1,11 +1,12 @@
 'use client';
+import {JalaliDateInput} from './JalaliCalendar';
 import {useEffect,useState} from 'react';import AssessmentReport from './AssessmentReport';
 type Test={id:string;slug:string;title_fa:string;title_en:string;version_label?:string;instructions_fa?:string;instructions_en?:string;is_paid:boolean;price_irr:number;status:string};
 type Group={id:string;test_id:string;title:string;access_code:string;max_participants:number;participant_count:number;expires_at:string|null;is_active:boolean;is_paid_by_org:boolean;slug:string};
 function toSlug(v:string){return v.toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,100)}
 
 export default function AssessmentsAdmin({en,request,run,busy}:{en:boolean;request:(p:string,o?:RequestInit)=>Promise<any>;run:(f:()=>Promise<void>)=>Promise<void>;busy:boolean}){
- const t=(a:string,b:string)=>en?b:a,loc=en?'en-GB':'fa-IR',api='/api/v1/manager/assessments';
+ const t=(a:string,b:string)=>en?b:a,loc=en?'en-GB':'fa-IR-u-ca-persian-nu-arabext',api='/api/v1/manager/assessments';
  const statusLabel=(s:string)=>({draft:t('پیش‌نویس','Draft'),published:t('منتشرشده','Published'),archived:t('بایگانی‌شده','Archived')}[s]||s);
  const formLabel=(f:string)=>({parent:t('فرم والدین','Parent'),teacher:t('فرم معلم','Teacher')}[f]||f);
  const [tab,setTab]=useState('tests'),[tests,setTests]=useState<Test[]>([]),[groups,setGroups]=useState<Group[]>([]),[rows,setRows]=useState<any[]>([]),[err,setErr]=useState(''),[notice,setNotice]=useState(''),[raw,setRaw]=useState(''),[testId,setTest]=useState(''),[groupId,setGroup]=useState(''),[form,setForm]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState(''),[selected,setSelected]=useState<any>(null),[downloading,setDownloading]=useState('');
@@ -95,7 +96,7 @@ export default function AssessmentsAdmin({en,request,run,busy}:{en:boolean;reque
      <label>{t('انتخاب آزمون','Assessment')}<select name="test_id" required>{tests.map(x=><option key={x.id} value={x.id}>{en?x.title_en:x.title_fa}</option>)}</select></label>
      <label>{t('عنوان مدرسه یا گروه','School/group title')}<input name="title" required maxLength={200}/></label>
      <label>{t('حداکثر تعداد شرکت‌کنندگان','Participant limit')}<input name="max" type="number" dir="ltr" min="1" max="100000" required/></label>
-     <label>{t('تاریخ انقضا (اختیاری)','Expiry (optional)')}<input name="expires" dir="ltr" type="datetime-local"/></label>
+     <label>{t('تاریخ انقضا (اختیاری)','Expiry (optional)')}<JalaliDateInput en={en} mode="datetime" name="expires"/></label>
     </div>
     <label className="mgr-check-row"><input type="checkbox" name="org"/>{t('پرداخت سازمانی (شرکت‌کنندگان بدون پرداخت وارد شوند)','Organization paid')}</label>
     <button disabled={busy} className="solid">{t('ساخت گروه','Create group')}</button>
@@ -117,8 +118,8 @@ export default function AssessmentsAdmin({en,request,run,busy}:{en:boolean;reque
     <select value={testId} onChange={e=>setTest(e.target.value)}><option value="">{t('همه آزمون‌ها','All tests')}</option>{tests.map(x=><option key={x.id} value={x.id}>{en?x.title_en:x.title_fa}</option>)}</select>
     <select value={groupId} onChange={e=>setGroup(e.target.value)}><option value="">{t('همه گروه‌ها','All groups')}</option>{groups.map(x=><option key={x.id} value={x.id}>{x.title}</option>)}</select>
     <select value={form} onChange={e=>setForm(e.target.value)}><option value="">{t('همه فرم‌ها','All forms')}</option><option value="parent">{formLabel('parent')}</option><option value="teacher">{formLabel('teacher')}</option></select>
-    <label>{t('از تاریخ','From')}<input type="date" dir="ltr" value={from} onChange={e=>setFrom(e.target.value)}/></label>
-    <label>{t('تا تاریخ','To')}<input type="date" dir="ltr" value={to} onChange={e=>setTo(e.target.value)}/></label>
+    <label>{t('از تاریخ','From')}<JalaliDateInput en={en} mode="date" value={from} onChange={setFrom}/></label>
+    <label>{t('تا تاریخ','To')}<JalaliDateInput en={en} mode="date" value={to} onChange={setTo}/></label>
     <button type="button" className="outline" onClick={()=>void run(loadRows)}>{t('اعمال فیلتر','Filter')}</button>
    </div>
    <div className="pro-table-wrap"><table><thead><tr><th>{t('آزمون','Test')}</th><th>{t('گروه','Group')}</th><th>{t('فرم','Form')}</th><th>{t('گروه سنی','Age')}</th><th>{t('تاریخ','Date')}</th><th>{t('نتیجه','Scores')}</th></tr></thead><tbody>{rows.map(x=><tr key={x.id}><td>{x.title_fa}</td><td>{x.group_title||'—'}</td><td>{formLabel(x.form_type)}</td><td>{x.age_group}</td><td>{new Date(x.created_at).toLocaleString(loc,{timeZone:'Asia/Tehran'})}</td><td><button type="button" className="outline" onClick={()=>setSelected(selected?.id===x.id?null:x)}>{selected?.id===x.id?t('بستن نتیجه','Hide result'):t('نمایش نتیجه','View result')}</button></td></tr>)}</tbody></table></div>

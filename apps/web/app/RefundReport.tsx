@@ -9,7 +9,7 @@ type Props={readOnly:boolean;en:boolean;busy:boolean;run:(fn:()=>Promise<void>)=
 export default function RefundReport({en,busy,run,request,readOnly}:Props){
  const [data,set]=useState<Report|null>(null),[category,select]=useState<Category>('missing'),[page,paginate]=useState(0);
  const t=(fa:string,eng:string)=>en?eng:fa, label=(k:Category)=>k==='closed'?t('بسته‌شده با مدرک','Closed with evidence'):k==='missing'?t('بدون رسید','No receipt'):k==='recorded'?t('رسید هم‌مبلغ','Matching receipt'):t('مغایرت مبلغ','Amount mismatch');
- const money=(n:string|number)=>BigInt(n).toLocaleString(en?'en-GB':'fa-IR')+' '+t('ریال','IRR');
+ const money=(n:string|number)=>BigInt(n).toLocaleString(en?'en-GB':'fa-IR-u-ca-persian-nu-arabext')+' '+t('ریال','IRR');
  async function load(k=category,p=page){const report=await request(`/api/v1/reception/sessions/finance/report?category=${k}&page=${p}`);set(report);select(k);paginate(p)}
  async function follow(id:string,outcome?:string){if(outcome&&!window.confirm(t('این نتیجه برای پیگیری مغایرت ثبت شود؟','Record this follow-up outcome?')))return;await run(async()=>{await request(`/api/v1/reception/sessions/finance/${id}/${outcome?'finding':'inquiry'}`,{method:'PATCH',...(outcome?{body:JSON.stringify({outcome})}:{})});await load()})}
  async function update(id:string,path:string,body:object){await run(async()=>{await request(`/api/v1/reception/sessions/finance/${id}/${path}`,{method:'PATCH',body:JSON.stringify(body)});await load(path==='close'?'closed':category,0)})}
