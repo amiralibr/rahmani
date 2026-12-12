@@ -33,6 +33,7 @@ export type JalaliDateInputProps = {
   required?: boolean;
   disabled?: boolean;
   placeholder?: string;
+  max?: string;
 };
 
 const ChevronRight = () => (
@@ -59,6 +60,7 @@ export function JalaliDateInput({
   required = false,
   disabled = false,
   placeholder,
+  max,
 }: JalaliDateInputProps) {
   const controlled = value !== undefined;
   const [innerVal, setInnerVal] = useState<string>(defaultValue);
@@ -70,11 +72,17 @@ export function JalaliDateInput({
 
   const todayJ = useMemo(() => todayJalali(), []);
   const todayIso = useMemo(() => tehranTodayIso(), []);
+  const resolvedMax = useMemo(() => (max === 'today' ? todayIso : max || ''), [max, todayIso]);
+  const maxJ = useMemo(() => {
+    const p = parseIsoDate(resolvedMax);
+    return p ? toJalaali(p.gy, p.gm, p.gd) : null;
+  }, [resolvedMax]);
   const years = useMemo(() => {
+    const topY = maxJ ? maxJ.jy : todayJ.jy + 10;
     const arr: number[] = [];
-    for (let y = todayJ.jy + 10; y >= 1300; y -= 1) arr.push(y);
+    for (let y = topY; y >= 1300; y -= 1) arr.push(y);
     return arr;
-  }, [todayJ.jy]);
+  }, [todayJ.jy, maxJ]);
 
   const parsedDate = useMemo(() => {
     const p = mode === 'datetime' ? parseIsoDateTime(currentVal) : parseIsoDate(currentVal);
@@ -184,6 +192,7 @@ export function JalaliDateInput({
         dir="ltr"
         required={required}
         disabled={disabled}
+        max={resolvedMax ? (mode === 'datetime' ? `${resolvedMax}T23:59` : resolvedMax) : undefined}
         {...(controlled ? { value: currentVal } : { defaultValue })}
         onChange={(e) => emit(e.target.value)}
       />
@@ -249,17 +258,21 @@ export function JalaliDateInput({
   const monthDays = jalaaliMonthLength(viewY, viewM);
   const firstCol = jalaliWeekdayIndex(viewY, viewM, 1);
 
+  const canNextMonth = !maxJ || viewY < maxJ.jy || (viewY === maxJ.jy && viewM < maxJ.jm);
+
   const shiftMonth = (delta: number) => {
     let nm = viewM + delta;
     let ny = viewY;
     if (nm < 1) { nm = 12; ny -= 1; }
     else if (nm > 12) { nm = 1; ny += 1; }
+    if (maxJ && (ny > maxJ.jy || (ny === maxJ.jy && nm > maxJ.jm))) return;
     setViewY(ny);
     setViewM(nm);
   };
 
   const pickDay = (d: number) => {
     const isoDate = isoDateFromJalali(viewY, viewM, d);
+    if (resolvedMax && isoDate > resolvedMax) return;
     if (mode === 'datetime') {
       emit(`${isoDate}T${pad2(selH)}:${pad2(selMin)}`);
     } else {
@@ -295,17 +308,22 @@ export function JalaliDateInput({
                 <button type="button" className="jp-nav" aria-label="ماه قبل" title="ماه قبل" onClick={(e) => { e.preventDefault(); shiftMonth(-1); }}><ChevronLeft /></button>
                 <div className="jp-ym" dir="rtl">
                   <select aria-label="انتخاب ماه" value={viewM} onChange={(e) => setViewM(Number(e.target.value))}>
-                    {JALALI_MONTHS.map((label, idx) => (
-                      <option key={label} value={idx + 1}>{label}</option>
-                    ))}
+                    {JALALI_MONTHS.map((label, idx) => {
+                      const mDisabled = Boolean(maxJ && viewY === maxJ.jy && idx + 1 > maxJ.jm);
+                      return <option key={label} value={idx + 1} disabled={mDisabled}>{label}</option>;
+                    })}
                   </select>
-                  <select aria-label="انتخاب سال" value={viewY} onChange={(e) => setViewY(Number(e.target.value))}>
+                  <select aria-label="انتخاب سال" value={viewY} onChange={(e) => {
+                    const ny = Number(e.target.value);
+                    setViewY(ny);
+                    if (maxJ && ny === maxJ.jy && viewM > maxJ.jm) setViewM(maxJ.jm);
+                  }}>
                     {years.map((y) => (
                       <option key={y} value={y}>{toFaDigits(y)}</option>
                     ))}
                   </select>
                 </div>
-                <button type="button" className="jp-nav" aria-label="ماه بعد" title="ماه بعد" onClick={(e) => { e.preventDefault(); shiftMonth(1); }}><ChevronRight /></button>
+                <button type="button" className="jp-nav" aria-label="ماه بعد" title="ماه بعد" disabled={!canNextMonth} onClick={(e) => { e.preventDefault(); shiftMonth(1); }}><ChevronRight /></button>
               </div>
 
               <div className="jp-weekdays">
@@ -317,6 +335,8 @@ export function JalaliDateInput({
               <div className="jp-grid">
                 {cells.map((d, idx) => {
                   if (d === null) return <span key={`e-${idx}`} className="jp-empty" />;
+                  const cellIso = isoDateFromJalali(viewY, viewM, d);
+                  const isFutureBlocked = Boolean(resolvedMax && cellIso > resolvedMax);
                   const isToday = viewY === todayJ.jy && viewM === todayJ.jm && d === todayJ.jd;
                   const isSel = parsedDate && viewY === parsedDate.jy && viewM === parsedDate.jm && d === parsedDate.jd;
                   const isFri = idx % 7 === 6;
@@ -324,7 +344,8 @@ export function JalaliDateInput({
                     <button
                       key={d}
                       type="button"
-                      className={`jp-day ${isToday ? 'is-today' : ''} ${isSel ? 'is-selected' : ''} ${isFri ? 'is-fri' : ''}`}
+                      disabled={isFutureBlocked}
+                      className={`jp-day ${isToday ? 'is-today' : ''} ${isSel ? 'is-selected' : ''} ${isFri ? 'is-fri' : ''} ${isFutureBlocked ? 'is-disabled' : ''}`}
                       onClick={(e) => { e.preventDefault(); pickDay(d); }}
                     >
                       {toFaDigits(d)}

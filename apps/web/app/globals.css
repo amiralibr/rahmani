@@ -2202,3 +2202,14 @@ main button.jp-trigger:hover:not(:disabled) {
   border-color: #1b5e8a !important;
 }
 /* SABA_CAL_POLISH_FIX_END */
+
+.jp-day.is-disabled,
+.jp-day:disabled {
+  opacity: 0.32 !important;
+  cursor: not-allowed !important;
+  background: transparent !important;
+}
+.jp-nav:disabled {
+  opacity: 0.35 !important;
+  cursor: not-allowed !important;
+}
