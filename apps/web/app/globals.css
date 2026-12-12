@@ -2086,3 +2086,119 @@ figcaption small{font-size:11px;line-height:1.6}
   }
 }
 /* SABA_JALALI_CALENDAR_END */
+
+/* SABA_CAL_POLISH_FIX_START */
+main form button.saba-bcal-nav,
+main button.saba-bcal-nav {
+  min-height: 36px !important;
+  height: 36px !important;
+  width: 36px !important;
+  padding: 0 !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(255, 255, 255, 0.34) !important;
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: #ffffff !important;
+}
+main form button.saba-bcal-nav:hover,
+main button.saba-bcal-nav:hover {
+  background: rgba(255, 255, 255, 0.28) !important;
+}
+main form button.saba-bcal-today,
+main button.saba-bcal-today {
+  min-height: 36px !important;
+  height: 36px !important;
+  padding: 0 14px !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(255, 255, 255, 0.34) !important;
+  background: rgba(255, 255, 255, 0.16) !important;
+  color: #ffffff !important;
+  font-size: 13px !important;
+}
+main form button.saba-bcal-today:hover,
+main button.saba-bcal-today:hover {
+  background: rgba(255, 255, 255, 0.28) !important;
+}
+main form button.saba-bcal-day,
+main button.saba-bcal-day {
+  min-height: 54px !important;
+  padding: 6px 4px !important;
+  border-radius: 12px !important;
+  background: #f5f8fb !important;
+  color: #7d93a3 !important;
+  border: 1px solid #e6eef4 !important;
+  opacity: 1 !important;
+  font-weight: 700 !important;
+}
+main form button.saba-bcal-day.is-disabled,
+main button.saba-bcal-day.is-disabled {
+  background: #f7fafc !important;
+  color: #9bb0bf !important;
+  border-color: #edf3f7 !important;
+  cursor: default !important;
+  opacity: 1 !important;
+}
+main form button.saba-bcal-day.is-fri.is-disabled,
+main button.saba-bcal-day.is-fri.is-disabled {
+  color: #d69696 !important;
+}
+main form button.saba-bcal-day.has-slots,
+main button.saba-bcal-day.has-slots {
+  background: #e9f8f0 !important;
+  color: #0d3a5c !important;
+  border: 1.5px solid #9bd8ba !important;
+  cursor: pointer !important;
+}
+main form button.saba-bcal-day.has-slots:hover,
+main button.saba-bcal-day.has-slots:hover {
+  background: #d8f2e4 !important;
+  border-color: #27a96c !important;
+}
+main form button.saba-bcal-day.is-today,
+main button.saba-bcal-day.is-today {
+  border: 2px solid #c8860a !important;
+  color: #0d3a5c !important;
+  background: #fffaf0 !important;
+}
+main form button.saba-bcal-day.is-selected,
+main button.saba-bcal-day.is-selected {
+  background: linear-gradient(135deg, #0d3a5c 0%, #1b5e8a 100%) !important;
+  border-color: #0d3a5c !important;
+  color: #ffffff !important;
+}
+main form button.saba-slot-pill,
+main button.saba-slot-pill {
+  background: #ffffff !important;
+  color: #0d3a5c !important;
+  border: 1.5px solid #cde0ec !important;
+  padding: 12px 14px !important;
+}
+main form button.saba-slot-pill:hover,
+main button.saba-slot-pill:hover {
+  background: #f1f7fc !important;
+  border-color: #1b5e8a !important;
+}
+main form button.saba-slot-pill.is-active,
+main button.saba-slot-pill.is-active {
+  background: linear-gradient(135deg, #0d3a5c 0%, #1b5e8a 100%) !important;
+  border-color: #0d3a5c !important;
+  color: #ffffff !important;
+}
+main form button.jp-trigger,
+main button.jp-trigger {
+  background: #ffffff !important;
+  color: #5a7486 !important;
+  border: 1px solid #c6d7e4 !important;
+  font-weight: 500 !important;
+}
+main form button.jp-trigger.has-value,
+main button.jp-trigger.has-value {
+  background: #fafdff !important;
+  color: #0d3a5c !important;
+  font-weight: 700 !important;
+}
+main form button.jp-trigger:hover:not(:disabled),
+main button.jp-trigger:hover:not(:disabled) {
+  background: #f5fafe !important;
+  border-color: #1b5e8a !important;
+}
+/* SABA_CAL_POLISH_FIX_END */

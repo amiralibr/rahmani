@@ -291,9 +291,9 @@ export function JalaliDateInput({
               style={pos.mobile ? undefined : { top: `${pos.top}px`, left: `${pos.left}px` }}
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="jp-head">
-                <button type="button" className="jp-nav" aria-label="ماه قبل" title="ماه قبل" onClick={(e) => { e.preventDefault(); shiftMonth(-1); }}><ChevronRight /></button>
-                <div className="jp-ym">
+              <div className="jp-head" dir="ltr">
+                <button type="button" className="jp-nav" aria-label="ماه قبل" title="ماه قبل" onClick={(e) => { e.preventDefault(); shiftMonth(-1); }}><ChevronLeft /></button>
+                <div className="jp-ym" dir="rtl">
                   <select aria-label="انتخاب ماه" value={viewM} onChange={(e) => setViewM(Number(e.target.value))}>
                     {JALALI_MONTHS.map((label, idx) => (
                       <option key={label} value={idx + 1}>{label}</option>
@@ -305,7 +305,7 @@ export function JalaliDateInput({
                     ))}
                   </select>
                 </div>
-                <button type="button" className="jp-nav" aria-label="ماه بعد" title="ماه بعد" onClick={(e) => { e.preventDefault(); shiftMonth(1); }}><ChevronLeft /></button>
+                <button type="button" className="jp-nav" aria-label="ماه بعد" title="ماه بعد" onClick={(e) => { e.preventDefault(); shiftMonth(1); }}><ChevronRight /></button>
               </div>
 
               <div className="jp-weekdays">
@@ -577,15 +577,15 @@ export function BookingCalendar({
               {en ? 'Tehran local calendar' : 'تقویم رسمی هجری شمسی · به وقت تهران'}
             </span>
           </div>
-          <div className="saba-bcal-controls">
+          <div className="saba-bcal-controls" dir="ltr">
+            <button type="button" className="saba-bcal-nav" aria-label={en ? 'Previous month' : 'ماه قبل'} title={en ? 'Previous month' : 'ماه قبل'} onClick={() => shiftMonth(-1)}>
+              <ChevronLeft />
+            </button>
             <button type="button" className="saba-bcal-today" onClick={goToday}>
               {en ? 'Today' : 'امروز'}
             </button>
-            <button type="button" className="saba-bcal-nav" aria-label={en ? 'Previous month' : 'ماه قبل'} title={en ? 'Previous month' : 'ماه قبل'} onClick={() => shiftMonth(-1)}>
-              {en ? <ChevronLeft /> : <ChevronRight />}
-            </button>
             <button type="button" className="saba-bcal-nav" aria-label={en ? 'Next month' : 'ماه بعد'} title={en ? 'Next month' : 'ماه بعد'} onClick={() => shiftMonth(1)}>
-              {en ? <ChevronRight /> : <ChevronLeft />}
+              <ChevronRight />
             </button>
           </div>
         </div>
