@@ -35,6 +35,17 @@ export type JalaliDateInputProps = {
   placeholder?: string;
 };
 
+const ChevronRight = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M9 6l6 6-6 6" />
+  </svg>
+);
+const ChevronLeft = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M15 6l-6 6 6 6" />
+  </svg>
+);
+
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const MINUTES_STEP = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
 
@@ -281,7 +292,7 @@ export function JalaliDateInput({
               onClick={(e) => e.stopPropagation()}
             >
               <div className="jp-head">
-                <button type="button" className="jp-nav" aria-label="ماه قبل" onClick={(e) => { e.preventDefault(); shiftMonth(-1); }}>‹</button>
+                <button type="button" className="jp-nav" aria-label="ماه قبل" title="ماه قبل" onClick={(e) => { e.preventDefault(); shiftMonth(-1); }}><ChevronRight /></button>
                 <div className="jp-ym">
                   <select aria-label="انتخاب ماه" value={viewM} onChange={(e) => setViewM(Number(e.target.value))}>
                     {JALALI_MONTHS.map((label, idx) => (
@@ -294,7 +305,7 @@ export function JalaliDateInput({
                     ))}
                   </select>
                 </div>
-                <button type="button" className="jp-nav" aria-label="ماه بعد" onClick={(e) => { e.preventDefault(); shiftMonth(1); }}>›</button>
+                <button type="button" className="jp-nav" aria-label="ماه بعد" title="ماه بعد" onClick={(e) => { e.preventDefault(); shiftMonth(1); }}><ChevronLeft /></button>
               </div>
 
               <div className="jp-weekdays">
@@ -570,11 +581,11 @@ export function BookingCalendar({
             <button type="button" className="saba-bcal-today" onClick={goToday}>
               {en ? 'Today' : 'امروز'}
             </button>
-            <button type="button" className="saba-bcal-nav" aria-label={en ? 'Previous month' : 'ماه قبل'} onClick={() => shiftMonth(-1)}>
-              {en ? '‹' : '›'}
+            <button type="button" className="saba-bcal-nav" aria-label={en ? 'Previous month' : 'ماه قبل'} title={en ? 'Previous month' : 'ماه قبل'} onClick={() => shiftMonth(-1)}>
+              {en ? <ChevronLeft /> : <ChevronRight />}
             </button>
-            <button type="button" className="saba-bcal-nav" aria-label={en ? 'Next month' : 'ماه بعد'} onClick={() => shiftMonth(1)}>
-              {en ? '›' : '‹'}
+            <button type="button" className="saba-bcal-nav" aria-label={en ? 'Next month' : 'ماه بعد'} title={en ? 'Next month' : 'ماه بعد'} onClick={() => shiftMonth(1)}>
+              {en ? <ChevronRight /> : <ChevronLeft />}
             </button>
           </div>
         </div>
