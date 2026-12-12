@@ -2213,3 +2213,29 @@ main button.jp-trigger:hover:not(:disabled) {
   opacity: 0.35 !important;
   cursor: not-allowed !important;
 }
+
+/* SABA_HEADER_ON_TOP_START */
+body > header,
+header:has(.bar) {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 20000 !important;
+  background: rgba(255, 255, 255, 0.86) !important;
+  backdrop-filter: blur(12px) saturate(1.2) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(1.2) !important;
+  isolation: isolate;
+}
+body > header.scrolled,
+header:has(.bar).scrolled {
+  background: rgba(255, 255, 255, 0.91) !important;
+  box-shadow: 0 8px 28px rgba(13, 58, 92, 0.14) !important;
+}
+main,
+main#main {
+  position: relative;
+  z-index: 1;
+}
+.jp-portal-root {
+  z-index: 9999 !important;
+}
+/* SABA_HEADER_ON_TOP_END */
