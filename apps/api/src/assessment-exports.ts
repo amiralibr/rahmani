@@ -11,3 +11,167 @@ export async function buildGroupPdf(bundle:GroupBundle){const {group,test,rows}=
  @Get(':groupId/export.xlsx') async excel(@Param('groupId',ParseUUIDPipe) groupId:string,@Res() res:Response){const file=await buildGroupWorkbook(await loadGroup(this.db,groupId));res.status(200).set({'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','Content-Disposition':`attachment; filename="assessment-group-${groupId}.xlsx"`,'Cache-Control':'no-store'}).send(Buffer.from(file as ArrayBuffer));}
  @Get(':groupId/export.pdf') async pdf(@Param('groupId',ParseUUIDPipe) groupId:string,@Res() res:Response){const file=await buildGroupPdf(await loadGroup(this.db,groupId));res.status(200).set({'Content-Type':'application/pdf','Content-Disposition':`attachment; filename="assessment-group-${groupId}.pdf"`,'Cache-Control':'no-store'}).send(Buffer.from(file));}
 }
+
+export async function buildIndividualPdf(row: any, lang: 'fa' | 'en' = 'fa'): Promise<Buffer> {
+  const en = lang === 'en';
+  const schema = row.schema_json || {};
+  const subs: any[] = schema.subscales || [];
+  const scores: Record<string, any> = row.scores_json || {};
+  const meta: Record<string, any> = row.respondent_meta || {};
+  const total = totalFor({ slug: row.slug }, scores);
+  const hp = Number(total?.hp ?? 0);
+  const rawLevel = String(total?.level || '—');
+  const level = en
+    ? (hp >= 75 ? 'Optimal' : hp >= 55 ? 'Attention needed' : hp >= 35 ? 'Intervention needed' : 'Urgent intervention needed')
+    : rawLevel;
+  const levelColor = hp >= 75 ? '#23875a' : hp >= 55 ? '#bd8509' : hp >= 35 ? '#d96b3a' : '#b42318';
+
+  const enSubNames: Record<string, string> = {
+    anx: 'Anxiety', dep: 'Depression', soc: 'Social adaptation', com: 'Communication skills', ctrl: 'Self-control'
+  };
+  const enLevels: Record<string, string> = {
+    'طبیعی': 'Typical', 'خفیف': 'Mild', 'متوسط': 'Moderate', 'شدید': 'Severe', 'ضعیف': 'Low', 'خوب': 'Good', 'عالی': 'Excellent'
+  };
+
+  const formLabel = en
+    ? (row.form_type === 'teacher' ? 'Teacher form' : 'Parent form')
+    : (schema.forms?.find((f: any) => (f.key || f) === row.form_type)?.label || (row.form_type === 'teacher' ? 'فرم معلم' : 'فرم والدین'));
+  const ageLabel = en
+    ? (String(row.age_group) === '2' ? 'Age group 2 (10–12)' : 'Age group 1 (6–9)')
+    : (schema.ageGroups?.find((a: any) => String(a.key || a) === String(row.age_group))?.label || (String(row.age_group) === '2' ? 'گروه دوم | ۱۰–۱۲ سال' : 'گروه اول | ۶–۹ سال'));
+  const when = row.created_at ? new Date(row.created_at) : new Date();
+  const dateStr = when.toLocaleDateString(en ? 'en-GB' : 'fa-IR-u-ca-persian-nu-arabext');
+
+  // Build SVG radar chart
+  const n = Math.max(subs.length, 3), cx = 210, cy = 180, rad = 105;
+  const pt = (i: number, sc: number) => {
+    const a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+    return [cx + Math.cos(a) * rad * sc, cy + Math.sin(a) * rad * sc];
+  };
+  const rings = [0.25, 0.5, 0.75, 1].map((sc) =>
+    `<polygon points="${subs.map((_: any, i: number) => pt(i, sc).map((v) => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#cbd5d1" stroke-width="1"/>`
+  ).join('');
+  const axes = subs.map((_: any, i: number) => {
+    const [x, y] = pt(i, 1);
+    return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#9aa9a3" stroke-width="1"/>`;
+  }).join('');
+  const dataPts = subs.map((s: any, i: number) => {
+    const sc = Number(scores[s.key]?.score ?? scores[s.key] ?? 0);
+    const mx = Number(s.max || s.maxScore) || 24;
+    return { s, p: pt(i, Math.min(1, Math.max(0, sc / mx))) };
+  });
+  const dataPoly = `<polygon points="${dataPts.map((x) => x.p.map((v) => v.toFixed(1)).join(',')).join(' ')}" fill="rgba(39,169,108,0.22)" stroke="#1B5E8A" stroke-width="2.5"/>`;
+  const dots = dataPts.map(({ s, p }) =>
+    `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4.5" fill="${escapeHtml(s.color || '#1B5E8A')}" stroke="#fff" stroke-width="2"/>`
+  ).join('');
+  const labels = subs.map((s: any, i: number) => {
+    const [x, y] = pt(i, 1.24);
+    const lbl = en ? (enSubNames[s.key] || s.name || s.key) : (s.name || s.key);
+    return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="11" font-weight="700" fill="#0D3A5C">${escapeHtml(lbl)}</text>`;
+  }).join('');
+  const radarSvg = `<svg viewBox="0 0 420 360" width="320" height="275" style="display:block;margin:0 auto">${rings}${axes}${dataPoly}${dots}${labels}</svg>`;
+
+  const subCards = subs.map((s: any) => {
+    const sc = Number(scores[s.key]?.score ?? scores[s.key] ?? 0);
+    const mx = Number(s.max || s.maxScore) || 24;
+    const pct = Math.min(100, Math.round((sc / mx) * 100));
+    const interp = (s.levels || []).find((l: any) => sc <= l.max);
+    const title = en ? (enSubNames[s.key] || s.name || s.key) : (s.name || s.key);
+    const lvl = en ? (enLevels[interp?.label] || interp?.label || '—') : (interp?.label || '—');
+    const txt = en ? '' : (interp?.text || '');
+    return `<div class="card" style="border-top:3px solid ${escapeHtml(s.color || '#1B5E8A')}">
+      <div class="card-h"><b>${escapeHtml(title)}</b><span>${sc} / ${mx} (${pct}%) — <b style="color:${escapeHtml(s.color || '#1B5E8A')}">${escapeHtml(lvl)}</b></span></div>
+      <div class="bar"><i style="width:${pct}%;background:${escapeHtml(s.color || '#1B5E8A')}"></i></div>
+      ${txt ? `<p class="interp">${escapeHtml(txt)}</p>` : ''}
+    </div>`;
+  }).join('');
+
+  const recs: any[] = Array.isArray(row.recommendations_json) ? row.recommendations_json : [];
+  const recHtml = recs.length ? recs.map((r: any) => {
+    if (typeof r === 'string') return `<p class="rec-line">• ${escapeHtml(r)}</p>`;
+    const subTitle = en
+      ? (enSubNames[r.subscale] || r.subscale || '')
+      : (subs.find((s: any) => s.key === r.subscale)?.name || r.subscale || '');
+    const items = (r.items || []).map((it: string) => `<li>${escapeHtml(it)}</li>`).join('');
+    return `<div class="rec-box"><b style="color:${escapeHtml(r.color || '#1B5E8A')}">${escapeHtml(subTitle)}</b><ul>${items}</ul></div>`;
+  }).join('') : `<p class="muted">${en ? 'Overall status is optimal. Periodic follow-up every 6 months is recommended.' : 'وضعیت کلی مطلوب است. ارزیابی دوره‌ای هر ۶ ماه توصیه می‌شود.'}</p>`;
+
+  const font = await readFile(resolve(process.cwd(), 'node_modules/@fontsource/vazirmatn/files/vazirmatn-arabic-400-normal.woff2'));
+  const font64 = font.toString('base64');
+
+  const html = `<!doctype html><html lang="${en ? 'en' : 'fa'}" dir="${en ? 'ltr' : 'rtl'}"><meta charset="utf-8"><style>
+    @font-face{font-family:Vazirmatn;src:url(data:font/woff2;base64,${font64}) format('woff2');font-weight:400}
+    *{box-sizing:border-box}
+    body{font-family:Vazirmatn,Tahoma,sans-serif;color:#1c2e38;margin:0;padding:18px 22px;font-size:11.5px;line-height:1.7}
+    header{text-align:center;border-bottom:3px solid #C8860A;padding-bottom:10px;margin-bottom:14px}
+    header strong{font-size:14.5px;color:#0D3A5C;display:block}
+    header small{color:#506470;font-size:10.5px}
+    .top{display:flex;justify-content:space-between;align-items:center;gap:14px;background:#f4f8fb;border:1px solid #d6e3ec;border-radius:10px;padding:12px 14px;margin-bottom:12px}
+    .top h1{font-size:15.5px;margin:0 0 4px;color:#0D3A5C}
+    .score-box{text-align:center;padding:8px 16px;border:2px solid ${levelColor};border-radius:10px;background:#fff;min-width:130px}
+    .score-box .num{font-size:22px;font-weight:700;color:#0D3A5C;line-height:1.2}
+    .score-box .lvl{font-size:11.5px;font-weight:700;color:${levelColor}}
+    .meta{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:12px}
+    .meta div{background:#f9fbfc;border:1px solid #dde6ec;border-radius:8px;padding:6px 8px}
+    .meta small{display:block;color:#627580;font-size:9.5px}
+    .meta b{color:#0D3A5C;font-size:11px}
+    h2{font-size:13px;color:#0D3A5C;margin:12px 0 6px;border-bottom:1px solid #e2eaf0;padding-bottom:3px}
+    .cards{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .card{border:1px solid #dce6ec;border-radius:8px;padding:8px 10px;background:#fff;break-inside:avoid}
+    .card-h{display:flex;justify-content:space-between;gap:8px;font-size:11px;margin-bottom:5px}
+    .bar{height:7px;background:#e8eff4;border-radius:6px;overflow:hidden;margin-bottom:5px}
+    .bar i{display:block;height:100%;border-radius:6px}
+    .interp{margin:0;color:#4a5d68;font-size:10px;line-height:1.6}
+    .rec-box{margin:6px 0;padding:7px 10px;background:#f7fafc;border:1px solid #dce6ec;border-radius:8px;break-inside:avoid}
+    .rec-box ul{margin:4px 0 0;padding-inline-start:18px}
+    .rec-line{margin:4px 0}
+    .note{margin-top:12px;padding:8px 12px;background:#fffaf0;border:1px solid #ebd9b0;border-radius:8px;color:#684f18;font-size:10px}
+    .foot{margin-top:12px;padding-top:8px;border-top:1px solid #dce6ec;text-align:center;color:#5a6e7a;font-size:10px}
+    @page{size:A4;margin:10mm}
+  </style>
+  <header>
+    <strong>${en ? 'Aramesh Badsaba Educational Psychology & Academic Services Institute' : 'مؤسسه روان‌شناسی آموزشی و خدمات تحصیلی آرامش بادصبا'}</strong>
+    <small>${en ? 'Dr. Abolfazl Rahmani · Psychologist & University Lecturer · 021-44893005 · 09022770662' : 'دکتر ابوالفضل رحمانی | روان‌شناس و مدرس دانشگاه · ۰۲۱-۴۴۸۹۳۰۰۵ · ۰۹۰۲۲۷۷۰۶۶۲'}</small>
+  </header>
+  <div class="top">
+    <div>
+      <h1>${escapeHtml(en ? (row.title_en || row.title_fa) : row.title_fa)}</h1>
+      <div style="color:#506470">${escapeHtml(formLabel)} · ${escapeHtml(ageLabel)} · ${escapeHtml(dateStr)}</div>
+    </div>
+    <div class="score-box">
+      <div style="font-size:9.5px;color:#60727d">${en ? 'Wellbeing Score' : 'سلامت هیجانی-رفتاری'}</div>
+      <div class="num">${total?.hp ?? '—'}<span style="font-size:12px;color:#60727d">/100</span></div>
+      <div class="lvl">${escapeHtml(level)}</div>
+    </div>
+  </div>
+  <div class="meta">
+    <div><small>${en ? 'Child name' : 'نام آزمودنی'}</small><b>${escapeHtml(meta.child_name || meta.name || '—')}</b></div>
+    <div><small>${en ? 'Age' : 'سن'}</small><b>${escapeHtml(meta.age || '—')}</b></div>
+    <div><small>${en ? 'Gender' : 'جنسیت'}</small><b>${escapeHtml(meta.gender || '—')}</b></div>
+    <div><small>${en ? 'Grade' : 'پایه'}</small><b>${escapeHtml(meta.grade || '—')}</b></div>
+    <div><small>${en ? 'Respondent' : 'پاسخ‌دهنده'}</small><b>${escapeHtml(meta.respondent_name || meta.respondentName || '—')}</b></div>
+  </div>
+  <h2>${en ? 'Subscale Radar Overview' : 'نمودار رادار خرده‌مقیاس‌ها'}</h2>
+  ${radarSvg}
+  <h2>${en ? 'Subscale Breakdown' : 'تفسیر خرده‌مقیاس‌ها'}</h2>
+  <div class="cards">${subCards}</div>
+  <h2>${en ? 'Intervention Recommendations' : 'توصیه‌های مداخلاتی'}</h2>
+  ${recHtml}
+  <div class="note"><b>${en ? 'Important note:' : 'یادآوری مهم:'}</b> ${en ? 'This is a screening tool only and is not a substitute for professional psychological diagnosis.' : 'این ابزار صرفاً غربالگری است و جایگزین ارزیابی و تشخیص تخصصی روان‌شناس نیست.'}</div>
+  <div class="foot">saba-aramesh.ir &nbsp;·&nbsp; info@saba-aramesh.ir &nbsp;·&nbsp; 021-44893005 &nbsp;·&nbsp; 09022770662</div>
+  </html>`;
+
+  let browser: any;
+  try {
+    const runtime = await chromiumRuntime();
+    const executablePath = await runtime.executablePath();
+    if (!executablePath) throw new Error('Chromium executable not available');
+    browser = await playwright.launch({ executablePath, args: runtime.args, headless: true });
+    const page = await browser.newPage();
+    await page.setContent(html, { waitUntil: 'networkidle' });
+    await page.evaluate(() => document.fonts.ready);
+    return Buffer.from(await page.pdf({ format: 'A4', printBackground: true, margin: { top: '8mm', bottom: '8mm', left: '8mm', right: '8mm' } }));
+  } finally {
+    await browser?.close();
+  }
+}

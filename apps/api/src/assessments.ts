@@ -1,3 +1,4 @@
+import {buildIndividualPdf} from './assessment-exports';
 import {fireEmail,ADMIN_EMAIL,PUB_ORIGIN} from './notifications';
 import {BadRequestException,Body,Controller,ForbiddenException,Get,Headers,Inject,NotFoundException,Param,Post,Query,Res,ServiceUnavailableException,UnauthorizedException,Redirect} from '@nestjs/common';
 import {DataSource,MigrationInterface,QueryRunner} from 'typeorm';
@@ -26,6 +27,21 @@ export function scoreBadSaba(schema:any,form:string,age:string,answers:any){cons
  @Get() async list(@Query('lang') lang='fa'){return this.db.query("SELECT id,slug,title_fa,title_en,description_fa,description_en,version_label,instructions_fa,instructions_en,is_paid,price_irr FROM psych_tests WHERE status='published' ORDER BY title_fa")}
  @Get('payment-return') @Redirect('/assessments/',303) async paymentReturn(@Query('Authority') authority:string,@Query('Status') status:string){if(status==='OK'&&typeof authority==='string'&&authority){if(authority.startsWith('MOCK-')&&process.env.RAHMANI_TEST_MODE==='1')await verifyAssessmentPayment(this.db,authority,async()=>true);else await verifyAssessmentPayment(this.db,authority,async(amount,a)=>{const result=await gateway('verify',{amount,authority:a});return [100,101].includes(result.code)&&/^\d{1,24}$/.test(String(result.ref_id))&&String(result.ref_id)!=='0';});}return {url:'/assessments/'};}
  @Get('groups/lookup') async lookup(@Query('code') code:string){const [x]=await this.db.query("SELECT g.id,g.test_id,t.slug,t.title_fa,t.title_en,t.version_label,t.instructions_fa,t.instructions_en,t.schema_json,g.is_paid_by_org FROM psych_test_groups g JOIN psych_tests t ON t.id=g.test_id WHERE g.access_code=$1 AND g.is_active AND (g.expires_at IS NULL OR g.expires_at>now())",[code]);if(!x)throw new NotFoundException();return x;}
+ @Get('submissions/:id/pdf') async resultPdf(@Param('id') id:string,@Query('lang') lang='fa',@Query('paymentId') paymentId?:string,@Headers('cookie') cookie?:string,@Headers('authorization') auth?:string,@Res() res?:Response){
+  if(!/^[0-9a-f-]{36}$/i.test(id))throw new BadRequestException('Invalid submission id');
+  const [x]=await this.db.query('SELECT s.*,t.slug,t.title_fa,t.title_en,t.schema_json,t.is_paid FROM psych_test_submissions s JOIN psych_tests t ON t.id=s.test_id WHERE s.id=$1',[id]);
+  if(!x)throw new NotFoundException();
+  const st=await this.staff(auth);
+  if(!st){
+   const clientId=await this.client(cookie);
+   const ownsClient=Boolean(clientId&&x.client_id&&clientId===x.client_id);
+   const validPayment=Boolean(paymentId&&x.payment_id&&paymentId===x.payment_id);
+   if(x.is_paid&&!ownsClient&&!validPayment)throw new ForbiddenException('Verified payment or owner session required');
+   if(!x.is_paid&&x.client_id&&!ownsClient)throw new ForbiddenException('Submission belongs to another account');
+  }
+  const pdf=await buildIndividualPdf(x,lang==='en'?'en':'fa');
+  res!.status(200).set({'Content-Type':'application/pdf','Content-Disposition':`attachment; filename="assessment-report-${id.slice(0,8)}.pdf"`,'X-Content-Type-Options':'nosniff','Cache-Control':'private, no-store'}).send(pdf);
+ }
  @Get('submissions/:id') async result(@Param('id') id:string,@Query('paymentId') paymentId?:string,@Headers('cookie') cookie?:string,@Headers('authorization') auth?:string){
   if(!/^[0-9a-f-]{36}$/i.test(id))throw new BadRequestException('Invalid submission id');
   const [x]=await this.db.query('SELECT s.*,t.is_paid FROM psych_test_submissions s JOIN psych_tests t ON t.id=s.test_id WHERE s.id=$1',[id]);
