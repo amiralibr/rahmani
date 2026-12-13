@@ -9,8 +9,8 @@ export const CLINIC = {
   addressFa: 'تهران، خیابان اشرفی اصفهانی، خیابان ناطق نوری، خیابان امام رضا، کوچه امام حسین، پلاک ۱۵، واحد ۱۶',
   addressEn: 'Unit 16, No. 15, Imam Hossein Alley, Imam Reza St., Nategh Nouri St., Ashrafi Esfahani Blvd., Tehran, Iran',
   neshanUrl: 'https://nshn.ir/_bvo1T5xME2q',
-  lat: 35.7478,
-  lng: 51.3266,
+  lat: 35.7456599,
+  lng: 51.329951,
 } as const;
 
 export function osmEmbedUrl(lat: number, lng: number): string {
