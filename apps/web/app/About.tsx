@@ -4,6 +4,7 @@ import SocialIcon from './SocialIcon';
 import Foot from './Foot';
 import InstituteLogo from './InstituteLogo';
 import SiteHeader from './SiteHeader';
+import { CLINIC } from './clinic-info';
 
 export default function About({ en }: { en: boolean }) {
   const t = (fa: string, eng: string) => (en ? eng : fa);
@@ -130,21 +131,37 @@ export default function About({ en }: { en: boolean }) {
               </p>
             </div>
             <aside className="about-contact-box">
-              <h3>{t('ارتباط مستقیم با مؤسسه', 'Direct Institute Contact')}</h3>
-              <p>{t('برای هماهنگی، پرسش‌های پیش از نوبت یا دریافت اطلاعات بیشتر با ما در تماس باشید.', 'Reach out for inquiries, pre-booking questions, or general guidance.')}</p>
+              <h3>{t('ارتباط مستقیم و نشانی کلینیک', 'Direct Contact & Clinic Address')}</h3>
+              <p>{t('برای هماهنگی، پرسش‌های پیش از نوبت یا مراجعهٔ حضوری با ما در تماس باشید.', 'Reach out for inquiries, pre-booking questions, or in-person visits.')}</p>
+              <div className="saba-phone-pair">
+                <a className="saba-contact-row" href={'tel:' + CLINIC.landlineTel}>
+                  <SocialIcon name="phone" />
+                  <span className="saba-contact-row-meta">
+                    <small>{t('تلفن ثابت کلینیک', 'Clinic Landline')}</small>
+                    <strong dir="ltr">{CLINIC.landline}</strong>
+                  </span>
+                </a>
+                <a className="saba-contact-row" href={'tel:' + CLINIC.mobileTel}>
+                  <SocialIcon name="phone" />
+                  <span className="saba-contact-row-meta">
+                    <small>{t('تلفن همراه و پذیرش', 'Mobile & Reception')}</small>
+                    <strong dir="ltr">{CLINIC.mobile}</strong>
+                  </span>
+                </a>
+              </div>
               <div className="saba-email-card">
                 <div className="saba-email-card-main">
                   <SocialIcon name="mail" />
                   <div className="saba-email-meta">
                     <span className="saba-email-label">{t('ایمیل رسمی مؤسسه', 'Official Institute Email')}</span>
-                    <a dir="ltr" href="mailto:info@saba-aramesh.ir" className="saba-email-addr">info@saba-aramesh.ir</a>
+                    <a dir="ltr" href={'mailto:' + CLINIC.email} className="saba-email-addr">{CLINIC.email}</a>
                   </div>
                 </div>
                 <button
                   type="button"
                   className="saba-copy-btn"
                   onClick={() => {
-                    navigator.clipboard?.writeText('info@saba-aramesh.ir').catch(() => {});
+                    navigator.clipboard?.writeText(CLINIC.email).catch(() => {});
                     setCopiedEmail(true);
                     setTimeout(() => setCopiedEmail(false), 2200);
                   }}
@@ -152,8 +169,21 @@ export default function About({ en }: { en: boolean }) {
                   {copiedEmail ? t('کپی شد ✓', 'Copied ✓') : t('کپی ایمیل', 'Copy')}
                 </button>
               </div>
+              <div className="saba-address-mini">
+                <div className="saba-address-mini-head">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                  <div>
+                    <strong>{t('شعبه مرکزی تهران (اشرفی اصفهانی)', 'Tehran Main Branch (Ashrafi Esfahani)')}</strong>
+                    <p>{en ? CLINIC.addressEn : CLINIC.addressFa}</p>
+                    <span className="saba-postal-tag">{t('کدپستی: ', 'Postal Code: ')}{en ? CLINIC.postalEn : CLINIC.postalFa}</span>
+                  </div>
+                </div>
+                <div className="saba-address-mini-actions">
+                  <a href={CLINIC.neshanUrl} target="_blank" rel="noopener noreferrer" className="saba-map-chip primary">{t('مسیریابی در نشان ↗', 'Open in Neshan ↗')}</a>
+                  <a href={home + 'branches/'} className="saba-map-chip">{t('مشاهده نقشه و شعب', 'Map & Branch')}</a>
+                </div>
+              </div>
               <div className="about-contact-links">
-                <a dir="ltr" href="tel:09022770662" className="about-chip"><SocialIcon name="phone" /><span>09022770662</span></a>
                 <a href="https://instagram.com/psycho_a49" target="_blank" rel="noopener noreferrer" className="about-chip"><SocialIcon name="instagram" /><span>{t('اینستاگرام', 'Instagram')}</span></a>
                 <a href="https://t.me/psycho_a49" target="_blank" rel="noopener noreferrer" className="about-chip"><SocialIcon name="telegram" /><span>{t('تلگرام', 'Telegram')}</span></a>
                 <a href="https://eitaa.com/psycho_a49" target="_blank" rel="noopener noreferrer" className="about-chip"><SocialIcon name="eitaa" /><span>{t('ایتا', 'Eitaa')}</span></a>

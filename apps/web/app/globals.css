@@ -2239,3 +2239,109 @@ main#main {
   z-index: 9999 !important;
 }
 /* SABA_HEADER_ON_TOP_END */
+
+/* === SABA SYNCED CONTACT, MAP & BRANCHES UI === */
+.foot-contact-card{display:grid;gap:10px;margin-top:6px;padding:14px;border-radius:14px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.11)}
+.foot-phone-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.foot-phone-pill{display:flex;align-items:center;gap:9px;padding:9px 11px;border-radius:11px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:#eef4ec!important;text-decoration:none;transition:background .2s,border-color .2s,transform .2s;min-height:46px}
+.foot-phone-pill:hover{background:rgba(255,255,255,.12);border-color:rgba(240,200,106,.55);transform:translateY(-1px)}
+.foot-phone-pill svg{width:16px;height:16px;color:#f0c86a;flex:none}
+.foot-phone-pill span{display:grid;line-height:1.35}
+.foot-phone-pill small{font-size:11px;color:#a9bfae}
+.foot-phone-pill b{font-size:13.2px;font-weight:700;color:#fff;letter-spacing:.02em}
+.foot-address-box{display:grid;gap:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.1)}
+.foot-address-head{display:flex;align-items:flex-start;gap:8px}
+.foot-address-head svg{width:16px;height:16px;color:#f0c86a;flex:none;margin-top:4px}
+.foot-address-head p{margin:0;color:#d6e2d2;font-size:12.8px;line-height:1.85}
+.foot-address-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:12px}
+.foot-postal-badge{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;background:rgba(240,200,106,.14);color:#f3d284;border:1px solid rgba(240,200,106,.28)}
+.foot-map-link{color:#9ad7ff!important;font-size:12.2px;font-weight:600;min-height:auto!important;padding:2px 0!important;text-decoration:none}
+.foot-map-link:hover{color:#fff!important}
+
+.saba-phone-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}
+.saba-address-mini{margin:12px 0;padding:14px;border-radius:14px;background:linear-gradient(180deg,#f7fafc,#f1f6fa);border:1px solid rgba(27,94,138,.16);display:grid;gap:10px}
+.saba-address-mini-head{display:flex;align-items:flex-start;gap:10px}
+.saba-address-mini-head svg{width:19px;height:19px;color:var(--brand-primary,#1B5E8A);flex:none;margin-top:3px}
+.saba-address-mini-head strong{display:block;font-size:.94rem;color:var(--brand-primary-strong,#0D3A5C);margin-bottom:3px}
+.saba-address-mini-head p{margin:0;font-size:.88rem;line-height:1.85;color:var(--muted)}
+.saba-postal-tag{display:inline-block;margin-top:6px;padding:2px 9px;border-radius:999px;background:#fff;border:1px solid rgba(27,94,138,.2);font-size:.78rem;color:var(--brand-primary-strong,#0D3A5C);font-weight:600}
+.saba-hours-line{margin-top:5px!important;font-weight:600;color:var(--brand-primary-strong,#0D3A5C)!important}
+.saba-address-mini-actions{display:flex;flex-wrap:wrap;gap:8px}
+.saba-map-chip{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:999px;font-size:.82rem;font-weight:600;text-decoration:none;border:1px solid rgba(27,94,138,.24);background:#fff;color:var(--brand-primary-strong,#0D3A5C);transition:all .2s}
+.saba-map-chip:hover{border-color:var(--brand-primary,#1B5E8A);background:#eef6fb}
+.saba-map-chip.primary{background:var(--brand-primary,#1B5E8A);color:#fff;border-color:var(--brand-primary,#1B5E8A)}
+.saba-map-chip.primary:hover{background:var(--brand-primary-strong,#0D3A5C)}
+
+.contact-forms-col{display:grid;gap:22px;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+.contact-forms-col>.contact-panel{padding:clamp(18px,3vw,32px);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-sm);background:var(--card)}
+.contact-full-span{grid-column:1 / -1;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+.contact-notice-box{margin-top:18px;padding:14px 16px;border-radius:12px;background:#fff;border:1px solid var(--line)}
+.contact-notice-box h3{margin:0 0 6px;font-size:.98rem;color:var(--brand-primary-strong,#0D3A5C)}
+.contact-notice-box p{margin:0;font-size:.88rem;line-height:1.85}
+
+/* Branches page & directory redesign */
+.branches-hero-inner{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.branches-hero-inner>div:first-child{max-width:62ch}
+.branches-hero-pills{display:grid;gap:10px;min-width:240px}
+.branches-hero-pill{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:14px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);color:#fff!important;text-decoration:none;backdrop-filter:blur(8px);transition:transform .2s,background .2s}
+.branches-hero-pill:hover{background:rgba(255,255,255,.18);transform:translateY(-2px)}
+.branches-hero-pill svg{width:20px;height:20px;color:#f0c86a;flex:none}
+.branches-hero-pill span{display:grid;line-height:1.35}
+.branches-hero-pill small{font-size:.76rem;color:#cfe2ee}
+.branches-hero-pill b{font-size:1rem;font-weight:700}
+
+.branches-main{padding-block:38px 68px;display:grid;gap:28px}
+.saba-branches-section{display:grid;gap:22px}
+.saba-branches-head{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap;padding:22px 26px;border-radius:20px;background:linear-gradient(135deg,#f6fafd,#ffffff);border:1px solid var(--line);box-shadow:var(--shadow-sm)}
+.saba-branches-head h2{margin:4px 0 6px;font-size:clamp(1.35rem,2.4vw,1.8rem);color:var(--brand-primary-strong,#0D3A5C)}
+.saba-branches-head p{margin:0;max-width:60ch;color:var(--muted);line-height:1.85;font-size:.94rem}
+.saba-branch-list{display:grid;gap:22px}
+.saba-branch-card{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);border-radius:22px;background:#fff;border:1px solid rgba(27,94,138,.16);box-shadow:0 14px 36px rgba(13,58,92,.08);overflow:hidden}
+.saba-branch-info{padding:clamp(20px,3vw,32px);display:flex;flex-direction:column;gap:18px}
+.saba-branch-badge-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.saba-branch-status{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;background:rgba(39,169,108,.11);color:#157347;font-size:.8rem;font-weight:700;border:1px solid rgba(39,169,108,.24)}
+.saba-branch-status i{width:8px;height:8px;border-radius:50%;background:#27A96C;display:inline-block;box-shadow:0 0 0 3px rgba(39,169,108,.2)}
+.saba-branch-tz{font-size:.8rem;color:var(--muted)}
+.saba-branch-info h3{margin:0;font-size:clamp(1.25rem,2vw,1.55rem);color:var(--brand-primary-strong,#0D3A5C);line-height:1.45}
+.saba-branch-address-box{display:flex;align-items:flex-start;gap:12px;padding:16px;border-radius:16px;background:linear-gradient(180deg,#f6fafe,#f0f6fb);border:1px solid rgba(27,94,138,.15)}
+.saba-branch-address-icon{width:38px;height:38px;border-radius:12px;background:#fff;border:1px solid rgba(27,94,138,.16);display:grid;place-items:center;color:var(--brand-primary,#1B5E8A);flex:none}
+.saba-branch-address-icon svg{width:20px;height:20px}
+.saba-branch-address-body{display:grid;gap:8px;min-width:0}
+.saba-branch-address-body address{font-style:normal;color:#1b2c3a;line-height:1.95;font-size:.95rem;font-weight:500}
+.saba-copy-inline{justify-self:start;padding:5px 12px;border-radius:999px;background:#fff;border:1px solid rgba(27,94,138,.24);color:var(--brand-primary-strong,#0D3A5C);font:inherit;font-size:.8rem;font-weight:600;cursor:pointer;transition:all .2s}
+.saba-copy-inline:hover{background:var(--brand-primary,#1B5E8A);color:#fff;border-color:var(--brand-primary,#1B5E8A)}
+.saba-branch-contacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.saba-branch-contact-pill{display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:14px;background:#fff;border:1px solid var(--line);text-decoration:none;color:inherit;transition:border-color .2s,transform .2s,box-shadow .2s}
+.saba-branch-contact-pill:hover{border-color:var(--brand-primary,#1B5E8A);transform:translateY(-1px);box-shadow:0 6px 16px rgba(13,58,92,.08)}
+.saba-branch-contact-pill svg{width:18px;height:18px;color:var(--brand-primary,#1B5E8A);flex:none}
+.saba-branch-contact-pill span{display:grid;line-height:1.35;min-width:0}
+.saba-branch-contact-pill small{font-size:.74rem;color:var(--muted)}
+.saba-branch-contact-pill strong{font-size:.88rem;color:var(--brand-primary-strong,#0D3A5C);overflow-wrap:anywhere}
+.saba-branch-nav{display:flex;flex-wrap:wrap;gap:10px;margin-top:auto;padding-top:4px}
+.saba-nav-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 16px;border-radius:12px;font-size:.88rem;font-weight:700;text-decoration:none;border:1px solid rgba(27,94,138,.25);background:#fff;color:var(--brand-primary-strong,#0D3A5C);transition:all .2s;min-height:44px}
+.saba-nav-btn:hover{border-color:var(--brand-primary,#1B5E8A);background:#eef6fb;transform:translateY(-1px)}
+.saba-nav-btn.neshan{background:linear-gradient(135deg,#1B5E8A,#0D3A5C);color:#fff;border-color:transparent;box-shadow:0 6px 18px rgba(13,58,92,.2)}
+.saba-nav-btn.neshan:hover{filter:brightness(1.08);background:linear-gradient(135deg,#1B5E8A,#0D3A5C)}
+.saba-nav-btn svg{width:16px;height:16px;flex:none}
+.saba-branch-map-wrap{position:relative;display:flex;flex-direction:column;min-height:360px;background:#e8f0f6;border-inline-start:1px solid rgba(27,94,138,.12)}
+.saba-branch-map-frame{width:100%;height:100%;min-height:320px;flex:1;border:0;display:block}
+.saba-branch-map-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;background:#f8fbfd;border-top:1px solid rgba(27,94,138,.12);font-size:.8rem;color:var(--muted)}
+.saba-branch-map-bar a{color:var(--brand-primary,#1B5E8A);font-weight:700;text-decoration:none}
+.saba-branch-map-bar a:hover{text-decoration:underline}
+.saba-branch-map-fallback{display:grid;place-items:center;text-align:center;gap:12px;padding:32px;height:100%;color:var(--brand-primary-strong,#0D3A5C)}
+.saba-branch-map-fallback svg{width:40px;height:40px;color:var(--brand-primary,#1B5E8A)}
+.saba-branch-state{padding:22px;border-radius:16px;background:#fff;border:1px solid var(--line);color:var(--muted)}
+
+.branches-guide-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.branches-guide-card{padding:22px;border-radius:18px;background:#fff;border:1px solid var(--line);box-shadow:var(--shadow-sm);display:flex;flex-direction:column;gap:8px}
+.branches-guide-card h3{margin:0;font-size:1.05rem;color:var(--brand-primary-strong,#0D3A5C)}
+.branches-guide-card p{margin:0;font-size:.9rem;line-height:1.9;color:var(--muted)}
+
+@media(max-width:920px){
+  .saba-branch-card{grid-template-columns:1fr}
+  .saba-branch-map-wrap{border-inline-start:0;border-top:1px solid rgba(27,94,138,.12);min-height:310px}
+  .branches-guide-grid{grid-template-columns:1fr}
+}
+@media(max-width:640px){
+  .foot-phone-grid,.saba-phone-pair{grid-template-columns:1fr}
+}

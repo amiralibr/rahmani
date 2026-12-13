@@ -17,6 +17,7 @@ export function securityHeaders(req: Request, res: Response, next: NextFunction)
     "img-src 'self' data: https:",
     "font-src 'self'",
     "connect-src 'self'" + extraSrc,
+    "frame-src 'self' https://www.openstreetmap.org https://neshan.org https://nshn.ir",
     "object-src 'none'",
     "base-uri 'self'",
     "frame-ancestors 'none'",

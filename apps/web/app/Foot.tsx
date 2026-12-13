@@ -7,6 +7,7 @@ import SocialIcon from './SocialIcon';
 import InstituteLogo from './InstituteLogo';
 import SocialLinks from './SocialLinks';
 import {safePath} from './paths';
+import {CLINIC} from './clinic-info';
 
 export default function Foot({en,switchHref}:{en:boolean;switchHref?:string}){
   const t=(a:string,b:string)=>en?b:a,home=en?'/en/':'/';
@@ -24,12 +25,39 @@ export default function Foot({en,switchHref}:{en:boolean;switchHref?:string}){
           </div>
         </div>
         <p className="foot-note">{t('فضایی امن و حرفه‌ای برای گفت‌وگو، درمان و یادگیری؛ حضوری و آنلاین.','A safe, professional space for conversation, care and learning — in person and online.')}</p>
-        <div className="foot-contact">
-          <a dir="ltr" href="tel:02144893005"><svg aria-hidden="true"><use href="/icons.svg#phone"/></svg>021-44893005</a>
-          <a dir="ltr" href="tel:09022770662"><svg aria-hidden="true"><use href="/icons.svg#phone"/></svg>09022770662</a>
+        <div className="foot-contact-card">
+          <div className="foot-phone-grid">
+            <a className="foot-phone-pill" href={'tel:'+CLINIC.landlineTel} aria-label={t('تماس با تلفن ثابت کلینیک','Call clinic landline')}>
+              <SocialIcon name="phone"/>
+              <span>
+                <small>{t('تلفن ثابت','Landline')}</small>
+                <b dir="ltr">{CLINIC.landline}</b>
+              </span>
+            </a>
+            <a className="foot-phone-pill" href={'tel:'+CLINIC.mobileTel} aria-label={t('تماس با تلفن همراه و پذیرش','Call mobile & reception')}>
+              <SocialIcon name="phone"/>
+              <span>
+                <small>{t('همراه و پذیرش','Mobile')}</small>
+                <b dir="ltr">{CLINIC.mobile}</b>
+              </span>
+            </a>
+          </div>
+          <a className="foot-email-btn" dir="ltr" href={'mailto:'+CLINIC.email} aria-label={t('ارسال ایمیل به '+CLINIC.email,'Email '+CLINIC.email)}>
+            <SocialIcon name="mail"/>
+            <span>{CLINIC.email}</span>
+          </a>
+          <div className="foot-address-box">
+            <div className="foot-address-head">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+              <p>{en?CLINIC.addressEn:CLINIC.addressFa}</p>
+            </div>
+            <div className="foot-address-meta">
+              <span className="foot-postal-badge">{t('کدپستی: ','Postal Code: ')}{en?CLINIC.postalEn:CLINIC.postalFa}</span>
+              <a className="foot-map-link" href={CLINIC.neshanUrl} target="_blank" rel="noopener noreferrer">{t('مسیریابی در نشان ↗','Directions on Neshan ↗')}</a>
+              <a className="foot-map-link" href={home+'branches/'}>{t('نقشه و شعب','Map & Branch')}</a>
+            </div>
+          </div>
         </div>
-        <a className="foot-email-btn" dir="ltr" href="mailto:info@saba-aramesh.ir" aria-label={t("ارسال ایمیل به info@saba-aramesh.ir", "Email info@saba-aramesh.ir")}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg><span>info@saba-aramesh.ir</span></a>
-        <p className="foot-note">{t('تهران، خیابان اشرفی اصفهانی، خیابان ناطق نوری، خیابان امام رضا، کوچه امام حسین، پلاک ۱۵، واحد ۱۶ · کدپستی: ۱۴۷۳۱۷۷۹۳۵','Unit 16, No. 15, Imam Hossein Alley, Imam Reza St., Nategh Nouri St., Ashrafi Esfahani Blvd., Tehran · Postal Code: 1473177935')}</p>
         <SocialLinks en={en} variant="dark"/>
         <div className="foot-trust" style={{marginTop:12}} dangerouslySetInnerHTML={{__html: "<a referrerpolicy='origin' target='_blank' href='https://trustseal.enamad.ir/?id=9229400&Code=15bcxcE6uLRnFf1y7T33FcYRSwjnHgUg'><img referrerpolicy='origin' src='https://trustseal.enamad.ir/logo.aspx?id=9229400&Code=15bcxcE6uLRnFf1y7T33FcYRSwjnHgUg' alt='' style='cursor:pointer' code='15bcxcE6uLRnFf1y7T33FcYRSwjnHgUg'></a>"}}/>
       </div>
@@ -48,7 +76,7 @@ export default function Foot({en,switchHref}:{en:boolean;switchHref?:string}){
         <a href={home+'assessments/'}>{t('آزمون‌های روان‌شناختی','Assessments')}</a>
         <a href={home+'account/'}>{t('پنل مراجع','Client area')}</a>
         <a href={home+'academy/verify/'}>{t('استعلام گواهی','Verify certificate')}</a>
-        <a href={home+'contact/#branches'}>{t('شعب مرکز','Our locations')}</a>
+        <a href={home+'branches/'}>{t('شعب مرکز','Our locations')}</a>
         <a href={home+'contact/'}>{t('تماس با ما','Contact')}</a>
       </nav>
       <nav className="foot-col" aria-label={t('قوانین و راهنما','Policies and help')}>
