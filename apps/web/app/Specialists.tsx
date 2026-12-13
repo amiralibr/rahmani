@@ -117,8 +117,18 @@ export default function Specialists({ en }: { en: boolean }) {
         cache: 'no-store',
       });
       if (!r.ok) {
+        if (r.status === 413) {
+          throw new Error(t('حجم کل فایل‌های انتخاب‌شده بیش از حد مجاز است. لطفاً فایل‌های کم‌حجم‌تر (حداکثر ۱۰ مگابایت برای هر فایل) انتخاب کنید.', 'Total upload size is too large. Keep each file under 10 MB.'));
+        }
         const data = await r.json().catch(() => null);
-        const msg = Array.isArray(data?.message) ? data.message.join(' · ') : data?.message;
+        const rawMsg = Array.isArray(data?.message) ? data.message.join(' · ') : String(data?.message || '');
+        const faMap: Record<string, string> = {
+          'Upload resume, degree and license documents': 'لطفاً هر سه مدرک الزامی (رزومه، مدرک تحصیلی و پروانه تخصصی) را انتخاب کنید.',
+          'Only PDF, JPEG, PNG or WebP files are allowed': 'فرمت یکی از فایل‌ها مجاز نیست. فقط فایل‌های PDF، JPG، PNG یا WebP پذیرفته می‌شوند.',
+          'File size must be between 1 byte and 10 MB': 'حجم هر فایل باید حداکثر ۱۰ مگابایت باشد.',
+          'email is invalid': 'نشانی ایمیل واردشده معتبر نیست.',
+        };
+        const msg = (!en && faMap[rawMsg]) ? faMap[rawMsg] : rawMsg;
         throw new Error(msg || t('ثبت درخواست انجام نشد. اطلاعات و فایل‌ها را بررسی کنید.', 'Submission failed. Check fields and files.'));
       }
       form.reset();
@@ -345,8 +355,8 @@ export default function Specialists({ en }: { en: boolean }) {
                 </li>
                 <li>
                   {t(
-                    'فرمت‌های مجاز: PDF، JPEG یا PNG (حداکثر ۵ مگابایت برای هر فایل).',
-                    'Accepted formats: PDF, JPEG, or PNG (up to 5 MB per file).'
+                    'فرمت‌های مجاز: PDF، JPG، PNG یا WebP (حداکثر ۱۰ مگابایت برای هر فایل).',
+                    'Accepted formats: PDF, JPG, PNG, or WebP (up to 10 MB per file).'
                   )}
                 </li>
                 <li>
@@ -381,8 +391,8 @@ export default function Specialists({ en }: { en: boolean }) {
                   <input name="specialty_fa" required maxLength={200} placeholder={t('مثلاً: روان‌شناس تربیتی و مشاور تحصیلی', 'e.g. Educational Psychologist')} />
                 </label>
                 <label>
-                  {t('تخصص (انگلیسی)', 'Specialty (English)')}
-                  <input name="specialty_en" required maxLength={200} dir="ltr" placeholder="Educational Psychology" />
+                  {t('تخصص به انگلیسی (اختیاری)', 'Specialty (English, optional)')}
+                  <input name="specialty_en" maxLength={200} dir="ltr" placeholder="Educational Psychology" />
                 </label>
                 <label className="sp-col-full">
                   {t('تاریخ انقضای پروانه (اختیاری)', 'Licence expiry (optional)')}
@@ -408,16 +418,26 @@ export default function Specialists({ en }: { en: boolean }) {
                         type="file"
                         name={name}
                         required={required}
-                        accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
-                        onChange={(ev) =>
+                        accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                        onChange={(ev) => {
+                          const input = ev.currentTarget;
+                          const file = input.files?.[0];
+                          if (file && file.size > 10 * 1024 * 1024) {
+                            input.value = '';
+                            setFileNames((prev) => ({ ...prev, [name]: '' }));
+                            setError(t('حجم هر فایل نباید بیشتر از ۱۰ مگابایت باشد.', 'Each file must be 10 MB or smaller.'));
+                            return;
+                          }
+                          setError('');
+                          const mb = file ? (file.size / (1024 * 1024)).toFixed(1) : '';
                           setFileNames((prev) => ({
                             ...prev,
-                            [name]: ev.currentTarget.files?.[0]?.name || '',
-                          }))
-                        }
+                            [name]: file ? `${file.name} (${mb} MB)` : '',
+                          }));
+                        }}
                       />
                       <small role="status">
-                        {fileNames[name] || t('فایلی انتخاب نشده · حداکثر ۵ مگابایت', 'No file selected · 5 MB max')}
+                        {fileNames[name] || t('فایلی انتخاب نشده · حداکثر ۱۰ مگابایت', 'No file selected · 10 MB max')}
                       </small>
                     </label>
                   ))}
