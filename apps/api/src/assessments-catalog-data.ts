@@ -1,4 +1,4 @@
-// Auto-generated from Dr. Rahmani assessment sources — pure JSON data, zero raw HTML/JS
+// Auto-generated from Dr. Rahmani assessment sources — Bootstrap Icons only, zero Unicode emojis
 export const ASSESSMENT_CATALOG: any[] = [
   {
     "slug": "adolescent-adult-emotional-behavioral-assessment",
@@ -14,7 +14,7 @@ export const ASSESSMENT_CATALOG: any[] = [
       "ageLabel_fa": "۱۳ تا ۶۵ سال",
       "ageLabel_en": "Ages 13–65",
       "durationMin": 12,
-      "icon": "🧭",
+      "icon": "bi-compass",
       "accent": "#1A3A5C",
       "scoringMode": "health_index",
       "pageSize": 10,
@@ -46,7 +46,7 @@ export const ASSESSMENT_CATALOG: any[] = [
         {
           "key": "anx",
           "name": "اضطراب",
-          "icon": "😰",
+          "icon": "bi-exclamation-circle",
           "color": "#6B3FA0",
           "desc": "نگرانی فراگیر، اضطراب اجتماعی، اضطراب منتشر و تنش جسمانی",
           "ref": "GAD-7 / STAI / DSM-5",
@@ -92,7 +92,7 @@ export const ASSESSMENT_CATALOG: any[] = [
         {
           "key": "dep",
           "name": "افسردگی",
-          "icon": "😞",
+          "icon": "bi-emoji-frown",
           "color": "#1A3A5C",
           "desc": "خلق افسرده، بی‌لذتی، خستگی، احساس بی‌ارزشی و افکار منفی",
           "ref": "PHQ-9 / BDI-II / DSM-5",
@@ -138,7 +138,7 @@ export const ASSESSMENT_CATALOG: any[] = [
         {
           "key": "str",
           "name": "استرس و تنظیم هیجان",
-          "icon": "🌊",
+          "icon": "bi-water",
           "color": "#1A7A8A",
           "desc": "سطح استرس ادراک‌شده، توانایی تنظیم هیجانی و مقابله با فشار",
           "ref": "DASS-21 / DERS / PSS",
@@ -184,7 +184,7 @@ export const ASSESSMENT_CATALOG: any[] = [
         {
           "key": "soc",
           "name": "کارکرد اجتماعی",
-          "icon": "🤝",
+          "icon": "bi-people",
           "color": "#2E8B57",
           "desc": "کیفیت روابط بین‌فردی، عملکرد شغلی/تحصیلی و مشارکت اجتماعی",
           "ref": "SAS-SR / GAF / WHO-DAS",
@@ -230,7 +230,7 @@ export const ASSESSMENT_CATALOG: any[] = [
         {
           "key": "slf",
           "name": "عزت‌نفس و هویت",
-          "icon": "⭐",
+          "icon": "bi-star-fill",
           "color": "#B8740A",
           "desc": "ارزش‌گذاری به خود، احساس هویت، خودکارآمدی و هدفمندی",
           "ref": "Rosenberg SES / EIS / IDAS",
@@ -6553,7 +6553,7 @@ export const ASSESSMENT_CATALOG: any[] = [
       "ageLabel_fa": "۶ تا ۱۸ سال",
       "ageLabel_en": "Ages 6–18",
       "durationMin": 18,
-      "icon": "⭐",
+      "icon": "bi-star-fill",
       "accent": "#2B6CB0",
       "scoringMode": "sum_total",
       "pageSize": 10,
@@ -6605,7 +6605,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "key": "creative",
           "name": "تفکر خلاق",
           "short": "خلاق",
-          "icon": "💡",
+          "icon": "bi-lightbulb",
           "color": "#E91E63",
           "max": 50,
           "maxScore": 50,
@@ -6649,7 +6649,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "key": "computational",
           "name": "تفکر محاسباتی",
           "short": "محاسبات",
-          "icon": "💻",
+          "icon": "bi-laptop",
           "color": "#9C27B0",
           "max": 50,
           "maxScore": 50,
@@ -6693,7 +6693,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "key": "entrepreneurship",
           "name": "کارآفرینی",
           "short": "کارآفرین",
-          "icon": "🚀",
+          "icon": "bi-rocket-takeoff",
           "color": "#3F51B5",
           "max": 50,
           "maxScore": 50,
@@ -6737,7 +6737,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "key": "assertiveness",
           "name": "جرأت‌مندی",
           "short": "جرأت",
-          "icon": "💪",
+          "icon": "bi-shield-check",
           "color": "#2196F3",
           "max": 50,
           "maxScore": 50,
@@ -6781,7 +6781,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "key": "communication",
           "name": "ارتباط مؤثر",
           "short": "ارتباط",
-          "icon": "🗣️",
+          "icon": "bi-chat-dots",
           "color": "#009688",
           "max": 50,
           "maxScore": 50,
@@ -6825,7 +6825,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "key": "critical",
           "name": "تفکر نقاد",
           "short": "نقاد",
-          "icon": "🔍",
+          "icon": "bi-search",
           "color": "#4CAF50",
           "max": 50,
           "maxScore": 50,
@@ -6869,7 +6869,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "key": "problem_solving",
           "name": "حل مسئله",
           "short": "حل مسئله",
-          "icon": "🧩",
+          "icon": "bi-puzzle",
           "color": "#FF9800",
           "max": 50,
           "maxScore": 50,
@@ -6913,7 +6913,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "key": "financial",
           "name": "سواد مالی",
           "short": "مالی",
-          "icon": "💰",
+          "icon": "bi-cash-coin",
           "color": "#795548",
           "max": 50,
           "maxScore": 50,
@@ -6957,7 +6957,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "key": "resilience",
           "name": "تاب‌آوری",
           "short": "تاب‌آوری",
-          "icon": "🌱",
+          "icon": "bi-flower1",
           "color": "#607D8B",
           "max": 50,
           "maxScore": 50,
@@ -7001,7 +7001,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "key": "digital",
           "name": "سواد دیجیتال",
           "short": "دیجیتال",
-          "icon": "📱",
+          "icon": "bi-phone",
           "color": "#F44336",
           "max": 50,
           "maxScore": 50,
@@ -7045,7 +7045,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "key": "responsibility",
           "name": "مسئولیت‌پذیری",
           "short": "مسئولیت",
-          "icon": "⭐",
+          "icon": "bi-star-fill",
           "color": "#00BCD4",
           "max": 50,
           "maxScore": 50,
@@ -13588,7 +13588,7 @@ export const ASSESSMENT_CATALOG: any[] = [
       "ageLabel_fa": "کودک، نوجوان و بزرگسال",
       "ageLabel_en": "Child, Teen & Adult",
       "durationMin": 8,
-      "icon": "📱",
+      "icon": "bi-phone",
       "accent": "#00838F",
       "scoringMode": "risk_percent",
       "pageSize": 7,
@@ -15609,7 +15609,7 @@ export const ASSESSMENT_CATALOG: any[] = [
       "ageLabel_fa": "جوان و بزرگسال (۱۶+)",
       "ageLabel_en": "Youth & Adult (16+)",
       "durationMin": 12,
-      "icon": "🧩",
+      "icon": "bi-puzzle",
       "accent": "#00838F",
       "scoringMode": "schema_domains",
       "pageSize": 9,
@@ -18271,7 +18271,7 @@ export const ASSESSMENT_CATALOG: any[] = [
       "ageLabel_fa": "بالینی / بزرگسال (ارزیاب‌محور)",
       "ageLabel_en": "Clinical (Clinician-rated)",
       "durationMin": 30,
-      "icon": "🩺",
+      "icon": "bi-clipboard2-pulse",
       "accent": "#1A2D4F",
       "scoringMode": "percentage_profile",
       "pageSize": 10,
@@ -18294,7 +18294,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "key": "PHF",
           "name": "سلامت روانشناختی",
           "name_en": "Psychological Health",
-          "icon": "💚",
+          "icon": "bi-heart-fill",
           "color": "#1c7a47",
           "itemCount": 22,
           "max": 100,
@@ -18331,7 +18331,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "key": "NAR",
           "name": "خودشیفتگی",
           "name_en": "Narcissistic",
-          "icon": "🔴",
+          "icon": "bi-circle-fill",
           "color": "#c0392b",
           "itemCount": 20,
           "max": 100,
@@ -18368,7 +18368,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "key": "BOR",
           "name": "مرزی",
           "name_en": "Borderline",
-          "icon": "🟣",
+          "icon": "bi-circle-fill",
           "color": "#8e44ad",
           "itemCount": 20,
           "max": 100,
@@ -18405,7 +18405,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "key": "ANT",
           "name": "ضداجتماعی",
           "name_en": "Antisocial",
-          "icon": "🔴",
+          "icon": "bi-circle-fill",
           "color": "#922b21",
           "itemCount": 18,
           "max": 100,
@@ -18442,7 +18442,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "key": "PAR",
           "name": "پارانوئید",
           "name_en": "Paranoid",
-          "icon": "🟠",
+          "icon": "bi-circle-fill",
           "color": "#d35400",
           "itemCount": 18,
           "max": 100,
@@ -18479,7 +18479,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "key": "AVD",
           "name": "اجتنابی",
           "name_en": "Avoidant",
-          "icon": "🔵",
+          "icon": "bi-circle-fill",
           "color": "#1a5276",
           "itemCount": 18,
           "max": 100,
@@ -18516,7 +18516,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "key": "DEP",
           "name": "وابسته",
           "name_en": "Dependent",
-          "icon": "🟢",
+          "icon": "bi-circle-fill",
           "color": "#16a085",
           "itemCount": 16,
           "max": 100,
@@ -18553,7 +18553,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "key": "OBS",
           "name": "وسواسی-اجباری",
           "name_en": "Obsessive-Compulsive",
-          "icon": "🟣",
+          "icon": "bi-circle-fill",
           "color": "#7d3c98",
           "itemCount": 16,
           "max": 100,
@@ -18590,7 +18590,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "key": "DPR",
           "name": "افسرده",
           "name_en": "Depressive",
-          "icon": "⚫",
+          "icon": "bi-circle-fill",
           "color": "#2c3e50",
           "itemCount": 20,
           "max": 100,
@@ -18627,7 +18627,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "key": "HIS",
           "name": "نمایشی",
           "name_en": "Histrionic",
-          "icon": "🟡",
+          "icon": "bi-circle-fill",
           "color": "#b7950b",
           "itemCount": 16,
           "max": 100,
@@ -18664,7 +18664,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "key": "SZD",
           "name": "اسکیزوئید / اسکیزوتایپال",
           "name_en": "Schizoid / Schizotypal",
-          "icon": "🔘",
+          "icon": "bi-record-circle",
           "color": "#5d6d7e",
           "itemCount": 16,
           "max": 100,
@@ -24521,7 +24521,7 @@ export const ASSESSMENT_CATALOG: any[] = [
       "ageLabel_fa": "۱۴ سال به بالا",
       "ageLabel_en": "Ages 14+",
       "durationMin": 25,
-      "icon": "🎯",
+      "icon": "bi-bullseye",
       "accent": "#1A237E",
       "scoringMode": "talent_battery",
       "pageSize": 10,
@@ -32024,7 +32024,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "D": {
             "name": "غالب (Dominance)",
             "color": "#F44336",
-            "icon": "🔴",
+            "icon": "bi-circle-fill",
             "traits": "قاطع، نتیجه‌محور، رقابت‌جو، مستقیم، کنترل‌گر",
             "strengths": "رهبری، تصمیم‌گیری سریع، مدیریت چالش",
             "challenges": "صبر کم، می‌تواند تند باشد، گاهی بی‌توجه به احساسات دیگران",
@@ -32034,7 +32034,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "I": {
             "name": "تأثیرگذار (Influence)",
             "color": "#FF9800",
-            "icon": "🟠",
+            "icon": "bi-circle-fill",
             "traits": "پرشور، اجتماعی، خوش‌بین، متقاعدکننده، خلاق",
             "strengths": "ارتباط‌سازی، انگیزه‌دهی، تیم‌سازی",
             "challenges": "بی‌نظمی، ممکن است بیش از حد خوش‌بین باشد",
@@ -32044,7 +32044,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "S": {
             "name": "ثابت (Steadiness)",
             "color": "#4CAF50",
-            "icon": "🟢",
+            "icon": "bi-circle-fill",
             "traits": "صبور، وفادار، تیم‌گرا، همدل، پایدار",
             "strengths": "همکاری، حمایت، ثبات و قابلیت اطمینان",
             "challenges": "مقاومت در برابر تغییر، ممکن است قاطع نباشد",
@@ -32054,7 +32054,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "C": {
             "name": "وظیفه‌شناس (Conscientiousness)",
             "color": "#2196F3",
-            "icon": "🔵",
+            "icon": "bi-circle-fill",
             "traits": "دقیق، تحلیلگر، سیستماتیک، کیفیت‌محور",
             "strengths": "دقت، تحلیل داده، برنامه‌ریزی",
             "challenges": "کمال‌گرایی، ممکن است در تصمیم‌گیری کند باشد",
@@ -32066,7 +32066,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "INTJ": {
             "name": "معمار",
             "color": "#1A237E",
-            "icon": "♟️",
+            "icon": "bi-grid-3x3",
             "desc": "استراتژیست با تفکر مستقل و دید بلندمدت",
             "careers": [
               "مهندسی نرم‌افزار",
@@ -32079,7 +32079,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "INTP": {
             "name": "منطق‌دان",
             "color": "#283593",
-            "icon": "🔭",
+            "icon": "bi-binoculars",
             "desc": "نظریه‌پرداز کنجکاو با تحلیل عمیق",
             "careers": [
               "ریاضیات",
@@ -32092,7 +32092,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "ENTJ": {
             "name": "فرمانده",
             "color": "#B71C1C",
-            "icon": "👑",
+            "icon": "bi-award",
             "desc": "رهبر قوی با برنامه‌ریزی استراتژیک",
             "careers": [
               "مدیریت اجرایی",
@@ -32105,7 +32105,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "ENTP": {
             "name": "مناظره‌گر",
             "color": "#E65100",
-            "icon": "💡",
+            "icon": "bi-lightbulb",
             "desc": "نوآور با تفکر واگرا و علاقه به چالش",
             "careers": [
               "کارآفرینی",
@@ -32118,7 +32118,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "INFJ": {
             "name": "مدافع",
             "color": "#4A148C",
-            "icon": "🌟",
+            "icon": "bi-stars",
             "desc": "ایده‌آلیست با بینش عمیق به انسان‌ها",
             "careers": [
               "روانشناسی",
@@ -32131,7 +32131,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "INFP": {
             "name": "میانجی",
             "color": "#6A1B9A",
-            "icon": "🌈",
+            "icon": "bi-rainbow",
             "desc": "رویاپرداز با ارزش‌های عمیق شخصی",
             "careers": [
               "نویسندگی",
@@ -32144,7 +32144,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "ENFJ": {
             "name": "قهرمان",
             "color": "#1B5E20",
-            "icon": "🌿",
+            "icon": "bi-tree",
             "desc": "رهبر کاریزماتیک با توجه به دیگران",
             "careers": [
               "آموزش",
@@ -32157,7 +32157,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "ENFP": {
             "name": "قهرمان‌گرا",
             "color": "#2E7D32",
-            "icon": "🦋",
+            "icon": "bi-flower2",
             "desc": "پرشور و خلاق با ارتباطات قوی",
             "careers": [
               "بازاریابی",
@@ -32170,7 +32170,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "ISTJ": {
             "name": "بازرس",
             "color": "#37474F",
-            "icon": "🏛️",
+            "icon": "bi-bank",
             "desc": "قابل اطمینان، دقیق و سیستماتیک",
             "careers": [
               "حسابداری",
@@ -32183,7 +32183,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "ISFJ": {
             "name": "مدافع",
             "color": "#455A64",
-            "icon": "🛡️",
+            "icon": "bi-shield-check",
             "desc": "پشتیبان مراقب با احساس مسئولیت بالا",
             "careers": [
               "پرستاری",
@@ -32196,7 +32196,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "ESTJ": {
             "name": "مجری",
             "color": "#BF360C",
-            "icon": "📋",
+            "icon": "bi-clipboard2-pulse",
             "desc": "مدیر سازمان‌یافته با نظم و قوانین",
             "careers": [
               "مدیریت",
@@ -32209,7 +32209,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "ESFJ": {
             "name": "کنسول",
             "color": "#33691E",
-            "icon": "🤝",
+            "icon": "bi-people",
             "desc": "مراقب اجتماعی با خدمت به دیگران",
             "careers": [
               "آموزش",
@@ -32222,7 +32222,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "ISTP": {
             "name": "مجازی‌ساز",
             "color": "#004D40",
-            "icon": "🔧",
+            "icon": "bi-tools",
             "desc": "استاد عملی با مهارت‌های فنی",
             "careers": [
               "مهندسی مکانیک",
@@ -32235,7 +32235,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "ISFP": {
             "name": "ماجراجو",
             "color": "#558B2F",
-            "icon": "🎨",
+            "icon": "bi-palette",
             "desc": "هنرمند آرام با حس زیبایی‌شناسی",
             "careers": [
               "هنرهای تجسمی",
@@ -32248,7 +32248,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "ESTP": {
             "name": "کارآفرین",
             "color": "#E65100",
-            "icon": "⚡",
+            "icon": "bi-lightning-charge-fill",
             "desc": "عملگرا با انرژی بالا و ریسک‌پذیری",
             "careers": [
               "کارآفرینی",
@@ -32261,7 +32261,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           "ESFP": {
             "name": "سرگرم‌کننده",
             "color": "#AD1457",
-            "icon": "🎭",
+            "icon": "bi-mask",
             "desc": "خودانگیخته با حضور اجتماعی قوی",
             "careers": [
               "هنرهای نمایشی",
@@ -32275,7 +32275,7 @@ export const ASSESSMENT_CATALOG: any[] = [
         "GARDNER_INFO": {
           "زبانی": {
             "name": "هوش زبانی-کلامی",
-            "icon": "📝",
+            "icon": "bi-journal-text",
             "color": "#1565C0",
             "careers": [
               "نویسندگی",
@@ -32289,7 +32289,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           },
           "منطقی": {
             "name": "هوش منطقی-ریاضی",
-            "icon": "🔢",
+            "icon": "bi-calculator",
             "color": "#6A1B9A",
             "careers": [
               "ریاضیات",
@@ -32303,7 +32303,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           },
           "فضایی": {
             "name": "هوش فضایی-بصری",
-            "icon": "🎨",
+            "icon": "bi-palette",
             "color": "#E65100",
             "careers": [
               "معماری",
@@ -32316,7 +32316,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           },
           "موسیقی": {
             "name": "هوش موسیقیایی",
-            "icon": "🎵",
+            "icon": "bi-music-note-beamed",
             "color": "#1B5E20",
             "careers": [
               "موسیقی",
@@ -32328,7 +32328,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           },
           "جسمانی": {
             "name": "هوش جسمانی-حرکتی",
-            "icon": "⚽",
+            "icon": "bi-dribbble",
             "color": "#BF360C",
             "careers": [
               "ورزش حرفه‌ای",
@@ -32341,7 +32341,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           },
           "میان‌فردی": {
             "name": "هوش میان‌فردی",
-            "icon": "🤝",
+            "icon": "bi-people",
             "color": "#004D40",
             "careers": [
               "مشاوره",
@@ -32355,7 +32355,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           },
           "درون‌فردی": {
             "name": "هوش درون‌فردی",
-            "icon": "🧘",
+            "icon": "bi-peace",
             "color": "#4A148C",
             "careers": [
               "روانشناسی",
@@ -32368,7 +32368,7 @@ export const ASSESSMENT_CATALOG: any[] = [
           },
           "طبیعت‌گرا": {
             "name": "هوش طبیعت‌گرا",
-            "icon": "🌿",
+            "icon": "bi-tree",
             "color": "#33691E",
             "careers": [
               "زیست‌شناسی",
@@ -33085,7 +33085,7 @@ export const ASSESSMENT_CATALOG: any[] = [
       "ageLabel_fa": "۱۰ تا ۲۰ سال (مدارس)",
       "ageLabel_en": "Ages 10–20 (Schools)",
       "durationMin": 18,
-      "icon": "🌱",
+      "icon": "bi-flower1",
       "accent": "#1a7a2e",
       "scoringMode": "royesh_omid",
       "pageSize": 10,
@@ -35962,7 +35962,7 @@ export const ASSESSMENT_CATALOG: any[] = [
       "ageLabel_fa": "زوجین و پیش از ازدواج",
       "ageLabel_en": "Couples & Premarital",
       "durationMin": 7,
-      "icon": "💑",
+      "icon": "bi-heart-pulse",
       "accent": "#c9455e",
       "scoringMode": "sahebi_couple",
       "supportsCoupleCode": true,
@@ -36985,7 +36985,7 @@ export const ASSESSMENT_CATALOG: any[] = [
       "ageLabel_fa": "کودکان (همراه آزمونگر)",
       "ageLabel_en": "Children (Examiner-assisted)",
       "durationMin": 20,
-      "icon": "🧠",
+      "icon": "bi-cpu",
       "accent": "#2a6f6f",
       "scoringMode": "cognitive_screening",
       "pageSize": 10,
@@ -37007,7 +37007,7 @@ export const ASSESSMENT_CATALOG: any[] = [
         {
           "key": "verbal",
           "name": "استدلال کلامی و دانش واژگانی",
-          "icon": "🗣️",
+          "icon": "bi-chat-dots",
           "mode": "examiner",
           "instructions": "این بخش توسط آزمونگر اجرا می‌شود. هر سؤال را شفاهی از کودک بپرسید و پاسخ را بر اساس کیفیت پاسخ نمره‌گذاری کنید (۰ = نادرست، ۱ = نسبتاً درست، ۲ = کاملاً درست).",
           "color": "#2a6f6f",
@@ -37054,7 +37054,7 @@ export const ASSESSMENT_CATALOG: any[] = [
         {
           "key": "working_memory",
           "name": "حافظه فعال (فراخوانی ارقام)",
-          "icon": "🧠",
+          "icon": "bi-cpu",
           "mode": "span",
           "instructions": "ارقام زیر را با فاصله یک ثانیه، شمرده و با صدای واضح برای کودک بخوانید (یا از حافظه بگویید) سپس بخواهید آن را تکرار کند. بالاترین طولی که کودک صحیح تکرار کرد را ثبت کنید.",
           "color": "#1b5e8a",
@@ -37101,7 +37101,7 @@ export const ASSESSMENT_CATALOG: any[] = [
         {
           "key": "processing_speed",
           "name": "سرعت پردازش (تطبیق نمادها)",
-          "icon": "⚡",
+          "icon": "bi-lightning-charge-fill",
           "mode": "game",
           "instructions": "کودک باید در مدت ۶۰ ثانیه، نمادهای مشابه با نماد هدف بالای صفحه را در شبکه پیدا کرده و لمس کند. تعداد پاسخ صحیح و اشتباه ثبت می‌شود.",
           "color": "#e6a54a",
@@ -37148,7 +37148,7 @@ export const ASSESSMENT_CATALOG: any[] = [
         {
           "key": "visual_reasoning",
           "name": "استدلال دیداری-فضایی (تکمیل الگو)",
-          "icon": "🔷",
+          "icon": "bi-diamond-fill",
           "mode": "matrix",
           "instructions": "در هر آیتم، الگوی سه‌خانه‌ای را مشاهده کرده و گزینه‌ای که الگو را کامل می‌کند انتخاب کنید.",
           "color": "#7d5ba6",
@@ -37195,7 +37195,7 @@ export const ASSESSMENT_CATALOG: any[] = [
         {
           "key": "attention",
           "name": "توجه و تمرکز پایدار",
-          "icon": "🎯",
+          "icon": "bi-bullseye",
           "mode": "rawentry",
           "instructions": "یک برگه حذف علامت (کنسلیشن) کاغذی حاوی ۲۰ هدف را در مدت ۲ دقیقه به کودک بدهید یا به‌صورت شفاهی یک فهرست ۲۰تایی از اعداد/کلمات را بخوانید و از او بخواهید هر بار که هدف مشخص‌شده را شنید علامت بزند. نتایج را زیر ثبت کنید.",
           "color": "#c0392b",
@@ -37242,7 +37242,7 @@ export const ASSESSMENT_CATALOG: any[] = [
         {
           "key": "executive",
           "name": "کارکرد اجرایی (برنامه‌ریزی و توالی)",
-          "icon": "🧩",
+          "icon": "bi-puzzle",
           "mode": "mcq",
           "instructions": "",
           "color": "#2e8b57",
@@ -37289,7 +37289,7 @@ export const ASSESSMENT_CATALOG: any[] = [
         {
           "key": "general_knowledge",
           "name": "دانش عمومی و درک محیط",
-          "icon": "🌍",
+          "icon": "bi-globe2",
           "mode": "mcq",
           "instructions": "",
           "color": "#d68910",
@@ -37599,14 +37599,14 @@ export const ASSESSMENT_CATALOG: any[] = [
           "maxVal": 24,
           "durationSec": 60,
           "symbols": [
-            "★",
-            "●",
-            "▲",
-            "■",
-            "◆",
-            "♥",
-            "♣",
-            "☀"
+            "bi-star-fill",
+            "bi-clipboard2-pulse",
+            "bi-clipboard2-pulse",
+            "bi-clipboard2-pulse",
+            "bi-clipboard2-pulse",
+            "bi-heart-fill",
+            "bi-suit-club-fill",
+            "bi-sun-fill"
           ],
           "text_fa": "بازی ۶۰ ثانیه‌ای تطبیق نمادها (سرعت پردازش)",
           "options": [

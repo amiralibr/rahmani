@@ -2356,3 +2356,5 @@ main#main {
 .saba-assess-submit-bar{display:grid;gap:12px;margin-top:18px;padding:18px;border-radius:16px;background:#f5f9fc;border:1px solid rgba(27,94,138,.18)}
 .saba-assess-status-note{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font-weight:600;color:#0D3A5C}
 .saba-jump-missing{background:#fff;border:1px solid #d94136;color:#b42318;border-radius:999px;padding:5px 12px;font:inherit;font-size:.85rem;font-weight:600;cursor:pointer}
+
+[hidden]{display:none!important}

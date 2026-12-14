@@ -316,7 +316,7 @@ export default function ManagerDesk({en,role,refundApprover,busy,run,request,ope
    {navTabs.map(([key,label])=><button key={key} type="button" className="mgr-pill" aria-pressed={sectionTab===key} onClick={()=>setSectionTab(key)}>{label}</button>)}
   </nav>
 
-  <div className="sp-section-stack" hidden={!show('overview')}>
+  <div className="sp-section-stack" hidden={!show('overview')} style={show('overview')?undefined:{display:"none"}}>
    <section className="sp-card">
     <div className="sp-card-head">
      <div><h3>{t('نمای کلی عملیات کلینیک','Clinic operations overview')}</h3><p>{t('آمار زندهٔ عملیاتی؛ بدون دادهٔ بالینی و بدون جابه‌جایی وجه.','Live operational totals; no clinical data or money movement.')}</p></div>
@@ -332,33 +332,33 @@ export default function ManagerDesk({en,role,refundApprover,busy,run,request,ope
    <AuditLogViewer en={en} busy={busy} run={run} request={request}/>
   </div>
 
-  {operationsSlot&&<div className="sp-section-stack" hidden={!show('operations')}>{operationsSlot}</div>}
+  {operationsSlot&&<div className="sp-section-stack" hidden={!show('operations')} style={show('operations')?undefined:{display:"none"}}>{operationsSlot}</div>}
 
-  <div className="sp-section-stack" hidden={!show('clients')}>
+  <div className="sp-section-stack" hidden={!show('clients')} style={show('clients')?undefined:{display:"none"}}>
    <SupportQueue en={en} request={request} busy={busy}/>
    <ClientDirectoryManager en={en} busy={busy} run={run} request={request}/>
    <ClientConsentHistory en={en} request={request} run={run}/>
    <SpecialistApplicationsAdmin en={en} role={role} request={request} run={run} busy={busy}/>
   </div>
 
-  <div className="sp-section-stack" hidden={!show('cms')}>
+  <div className="sp-section-stack" hidden={!show('cms')} style={show('cms')?undefined:{display:"none"}}>
    <CmsManager en={en} request={request} run={run} busy={busy}/>
    <details className="desk-item" onToggle={e=>{if(e.currentTarget.open)void run(load)}}><summary>{t('بازبینی مقالات ارسالی مجله','Journal review queue')}</summary><p>{t('انتشار فقط پس از تأیید شما؛ ایمیل نویسنده عمومی نمی‌شود.','Nothing is published before your decision; author email is never public.')}</p>{subs.map(s=><article key={s.id} className="desk-item"><strong>{s.title}</strong><p><bdi>{s.author}</bdi> · <bdi>{s.email}</bdi></p><p>{s.abstract}</p><button type="button" className="outline" disabled={busy} onClick={()=>void run(async()=>{await openBody(s.id)})}>{read[s.id]?t('متن کامل دیده شد','Full text loaded'):t('خواندن متن کامل','Read full text')}</button>{read[s.id]&&read[s.id].split(/\n+/).map((p,i)=><p key={i}>{p}</p>)}<div className="actions"><button type="button" className="solid" disabled={busy} onClick={()=>{if(window.confirm(t('این مقاله منتشر شود؟','Publish this article?')))void run(async()=>{await request('/api/v1/journal/submissions/'+s.id,{method:'PATCH',body:JSON.stringify({status:'accepted'})});await load()})}}>{t('پذیرش و انتشار','Accept and publish')}</button><button type="button" className="outline" disabled={busy} onClick={()=>{if(window.confirm(t('این مقاله رد شود؟','Reject this article?')))void run(async()=>{await request('/api/v1/journal/submissions/'+s.id,{method:'PATCH',body:JSON.stringify({status:'rejected'})});await load()})}}>{t('رد کردن','Reject')}</button></div></article>)}{!subs.length&&!busy&&<p>{t('متنی در انتظار بررسی نیست.','No pending submissions.')}</p>}</details>
   </div>
 
-  <div className="sp-section-stack" hidden={!show('academy')}>
+  <div className="sp-section-stack" hidden={!show('academy')} style={show('academy')?undefined:{display:"none"}}>
    <PublishCohort en={en} request={request} run={run} busy={busy} managerMode={true}/>
    <AcademyManager en={en} request={request} busy={busy}/>
    <AcademyAssignmentsStaff en={en} busy={busy} run={run} request={request}/>
    <AcademyEnhancedStaff en={en} busy={busy} run={run} request={request}/>
   </div>
 
-  <div className="sp-section-stack" hidden={!show('assessments')}>
+  <div className="sp-section-stack" hidden={!show('assessments')} style={show('assessments')?undefined:{display:"none"}}>
    <AssessmentsAdmin en={en} request={request} run={run} busy={busy}/>
    <ClinicalAssessmentsDesk en={en} isManager={true} busy={busy} run={run} request={request}/>
   </div>
 
-  <div className="sp-section-stack" hidden={!show('finance')}>
+  <div className="sp-section-stack" hidden={!show('finance')} style={show('finance')?undefined:{display:"none"}}>
    <FinanceAdvancedDesk en={en} role={role} refundApprover={refundApprover} request={request} run={run} busy={busy}/>
   </div>
  </div>;

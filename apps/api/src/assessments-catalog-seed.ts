@@ -33,3 +33,16 @@ export class AssessmentCatalogSeed1795046400050 implements MigrationInterface {
     }
   }
 }
+
+export class BootstrapIconsCleanup1795046400053 implements MigrationInterface {
+  async up(q: QueryRunner) {
+    for (const item of ASSESSMENT_CATALOG) {
+      await q.query(
+        `UPDATE psych_tests SET schema_json = $2::jsonb, updated_at = now() WHERE slug = $1`,
+        [item.slug, JSON.stringify(item.schema_json)]
+      );
+    }
+      await q.query(`UPDATE psych_tests SET schema_json = jsonb_set(schema_json, \'{icon}\', \'"bi-clipboard2-heart"\'::jsonb, true), updated_at = now() WHERE slug = \'child-emotional-behavioral-assessment\'`);
+  }
+  async down() {}
+}
