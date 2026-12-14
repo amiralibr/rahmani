@@ -239,6 +239,8 @@ export default function Assessments({ en = false }: { en?: boolean }) {
   const [pageIdx, setPageIdx] = useState(0);
   const [result, setResult] = useState<any>(null);
   const [submissionId, setSubmissionId] = useState<string | null>(null);
+  const [paymentId, setPaymentId] = useState<string | null>(null);
+  const [paying, setPaying] = useState(false);
   const [filter, setFilter] = useState('all');
   const [catFilter, setCatFilter] = useState('all');
   const [message, setMessage] = useState('');
@@ -276,7 +278,32 @@ export default function Assessments({ en = false }: { en?: boolean }) {
     };
   }, [en, retry]);
 
-  const open = async (x: Test, presetGroup?: any) => {
+  useEffect(() => {
+    if (typeof window === 'undefined' || !tests.length || item) return;
+    const sp = new URLSearchParams(window.location.search);
+    const qCode = sp.get('code');
+    const qSlug = sp.get('slug');
+    const qPay = sp.get('payment_id');
+    const qPaid = sp.get('paid');
+    if (qPaid === '0') setMessage(t('پرداخت آنلاین تکمیل نشد. می‌توانید دوباره تلاش کنید یا با کد گروهی وارد شوید.', 'Online payment was not completed. Please try again or use a group code.'));
+    if (qCode) {
+      setCode(qCode);
+      void fetch('/api/v1/assessments/groups/lookup?code=' + encodeURIComponent(qCode))
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!data) return;
+          const found = tests.find((x) => x.id === data.test_id) || ({ id: data.test_id, slug: data.slug, title_fa: data.title_fa, title_en: data.title_en, description_fa: '', description_en: '', is_paid: false, price_irr: 0 } as Test);
+          void open(found, data);
+        });
+      return;
+    }
+    if (qSlug) {
+      const found = tests.find((x) => x.slug === qSlug);
+      if (found) void open(found, undefined, qPay || undefined);
+    }
+  }, [tests]);
+
+  const open = async (x: Test, presetGroup?: any, presetPaymentId?: string) => {
     setMessage('');
     const r = await fetch('/api/v1/assessments/' + x.slug, { cache: 'no-store' });
     if (!r.ok) {
@@ -287,8 +314,17 @@ export default function Assessments({ en = false }: { en?: boolean }) {
     const flat = flatten(a.schema_json);
     const defaultForm = flat?.forms?.[0]?.key || 'parent';
     const defaultAge = flat?.ageGroups?.[0]?.key || '1';
+    let resolvedPay: string | null = presetPaymentId || null;
+    if (a.is_paid && !presetGroup?.is_paid_by_org && !resolvedPay) {
+      const pr = await fetch('/api/v1/assessments/' + x.slug + '/my-payment', { credentials: 'include', cache: 'no-store' }).catch(() => null);
+      if (pr && pr.ok) {
+        const pd = await pr.json().catch(() => null);
+        if (pd?.payment_id) resolvedPay = pd.payment_id;
+      }
+    }
     setItem(a);
     setGroup(presetGroup || null);
+    setPaymentId(resolvedPay);
     setForm(defaultForm);
     setAge(defaultAge);
     setPageIdx(0);
@@ -300,6 +336,36 @@ export default function Assessments({ en = false }: { en?: boolean }) {
     setMessage('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  async function startCheckout() {
+    if (!item) return;
+    setPaying(true);
+    setMessage('');
+    try {
+      const r = await fetch('/api/v1/assessments/' + item.slug + '/checkout', { method: 'POST', credentials: 'include' });
+      const data = await r.json().catch(() => ({}));
+      if (r.status === 401) {
+        setMessage(t('برای پرداخت آنلاین، ابتدا از منوی بالای سایت وارد «حساب کاربری» خود شوید و سپس همین صفحه را باز کنید.', 'Please sign in to your Client Account first to pay online.'));
+        return;
+      }
+      if (!r.ok) {
+        setMessage(data.message || t('درگاه پرداخت آنلاین هنوز فعال نشده است. می‌توانید با کد گروهی وارد شوید.', 'Online payment gateway is not enabled yet. You can enter via a group code.'));
+        return;
+      }
+      if (data.url) {
+        window.location.href = data.url;
+        return;
+      }
+      if (data.payment_id) {
+        setPaymentId(data.payment_id);
+        setMessage(t('پرداخت تأیید شد. اکنون می‌توانید آزمون را تکمیل و ثبت کنید.', 'Payment verified. You can now submit the assessment.'));
+      }
+    } catch {
+      setMessage(t('خطا در اتصال به درگاه پرداخت.', 'Error connecting to payment gateway.'));
+    } finally {
+      setPaying(false);
+    }
+  }
 
   const schema = useMemo(() => flatten(item?.schema_json), [item]);
   const questions = useMemo(
@@ -386,12 +452,14 @@ export default function Assessments({ en = false }: { en?: boolean }) {
     try {
       const r = await fetch('/api/v1/assessments/' + item?.slug + '/submit', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           formType: form,
           ageGroup: age,
           answers,
           groupCode: group ? code : undefined,
+          paymentId: paymentId || undefined,
           respondentMeta: {
             ...meta,
             age: meta.age ? toLatinDigits(String(meta.age)) : undefined,
@@ -613,8 +681,35 @@ export default function Assessments({ en = false }: { en?: boolean }) {
                 age={age}
                 en={en}
                 submissionId={submissionId || undefined}
+                paymentId={paymentId || undefined}
               />
             ) : (
+              <>
+              {item.is_paid && !group?.is_paid_by_org && !paymentId && (
+                <div className="saba-guide-banner" style={{ borderInlineStartColor: '#C8860A', background: '#fffaf0' }}>
+                  <strong>💳 {t('آزمون غیررایگان — پرداخت آنلاین از طریق زرین‌پال', 'Paid Assessment — Online Payment')}</strong>
+                  <p>
+                    {t(
+                      `هزینه این آزمون ${Number(item.price_irr || 0).toLocaleString('fa-IR')} ریال (${Math.round(Number(item.price_irr || 0) / 10).toLocaleString('fa-IR')} تومان) است. برای ثبت و دریافت گزارش PDF، ابتدا پرداخت آنلاین را تکمیل کنید یا از صفحه قبل با کد گروهی وارد شوید.`,
+                      `This assessment costs ${Number(item.price_irr || 0).toLocaleString()} IRR. Complete online payment first or join via a group access code.`
+                    )}
+                  </p>
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
+                    <button type="button" className="solid" disabled={paying} onClick={startCheckout}>
+                      {paying ? t('در حال انتقال به درگاه زرین‌پال…', 'Redirecting to payment gateway…') : t('پرداخت آنلاین و فعال‌سازی آزمون', 'Pay online & unlock assessment')}
+                    </button>
+                    <a className="outline" href={(en ? '/en' : '') + '/account/'}>
+                      {t('ورود به حساب کاربری', 'Client login')}
+                    </a>
+                  </div>
+                </div>
+              )}
+              {item.is_paid && paymentId && (
+                <div className="saba-guide-banner" style={{ borderInlineStartColor: '#27A96C', background: '#eefaf3' }}>
+                  <strong>✅ {t('پرداخت شما تأیید شده است', 'Payment verified')}</strong>
+                  <p>{t('پس از پاسخ‌دهی کامل به سؤالات، گزارش تحلیلی و فایل PDF رسمی برای شما صادر و ایمیل خواهد شد.', 'Complete the items below to generate and email your official PDF report.')}</p>
+                </div>
+              )}
               <form className="assessment-form saba-assess-form" onSubmit={submit} noValidate>
                 <div className="saba-selectors-grid">
                   {(schema?.forms?.length || 0) > 1 && (
@@ -698,6 +793,16 @@ export default function Assessments({ en = false }: { en?: boolean }) {
                       value={meta.respondent_name || ''}
                       onChange={(e) => setMeta({ ...meta, respondent_name: e.target.value })}
                       required
+                    />
+                  </label>
+                  <label>
+                    {t('ایمیل جهت ارسال فایل PDF گزارش (اختیاری)', 'Email to receive PDF report (optional)')}
+                    <input
+                      type="email"
+                      dir="ltr"
+                      value={meta.email || ''}
+                      onChange={(e) => setMeta({ ...meta, email: e.target.value })}
+                      placeholder="name@example.com"
                     />
                   </label>
                   {schema?.supportsCoupleCode && (
@@ -901,6 +1006,7 @@ export default function Assessments({ en = false }: { en?: boolean }) {
                   </button>
                 </div>
               </form>
+              </>
             )}
           </>
         )}

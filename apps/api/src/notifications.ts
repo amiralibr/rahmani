@@ -102,12 +102,19 @@ function encodeMimeHeader(s: string): string {
     : clean;
 }
 
+export type EmailAttachment = { filename: string; content: Buffer; contentType?: string };
+
 function wrapBase64(s: string): string {
   const b64 = Buffer.from(s, 'utf8').toString('base64');
   return (b64.match(/.{1,76}/g) || ['']).join('\r\n');
 }
 
-async function sendSmtpEmail(to: string, subject: string, text: string, html?: string) {
+function wrapBase64Buf(buf: Buffer): string {
+  const b64 = buf.toString('base64');
+  return (b64.match(/.{1,76}/g) || ['']).join('\r\n');
+}
+
+async function sendSmtpEmail(to: string, subject: string, text: string, html?: string, attachments?: EmailAttachment[]) {
   const host = process.env.SMTP_HOST;
   const port = Number(process.env.SMTP_PORT || 465);
   const user = process.env.SMTP_USER || '';
@@ -123,7 +130,8 @@ async function sendSmtpEmail(to: string, subject: string, text: string, html?: s
   const toAddr = safeAddr(to);
   const replyTo = safeAddr(process.env.ADMIN_NOTIFY_EMAIL || 'info@saba-aramesh.ir');
   const fromDisplay = encodeMimeHeader('مؤسسه آرامش بادصبا');
-  const boundary = `----=_Saba_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+  const altBoundary = `----=_SabaAlt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+  const mixBoundary = `----=_SabaMix_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
   const finalHtml =
     html ||
     renderBrandEmailHtml({
@@ -131,34 +139,60 @@ async function sendSmtpEmail(to: string, subject: string, text: string, html?: s
       intro: text,
       locale: 'fa',
     });
-
-  const msg = [
+  const validAtts = (attachments || []).filter((a) => a && Buffer.isBuffer(a.content) && a.content.length > 0);
+  const headers = [
     `From: ${fromDisplay} <${fromAddr}>`,
     `Reply-To: <${replyTo}>`,
     `To: <${toAddr}>`,
     `Subject: ${encodeMimeHeader(subject)}`,
     `Date: ${new Date().toUTCString()}`,
     'MIME-Version: 1.0',
-    `Content-Type: multipart/alternative; boundary="${boundary}"`,
-    '',
-    `--${boundary}`,
+  ];
+  const altLines = [
+    `--${altBoundary}`,
     'Content-Type: text/plain; charset=UTF-8',
     'Content-Transfer-Encoding: base64',
     '',
     wrapBase64(text),
-    `--${boundary}`,
+    `--${altBoundary}`,
     'Content-Type: text/html; charset=UTF-8',
     'Content-Transfer-Encoding: base64',
     '',
     wrapBase64(finalHtml),
-    `--${boundary}--`,
-    '.',
-  ].join('\r\n');
+    `--${altBoundary}--`,
+  ];
+  let msg: string;
+  if (!validAtts.length) {
+    msg = [...headers, `Content-Type: multipart/alternative; boundary="${altBoundary}"`, '', ...altLines, '.'].join('\r\n');
+  } else {
+    const parts: string[] = [
+      ...headers,
+      `Content-Type: multipart/mixed; boundary="${mixBoundary}"`,
+      '',
+      `--${mixBoundary}`,
+      `Content-Type: multipart/alternative; boundary="${altBoundary}"`,
+      '',
+      ...altLines,
+    ];
+    for (const att of validAtts) {
+      const safeName = String(att.filename || 'report.pdf').replace(/["\r\n\\/]/g, '_');
+      parts.push(
+        `--${mixBoundary}`,
+        `Content-Type: ${att.contentType || 'application/pdf'}; name="${safeName}"`,
+        `Content-Disposition: attachment; filename="${safeName}"`,
+        'Content-Transfer-Encoding: base64',
+        '',
+        wrapBase64Buf(att.content)
+      );
+    }
+    parts.push(`--${mixBoundary}--`, '.');
+    msg = parts.join('\r\n');
+  }
 
   await new Promise<void>((resolve, reject) => {
     const sock: net.Socket = useTls
-      ? tls.connect({ host, port, servername: host, timeout: 10000 })
-      : net.createConnection({ host, port, timeout: 10000 });
+      ? tls.connect({ host, port, servername: host, timeout: 25000 })
+      : net.createConnection({ host, port, timeout: 25000 });
     let buf = '';
     let step = 0;
     const ehloHost = (process.env.PUBLIC_ORIGIN || 'saba-aramesh.ir').replace(/^https?:\/\//, '').split('/')[0];
@@ -260,7 +294,8 @@ export class EnvNotificationProvider implements NotificationProvider {
       const html = d.html
         ? String(d.html)
         : renderBrandEmailHtml({ title, intro: intro || bodyText, code, rows, ctaUrl, ctaLabel, note, locale });
-      return sendSmtpEmail(m.to, subject, bodyText, html);
+      const atts = Array.isArray(d.attachments) ? (d.attachments as EmailAttachment[]) : undefined;
+      return sendSmtpEmail(m.to, subject, bodyText, html, atts);
     }
     const endpoint = process.env.NOTIFICATION_API_URL;
     const token = process.env.NOTIFICATION_API_TOKEN;

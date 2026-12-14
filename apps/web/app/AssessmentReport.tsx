@@ -10,6 +10,7 @@ type Props = {
   en?: boolean;
   createdAt?: string;
   submissionId?: string;
+  paymentId?: string;
 };
 
 export function RadarChart({
@@ -113,7 +114,7 @@ export function RadarChart({
   );
 }
 
-export default function AssessmentReport({ schema, result, meta = {}, form, age, en = false, createdAt, submissionId }: Props) {
+export default function AssessmentReport({ schema, result, meta = {}, form, age, en = false, createdAt, submissionId, paymentId }: Props) {
   const t = (fa: string, eng: string) => (en ? eng : fa);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfErr, setPdfErr] = useState('');
@@ -152,7 +153,7 @@ export default function AssessmentReport({ schema, result, meta = {}, form, age,
     setPdfBusy(true);
     setPdfErr('');
     try {
-      const r = await fetch(`/api/v1/assessments/submissions/${encodeURIComponent(submissionId)}/pdf?lang=${en ? 'en' : 'fa'}`, {
+      const r = await fetch(`/api/v1/assessments/submissions/${encodeURIComponent(submissionId)}/pdf?lang=${en ? 'en' : 'fa'}${paymentId ? `&paymentId=${encodeURIComponent(paymentId)}` : ''}`, {
         credentials: 'include',
       });
       if (!r.ok) throw new Error('PDF failed');
