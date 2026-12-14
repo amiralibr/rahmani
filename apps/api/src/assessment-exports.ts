@@ -17,6 +17,8 @@ export async function buildIndividualPdf(row: any, lang: 'fa' | 'en' = 'fa'): Pr
   const schema = row.schema_json || {};
   const subs: any[] = schema.subscales || [];
   const scores: Record<string, any> = row.scores_json || {};
+  const extras: any = scores?.extras || {};
+  const radarItems: any[] = Array.isArray(extras?.domainRadar) && extras.domainRadar.length >= 3 ? extras.domainRadar : subs.slice(0, 11);
   const meta: Record<string, any> = row.respondent_meta || {};
   const total = totalFor({ slug: row.slug }, scores);
   const hp = Number(total?.hp ?? 0);
@@ -43,20 +45,20 @@ export async function buildIndividualPdf(row: any, lang: 'fa' | 'en' = 'fa'): Pr
   const dateStr = when.toLocaleDateString(en ? 'en-GB' : 'fa-IR-u-ca-persian-nu-arabext');
 
   // Build SVG radar chart
-  const n = Math.max(subs.length, 3), cx = 210, cy = 180, rad = 105;
+  const n = Math.max(radarItems.length, 3), cx = 210, cy = 180, rad = 105;
   const pt = (i: number, sc: number) => {
     const a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
     return [cx + Math.cos(a) * rad * sc, cy + Math.sin(a) * rad * sc];
   };
   const rings = [0.25, 0.5, 0.75, 1].map((sc) =>
-    `<polygon points="${subs.map((_: any, i: number) => pt(i, sc).map((v) => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#cbd5d1" stroke-width="1"/>`
+    `<polygon points="${radarItems.map((_: any, i: number) => pt(i, sc).map((v) => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#cbd5d1" stroke-width="1"/>`
   ).join('');
-  const axes = subs.map((_: any, i: number) => {
+  const axes = radarItems.map((_: any, i: number) => {
     const [x, y] = pt(i, 1);
     return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#9aa9a3" stroke-width="1"/>`;
   }).join('');
-  const dataPts = subs.map((s: any, i: number) => {
-    const sc = Number(scores[s.key]?.score ?? scores[s.key] ?? 0);
+  const dataPts = radarItems.map((s: any, i: number) => {
+    const sc = Number(s.score ?? scores[s.key]?.score ?? scores[s.key] ?? 0);
     const mx = Number(s.max || s.maxScore) || 24;
     return { s, p: pt(i, Math.min(1, Math.max(0, sc / mx))) };
   });
@@ -64,7 +66,7 @@ export async function buildIndividualPdf(row: any, lang: 'fa' | 'en' = 'fa'): Pr
   const dots = dataPts.map(({ s, p }) =>
     `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4.5" fill="${escapeHtml(s.color || '#1B5E8A')}" stroke="#fff" stroke-width="2"/>`
   ).join('');
-  const labels = subs.map((s: any, i: number) => {
+  const labels = radarItems.map((s: any, i: number) => {
     const [x, y] = pt(i, 1.24);
     const lbl = en ? (enSubNames[s.key] || s.name || s.key) : (s.name || s.key);
     return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="11" font-weight="700" fill="#0D3A5C">${escapeHtml(lbl)}</text>`;
@@ -139,11 +141,13 @@ export async function buildIndividualPdf(row: any, lang: 'fa' | 'en' = 'fa'): Pr
       <div style="color:#506470">${escapeHtml(formLabel)} · ${escapeHtml(ageLabel)} · ${escapeHtml(dateStr)}</div>
     </div>
     <div class="score-box">
-      <div style="font-size:9.5px;color:#60727d">${en ? 'Wellbeing Score' : 'سلامت هیجانی-رفتاری'}</div>
-      <div class="num">${total?.hp ?? '—'}<span style="font-size:12px;color:#60727d">/100</span></div>
+      <div style="font-size:9.5px;color:#60727d">${escapeHtml(en ? 'Overall Result' : (total?.label_fa || 'نتیجه کلی'))}</div>
+      <div class="num">${escapeHtml(total?.displayValue ?? (total?.hp != null ? `${total.hp}/100` : '—'))}</div>
       <div class="lvl">${escapeHtml(level)}</div>
     </div>
   </div>
+  ${extras?.crisisAlert ? `<div style="background:#fdeaea;border:2px solid #b42318;border-radius:8px;padding:8px 12px;margin-bottom:10px;color:#7a0000;font-weight:700">${escapeHtml(extras.crisisAlert)}</div>` : ''}
+  ${extras?.specialAlert ? `<div style="background:#eaf0f6;border-right:4px solid #1A2D4F;border-radius:8px;padding:8px 12px;margin-bottom:10px;color:#1A2D4F">${escapeHtml(extras.specialAlert)}</div>` : ''}
   <div class="meta">
     <div><small>${en ? 'Child name' : 'نام آزمودنی'}</small><b>${escapeHtml(meta.child_name || meta.name || '—')}</b></div>
     <div><small>${en ? 'Age' : 'سن'}</small><b>${escapeHtml(meta.age || '—')}</b></div>
