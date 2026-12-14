@@ -275,7 +275,7 @@ export function scoreUniversalAssessment(
     }));
     return {
       subscales,
-      total: { hp: 100, level: badgeParts.join(' · ') || (gardnerTop[0] || 'پروفایل کامل'), displayValue: badgeParts[0] || (gardnerTop[0] || '✓'), label_fa: 'کد پروفایل شخصیت و استعداد' },
+      total: { hp: 100, level: badgeParts.join(' · ') || (gardnerTop[0] || 'پروفایل کامل'), displayValue: badgeParts[0] || (gardnerTop[0] || 'تکمیل'), label_fa: 'کد پروفایل شخصیت و استعداد' },
       recommendations,
       extras
     };

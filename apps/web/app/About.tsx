@@ -1,4 +1,5 @@
 'use client';
+import Bi from './Bi';
 import { useState } from 'react';
 import SocialIcon from './SocialIcon';
 import Foot from './Foot';
@@ -166,7 +167,7 @@ export default function About({ en }: { en: boolean }) {
                     setTimeout(() => setCopiedEmail(false), 2200);
                   }}
                 >
-                  {copiedEmail ? t('کپی شد ✓', 'Copied ✓') : t('کپی ایمیل', 'Copy')}
+                  {copiedEmail ? <><Bi name="bi-check2" /> {t('کپی شد', 'Copied')}</> : t('کپی ایمیل', 'Copy')}
                 </button>
               </div>
               <div className="saba-address-mini">

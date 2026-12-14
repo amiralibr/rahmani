@@ -1,4 +1,5 @@
 'use client';
+import Bi from './Bi';
 import {JalaliDateInput} from './JalaliCalendar';
 import {useEffect,useState} from 'react';
 import {fetchCmsList,type CmsEntry} from './cms-client';
@@ -133,7 +134,7 @@ export function AcademyEnhancedStaff({en,busy,run,request}:{en:boolean;busy:bool
        return <div key={q.id} className="desk-item">
         <strong>{qi+1}. {en?(q.prompt_en||q.prompt_fa):q.prompt_fa}</strong> <small>({q.points} {t('امتیاز','pts')})</small>
         {q.type==='mcq'?<p className={isCorrect?'mgr-status-ok':'mgr-status-warn'}>
-         {t('پاسخ هنرجو: ','Student answer: ')}{opts[Number(rawAns)]??String(rawAns??'—')} {isCorrect?t('✓ صحیح','✓ Correct'):t(`✗ نادرست (پاسخ صحیح: ${opts[Number(q.correct_index??0)]||''})`,`✗ Wrong (Correct: ${opts[Number(q.correct_index??0)]||''})`)}
+         {t('پاسخ هنرجو: ','Student answer: ')}{opts[Number(rawAns)]??String(rawAns??'—')} {isCorrect?<><Bi name="bi-check-lg" /> {t('صحیح','Correct')}</>:<><Bi name="bi-x-lg" /> {t(`نادرست (پاسخ صحیح: ${opts[Number(q.correct_index??0)]||''})`,`Wrong (Correct: ${opts[Number(q.correct_index??0)]||''})`)}</>}
         </p>:<p dir="auto">{t('پاسخ تشریحی: ','Essay answer: ')}{String(rawAns||'—')}</p>}
        </div>;
       }):<pre dir="auto" className="pro-code-preview">{JSON.stringify(ansObj,null,2)}</pre>}

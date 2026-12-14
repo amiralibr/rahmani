@@ -1,4 +1,5 @@
 'use client';
+import Bi from './Bi';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import AssessmentReport from './AssessmentReport';
 import SiteHeader from './SiteHeader';
@@ -87,7 +88,7 @@ function SpeedSymbolGame({
   onChange: (v: number) => void;
   en: boolean;
 }) {
-  const symbols: string[] = Array.isArray(q.symbols) && q.symbols.length ? q.symbols : ['★', '●', '▲', '■', '◆', '♥'];
+  const symbols: string[] = Array.isArray(q.symbols) && q.symbols.length ? q.symbols : ['bi-star-fill', 'bi-circle-fill', 'bi-triangle-fill', 'bi-square-fill', 'bi-diamond-fill', 'bi-heart-fill'];
   const duration = Number(q.durationSec || 60);
   const [running, setRunning] = useState(false);
   const [finished, setFinished] = useState(value !== undefined);
@@ -195,7 +196,7 @@ function SpeedSymbolGame({
           <div style={{ textAlign: 'center', marginBottom: 10, fontSize: 15 }}>
             {en ? 'Target symbol:' : 'نماد هدف را لمس کنید:'}{' '}
             <strong style={{ fontSize: 26, background: '#fff', padding: '2px 12px', borderRadius: 8, border: '2px solid #2a6f6f' }}>
-              {symbols[targetIdx]}
+              <Bi name={symbols[targetIdx]} />
             </strong>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 8 }}>
@@ -600,7 +601,7 @@ export default function Assessments({ en = false }: { en?: boolean }) {
                 >
                   <div className="saba-test-card-top">
                     <span className="saba-test-icon" aria-hidden="true">
-                      {x.icon || '📋'}
+                      <Bi name={x.icon || 'bi-clipboard2-pulse'} />
                     </span>
                     <span className={'saba-price-badge' + (x.is_paid ? ' paid' : ' free')}>
                       {x.is_paid
@@ -612,9 +613,9 @@ export default function Assessments({ en = false }: { en?: boolean }) {
                   <p className="saba-test-desc">{en ? x.description_en : x.description_fa}</p>
                   <div className="saba-test-meta">
                     {(x.age_label_fa || x.age_label_en) && (
-                      <span>👤 {en ? x.age_label_en || x.age_label_fa : x.age_label_fa}</span>
+                      <span><Bi name="bi-person" /> {en ? x.age_label_en || x.age_label_fa : x.age_label_fa}</span>
                     )}
-                    <span>⏱ {t(`${x.duration_min || 10} دقیقه`, `~${x.duration_min || 10} min`)}</span>
+                    <span><Bi name="bi-clock" /> {t(`${x.duration_min || 10} دقیقه`, `~${x.duration_min || 10} min`)}</span>
                   </div>
                   <button type="button" className="solid saba-start-btn" onClick={() => open(x)}>
                     {t('شروع آزمون', 'Start assessment')} ←
@@ -687,7 +688,7 @@ export default function Assessments({ en = false }: { en?: boolean }) {
               <>
               {item.is_paid && !group?.is_paid_by_org && !paymentId && (
                 <div className="saba-guide-banner" style={{ borderInlineStartColor: '#C8860A', background: '#fffaf0' }}>
-                  <strong>💳 {t('آزمون غیررایگان — پرداخت آنلاین از طریق زرین‌پال', 'Paid Assessment — Online Payment')}</strong>
+                  <strong><Bi name="bi-credit-card" /> {t('آزمون غیررایگان — پرداخت آنلاین از طریق زرین‌پال', 'Paid Assessment — Online Payment')}</strong>
                   <p>
                     {t(
                       `هزینه این آزمون ${Number(item.price_irr || 0).toLocaleString('fa-IR')} ریال (${Math.round(Number(item.price_irr || 0) / 10).toLocaleString('fa-IR')} تومان) است. برای ثبت و دریافت گزارش PDF، ابتدا پرداخت آنلاین را تکمیل کنید یا از صفحه قبل با کد گروهی وارد شوید.`,
@@ -706,7 +707,7 @@ export default function Assessments({ en = false }: { en?: boolean }) {
               )}
               {item.is_paid && paymentId && (
                 <div className="saba-guide-banner" style={{ borderInlineStartColor: '#27A96C', background: '#eefaf3' }}>
-                  <strong>✅ {t('پرداخت شما تأیید شده است', 'Payment verified')}</strong>
+                  <strong><Bi name="bi-check-circle-fill" /> {t('پرداخت شما تأیید شده است', 'Payment verified')}</strong>
                   <p>{t('پس از پاسخ‌دهی کامل به سؤالات، گزارش تحلیلی و فایل PDF رسمی برای شما صادر و ایمیل خواهد شد.', 'Complete the items below to generate and email your official PDF report.')}</p>
                 </div>
               )}
@@ -847,12 +848,12 @@ export default function Assessments({ en = false }: { en?: boolean }) {
                     <details className="desk-item saba-subscale-box" key={s.key} open>
                       <summary className="saba-subscale-summary">
                         <span>
-                          {s.icon ? `${s.icon} ` : ''}
+                          {s.icon ? <><Bi name={s.icon} /> </> : null}
                           {s.name}
                         </span>
                         <small className={subDone === subAll.length ? 'ok' : ''}>
                           {subDone}/{subAll.length}
-                          {subDone === subAll.length ? ' ✓' : ''}
+                          {subDone === subAll.length ? <> <Bi name="bi-check2" /></> : null}
                         </small>
                       </summary>
                       {subPaged.map((q: any) => {

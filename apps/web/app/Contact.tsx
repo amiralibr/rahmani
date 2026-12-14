@@ -1,4 +1,5 @@
 'use client';
+import Bi from './Bi';
 import SocialIcon from './SocialIcon';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import './contact.css';
@@ -82,7 +83,7 @@ export default function Contact({en}:{en:boolean}) {
          <a dir="ltr" href={'mailto:'+email} className="saba-email-addr">{email}</a>
         </div>
        </div>
-       <button type="button" className="saba-copy-btn" onClick={()=>{navigator.clipboard?.writeText(email).catch(()=>{});setCopiedEmail(true);setTimeout(()=>setCopiedEmail(false),2200)}}>{copiedEmail?t('کپی شد ✓','Copied ✓'):t('کپی','Copy')}</button>
+       <button type="button" className="saba-copy-btn" onClick={()=>{navigator.clipboard?.writeText(email).catch(()=>{});setCopiedEmail(true);setTimeout(()=>setCopiedEmail(false),2200)}}>{copiedEmail?<><Bi name="bi-check2" /> {t('کپی شد','Copied')}</>:t('کپی','Copy')}</button>
       </div>
 
       <div className="saba-address-mini">

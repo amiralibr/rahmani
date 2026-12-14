@@ -1,4 +1,5 @@
 'use client';
+import Bi from './Bi';
 import {formatJalaliFromIsoDate} from './jalali';
 import {JalaliDateInput} from './JalaliCalendar';
 import {useState} from 'react';
@@ -219,7 +220,7 @@ export default function FinanceAdvancedDesk({en,role,refundApprover=false,busy,r
       {instRows.length>2&&<button type="button" className="outline" onClick={()=>setInstRows(rs=>rs.filter((_,k)=>k!==idx))}>{t('حذف','Remove')}</button>}
      </div>)}
      <p className={instDiff===0?'mgr-status-ok':'mgr-status-warn'}>
-      {t('جمع اقساط: ','Sum: ')}{num(instSum)} {t('ریال','IRR')} — {instDiff===0?t('دقیقاً مطابق با مبلغ کل ✓','Matches total ✓'):t(`اختلاف با مبلغ کل: ${num(instDiff)} ریال`,`Difference: ${num(instDiff)} IRR`)}
+      {t('جمع اقساط: ','Sum: ')}{num(instSum)} {t('ریال','IRR')} — {instDiff===0?<><Bi name="bi-check-lg" /> {t('دقیقاً مطابق با مبلغ کل','Matches total')}</>:t(`اختلاف با مبلغ کل: ${num(instDiff)} ریال`,`Difference: ${num(instDiff)} IRR`)}
      </p>
     </div>
     <button disabled={busy||instDiff!==0} className="solid">{t('ثبت طرح اقساط','Create installment plan')}</button>

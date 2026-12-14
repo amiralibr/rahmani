@@ -1,4 +1,5 @@
 'use client';
+import Bi from './Bi';
 import React, { useState } from 'react';
 
 type Props = {
@@ -111,7 +112,7 @@ export default function TherapyProtocolsDesk({ en, busy, run, request }: Props) 
                     setSavedMsg('');
                   }}
                 >
-                  {p.icon} {p.id} · {p.sessions} {t('جلسه', 'sessions')}
+                  <Bi name={p.icon} /> {p.id} · {p.sessions} {t('جلسه', 'sessions')}
                 </button>
               );
             })}
@@ -130,7 +131,7 @@ export default function TherapyProtocolsDesk({ en, busy, run, request }: Props) 
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
                 <strong style={{ fontSize: '1.05rem', color: '#0d3a5c' }}>
-                  {activeProto.icon} {activeProto.name} ({activeProto.en})
+                  <Bi name={activeProto.icon} /> {activeProto.name} ({activeProto.en})
                 </strong>
                 <span className="saba-ver-pill">
                   {activeProto.sessions} {t('جلسه', 'sessions')} · {activeProto.dur}

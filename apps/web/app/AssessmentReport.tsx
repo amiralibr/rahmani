@@ -1,4 +1,5 @@
 'use client';
+import Bi from './Bi';
 import React, { useState } from 'react';
 
 type Props = {
@@ -212,14 +213,14 @@ export default function AssessmentReport({ schema, result, meta = {}, form, age,
 
       {extras?.crisisAlert && (
         <div className="saba-crisis-banner" role="alert">
-          <strong>⚠️ {t('هشدار بالینی فوری', 'Urgent Clinical Alert')}</strong>
+          <strong><Bi name="bi-exclamation-triangle-fill" /> {t('هشدار بالینی فوری', 'Urgent Clinical Alert')}</strong>
           <p>{extras.crisisAlert}</p>
         </div>
       )}
 
       {extras?.specialAlert && (
         <div className="saba-special-alert" role="note">
-          <strong>🩺 {t('نکته افتراقی بالینی', 'Clinical Differential Note')}</strong>
+          <strong><Bi name="bi-clipboard2-pulse" /> {t('نکته افتراقی بالینی', 'Clinical Differential Note')}</strong>
           <p>{extras.specialAlert}</p>
         </div>
       )}
@@ -263,7 +264,7 @@ export default function AssessmentReport({ schema, result, meta = {}, form, age,
       {/* Special summary blocks for Couple, Talent Battery, Royesh Omid */}
       {extras?.couple && (
         <div className="saba-special-box">
-          <h3>💑 {t('نتیجه تطبیق زوجین', 'Couple Compatibility Summary')}</h3>
+          <h3><Bi name="bi-heart-pulse" /> {t('نتیجه تطبیق زوجین', 'Couple Compatibility Summary')}</h3>
           <p>
             {t('درصد سازگاری با', 'Compatibility with')} <strong>{extras.couple.partnerName}</strong>:{' '}
             <strong style={{ color: '#c9455e' }}>{extras.couple.overallCompat}٪</strong> ({extras.couple.compatLabel})
@@ -282,14 +283,14 @@ export default function AssessmentReport({ schema, result, meta = {}, form, age,
 
       {extras?.mbti && (
         <div className="saba-special-box">
-          <h3>🧠 {t('تیپ شخصیتی MBTI', 'MBTI Personality Type')}: <span className="saba-pill-code">{extras.mbti.type}</span> {extras.mbti.info?.name ? `(${extras.mbti.info.name})` : ''}</h3>
+          <h3><Bi name="bi-cpu" /> {t('تیپ شخصیتی MBTI', 'MBTI Personality Type')}: <span className="saba-pill-code">{extras.mbti.type}</span> {extras.mbti.info?.name ? `(${extras.mbti.info.name})` : ''}</h3>
           {extras.mbti.info?.desc && <p>{extras.mbti.info.desc}</p>}
         </div>
       )}
 
       {extras?.disc && (
         <div className="saba-special-box">
-          <h3>🎯 {t('سبک رفتاری DISC', 'DISC Behavioral Style')}: <span className="saba-pill-code">{extras.disc.code}</span> {extras.disc.info?.name ? `(${extras.disc.info.name})` : ''}</h3>
+          <h3><Bi name="bi-bullseye" /> {t('سبک رفتاری DISC', 'DISC Behavioral Style')}: <span className="saba-pill-code">{extras.disc.code}</span> {extras.disc.info?.name ? `(${extras.disc.info.name})` : ''}</h3>
           {extras.disc.info?.traits && <p>{t('ویژگی‌ها:', 'Traits:')} {extras.disc.info.traits}</p>}
           {extras.disc.info?.careers && <p>{t('حوزه‌های پیشنهادی:', 'Suggested fields:')} {extras.disc.info.careers}</p>}
         </div>
@@ -297,10 +298,10 @@ export default function AssessmentReport({ schema, result, meta = {}, form, age,
 
       {extras?.gardner && (
         <div className="saba-special-box">
-          <h3>💡 {t('هوش‌های برتر گاردنر', 'Top Gardner Intelligences')}: {(extras.gardner.top3 || []).join('، ')}</h3>
+          <h3><Bi name="bi-lightbulb" /> {t('هوش‌های برتر گاردنر', 'Top Gardner Intelligences')}: {(extras.gardner.top3 || []).join('، ')}</h3>
           <div className="saba-tags-row">
             {(extras.gardner.sorted || []).map((g: any) => (
-              <span className="saba-tag-chip" key={g.key}>{g.info?.icon || '✨'} {g.key}: {g.pct}٪</span>
+              <span className="saba-tag-chip" key={g.key}><Bi name={g.info?.icon || 'bi-stars'} /> {g.key}: {g.pct}٪</span>
             ))}
           </div>
         </div>
@@ -308,7 +309,7 @@ export default function AssessmentReport({ schema, result, meta = {}, form, age,
 
       {extras?.holland && (
         <div className="saba-special-box">
-          <h3>🌐 {t('کد رغبت شغلی هالند (RIASEC)', 'Holland Career Code')}: <span className="saba-pill-code">{extras.holland.code}</span></h3>
+          <h3><Bi name="bi-compass" /> {t('کد رغبت شغلی هالند (RIASEC)', 'Holland Career Code')}: <span className="saba-pill-code">{extras.holland.code}</span></h3>
           <div className="saba-tags-row">
             {(extras.holland.sorted || []).map((h: any) => (
               <span className="saba-tag-chip" key={h.key}>{h.name} ({h.key}): {h.pct}٪</span>
@@ -319,7 +320,7 @@ export default function AssessmentReport({ schema, result, meta = {}, form, age,
 
       {extras?.topTalent && (
         <div className="saba-special-box">
-          <h3>🌱 {t('پروفایل رویش امید', 'Royesh Omid Profile')}</h3>
+          <h3><Bi name="bi-flower1" /> {t('پروفایل رویش امید', 'Royesh Omid Profile')}</h3>
           <p>
             {t('استعداد برتر:', 'Top talent:')} <strong>{extras.topTalent}</strong> ·{' '}
             {t('رغبت غالب:', 'Top interest:')} <strong>{extras.topInterest}</strong> ·{' '}
@@ -330,7 +331,7 @@ export default function AssessmentReport({ schema, result, meta = {}, form, age,
 
       {Array.isArray(extras?.careers) && extras.careers.length > 0 && (
         <div className="saba-special-box">
-          <h3>🎓 {t('پیشنهادات رشته تحصیلی و مسیر شغلی', 'Recommended Academic Majors & Careers')}</h3>
+          <h3><Bi name="bi-mortarboard" /> {t('پیشنهادات رشته تحصیلی و مسیر شغلی', 'Recommended Academic Majors & Careers')}</h3>
           <div className="saba-careers-grid">
             {extras.careers.slice(0, 6).map((c: any, idx: number) => (
               <div className="saba-career-item" key={idx}>
@@ -364,7 +365,7 @@ export default function AssessmentReport({ schema, result, meta = {}, form, age,
               style={{ '--scale-color': s.color || '#1B5E8A', '--level-bg': interpretation?.bg || '#f4f8fb' } as React.CSSProperties}
             >
               <header>
-                <h3>{s.icon ? `${s.icon} ` : ''}{s.name}</h3>
+                <h3>{s.icon ? <><Bi name={s.icon} /> </> : null}{s.name}</h3>
                 <b>{pct}%</b>
               </header>
               {s.desc && <p>{s.desc}</p>}

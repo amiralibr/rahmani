@@ -1,4 +1,5 @@
 'use client';
+import Bi from './Bi';
 import { JalaliDateInput } from './JalaliCalendar';
 import React, { useEffect, useState } from 'react';
 import AssessmentReport from './AssessmentReport';
@@ -369,7 +370,7 @@ export default function AssessmentsAdmin({
                 {x.is_paid
                   ? `${Number(x.price_irr).toLocaleString(loc)} ${t('ریال', 'IRR')} (${Math.round(Number(x.price_irr) / 10).toLocaleString(loc)} ${t('تومان', 'Toman')})`
                   : t('رایگان', 'Free')}
-                {x.course_slug ? ` · 🎓 ${courses.find((c) => c.slug === x.course_slug)?.title_fa || x.course_slug}` : ''}
+                {x.course_slug ? ` · ${courses.find((c) => c.slug === x.course_slug)?.title_fa || x.course_slug}` : ''}
               </p>
 
               <div className="mgr-grid-2">
@@ -475,7 +476,7 @@ export default function AssessmentsAdmin({
                   {t('ذخیره تنظیمات و قیمت', 'Save settings & pricing')}
                 </button>
                 <button type="button" className="outline" disabled={busy} onClick={() => void openQuestionEditor(x.id)}>
-                  {editId === x.id ? t('بستن ویرایشگر سؤالات', 'Close question editor') : t('✏️ ویرایش سؤالات و گزینه‌ها', '✏️ Edit questions & options')}
+                  {editId === x.id ? t('بستن ویرایشگر سؤالات', 'Close question editor') : <><Bi name="bi-pencil-square" /> {t('ویرایش سؤالات و گزینه‌ها', 'Edit questions & options')}</>}
                 </button>
               </div>
 
@@ -593,7 +594,7 @@ export default function AssessmentsAdmin({
 
                   <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
                     <button type="button" className="solid" disabled={busy} onClick={() => void saveQuestionEditor()}>
-                      {t('💾 ذخیره نهایی تغییرات سؤالات', '💾 Save all question changes')}
+                      {<><Bi name="bi-floppy" /> {t('ذخیره نهایی تغییرات سؤالات', 'Save all question changes')}</>}
                     </button>
                   </div>
                 </div>

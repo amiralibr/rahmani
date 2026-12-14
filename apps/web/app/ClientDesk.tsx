@@ -1,4 +1,5 @@
 'use client';
+import Bi from './Bi';
 import {formatJalaliFromIsoDate} from './jalali';
 import {JalaliDateInput} from './JalaliCalendar';
 import {locationLabel} from './Branches';
@@ -433,7 +434,7 @@ export default function ClientDesk({en}:{en:boolean}){
         <h2>{displayName}</h2>
         <div className="cp-user-sub">
          <span className="cp-pill cp-pill-navy" dir="ltr">@{data.username}</span>
-         {data.phone_e164?<span className="cp-pill cp-pill-green">✓ <bdi>{formatPhoneDisplay(data.phone_e164)}</bdi></span>:<span className="cp-pill cp-pill-amber">{t('شماره موبایل ثبت نشده','No mobile linked')}</span>}
+         {data.phone_e164?<span className="cp-pill cp-pill-green"><Bi name="bi-check-lg" /> <bdi>{formatPhoneDisplay(data.phone_e164)}</bdi></span>:<span className="cp-pill cp-pill-amber">{t('شماره موبایل ثبت نشده','No mobile linked')}</span>}
          <span className="cp-pill cp-pill-slate">{t('مراجع / دانشجو','Client / Student')}</span>
         </div>
        </div>
@@ -657,7 +658,7 @@ export default function ClientDesk({en}:{en:boolean}){
        <div className="cp-card">
         <div className="cp-card-top">
          <strong className="cp-card-title">{t('ایمیل و یادآوری‌های ایمیلی','Email & notifications')}</strong>
-         {data.email&&data.email_verified?<span className="cp-pill cp-pill-green">{t('تأییدشده ✓','Verified ✓')}</span>:<span className="cp-pill cp-pill-navy">{t('ثبت‌نشده','Not verified')}</span>}
+         {data.email&&data.email_verified?<span className="cp-pill cp-pill-green"><><Bi name="bi-check-lg" /> {t('تأییدشده','Verified')}</></span>:<span className="cp-pill cp-pill-navy">{t('ثبت‌نشده','Not verified')}</span>}
         </div>
         {data.email&&<p style={{margin:'4px 0 10px',fontSize:'13.5px',color:'#345367'}}>{t('ایمیل فعلی: ','Current email: ')}<strong dir="ltr">{data.email}</strong></p>}
         {profileEmailStep==='idle'?<form onSubmit={requestProfileEmailOtp}>
@@ -765,7 +766,7 @@ export default function ClientDesk({en}:{en:boolean}){
       </>:<>
        {/* 2-Step Verified Registration (SMS + Email) */}
        <div className="cp-stepper" aria-label={t('مراحل ثبت‌نام','Registration steps')}>
-        <div className={`cp-step ${regStep===1?'active':'done'}`}><span className="cp-step-num">{regStep===1?'۱':'✓'}</span><span>{t('اطلاعات حساب، موبایل و ایمیل','Account, Mobile & Email')}</span></div>
+        <div className={`cp-step ${regStep===1?'active':'done'}`}><span className="cp-step-num">{regStep===1?'۱':<Bi name="bi-check-lg" />}</span><span>{t('اطلاعات حساب، موبایل و ایمیل','Account, Mobile & Email')}</span></div>
         <div className={`cp-step ${regStep===2?'active':''}`}><span className="cp-step-num">۲</span><span>{t('تأیید پیامک و ایمیل','SMS & Email Verification')}</span></div>
        </div>
 

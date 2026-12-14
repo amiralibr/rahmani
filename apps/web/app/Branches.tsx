@@ -1,4 +1,5 @@
 'use client';
+import Bi from './Bi';
 import {useEffect,useState} from 'react';
 import SocialIcon from './SocialIcon';
 import {CLINIC,baladUrl,googleMapsUrl,osmEmbedUrl} from './clinic-info';
@@ -92,7 +93,7 @@ export function BranchDirectory({en}:{en:boolean}){
                           setTimeout(()=>setCopiedId(prev=>prev===b.id?null:prev),2200);
                         }}
                       >
-                        {copiedId===b.id ? t('نشانی کپی شد ✓','Address copied ✓') : t('کپی نشانی','Copy address')}
+                        {copiedId===b.id ? <><Bi name="bi-check2" /> {t('نشانی کپی شد','Address copied')}</> : t('کپی نشانی','Copy address')}
                       </button>
                     </div>
                   </div>

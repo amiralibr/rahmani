@@ -1,3 +1,4 @@
+import "bootstrap-icons/font/bootstrap-icons.css";
 import DigitLocalizer from '../DigitLocalizer';
 import Motion3DEngine from "../Motion3DEngine";
 import AnalyticsScript from "../AnalyticsScript";

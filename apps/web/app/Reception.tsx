@@ -1,4 +1,5 @@
 'use client';
+import Bi from './Bi';
 import {JalaliDateInput} from './JalaliCalendar';
 import './staff-portal.css';
 import {OpenExams} from './AcademyExam';
@@ -110,7 +111,7 @@ export default function Reception({en}:{en:boolean}){
   <section className="sp-shell"><div className="wrap">
    {mode==='locked'?<div className="sp-auth-wrap"><section className="sp-auth-card">
     <div className="sp-auth-head">
-     <div className="sp-auth-badge" aria-hidden="true">🔐</div>
+     <div className="sp-auth-badge" aria-hidden="true"><Bi name="bi-shield-lock" /></div>
      <h2>{t('ورود کارکنان و مدیریت','Staff & Manager Sign In')}</h2>
      <p>{t('احراز هویت دوعاملی با گذرواژه و کد ۶ رقمی برنامهٔ رمزساز','Two-factor sign-in with password and 6-digit authenticator code')}</p>
     </div>
