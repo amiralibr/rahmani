@@ -419,13 +419,16 @@ export default function Assessments({ en = false }: { en?: boolean }) {
     e.preventDefault();
     setMessage('');
     if (!String(meta.child_name || '').trim() || !String(meta.respondent_name || '').trim()) {
+      if (pageIdx !== 0) setPageIdx(0);
       setMessage(
         t(
-          'لطفاً نام آزمودنی / مراجع و نام پاسخ‌دهنده را در بالای فرم وارد کنید.',
-          'Please enter the participant name and respondent name at the top of the form.'
+          'لطفاً نام آزمودنی / مراجع و نام پاسخ‌دهنده را در ابتدای صفحه اول وارد کنید.',
+          'Please enter the participant name and respondent name at the top of the first page.'
         )
       );
-      document.getElementById('respondent-fields-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => {
+        document.getElementById('respondent-fields-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 80);
       return;
     }
     if (unanswered.length > 0) {
@@ -440,13 +443,16 @@ export default function Assessments({ en = false }: { en?: boolean }) {
       return;
     }
     if (!consentAccepted) {
+      if (pageIdx < totalPages - 1) setPageIdx(totalPages - 1);
       setMessage(
         t(
-          'لطفاً تیک «رضایت آگاهانه» را در پایین فرم فعال کنید.',
-          'Please check the informed consent box before submitting.'
+          'لطفاً تیک «رضایت آگاهانه» را در پایان آخرین صفحه فعال کنید.',
+          'Please check the informed consent box at the end of the last page.'
         )
       );
-      document.getElementById('assessment-consent-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => {
+        document.getElementById('assessment-consent-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 80);
       return;
     }
     setSubmitting(true);
@@ -712,6 +718,8 @@ export default function Assessments({ en = false }: { en?: boolean }) {
                 </div>
               )}
               <form className="assessment-form saba-assess-form" onSubmit={submit} noValidate>
+                {pageIdx === 0 && (
+                  <>
                 <div className="saba-selectors-grid">
                   {(schema?.forms?.length || 0) > 1 && (
                     <label>
@@ -817,6 +825,8 @@ export default function Assessments({ en = false }: { en?: boolean }) {
                     </label>
                   )}
                 </fieldset>
+                  </>
+                )}
 
                 <div className="saba-progress-card">
                   <div className="saba-progress-top">
@@ -837,6 +847,12 @@ export default function Assessments({ en = false }: { en?: boolean }) {
                     <strong>{Math.round((done / Math.max(1, questions.length)) * 100)}٪</strong>
                   </div>
                 </div>
+
+                {pageIdx < totalPages - 1 && message && (
+                  <div className="saba-assess-alert" role="alert">
+                    {message}
+                  </div>
+                )}
 
                 {activeSubscales.map((s: any) => {
                   const subPaged = pagedQuestions.filter((q: any) => q.subscale === s.key);
@@ -967,6 +983,8 @@ export default function Assessments({ en = false }: { en?: boolean }) {
                   </div>
                 )}
 
+                {pageIdx >= totalPages - 1 && (
+                  <>
                 <fieldset className="desk-item pro-consent-card" id="assessment-consent-box">
                   <legend>{t('رضایت آگاهانه و مبنای انجام ارزیابی', 'Informed consent & basis for assessment')}</legend>
                   <label>
@@ -1006,6 +1024,8 @@ export default function Assessments({ en = false }: { en?: boolean }) {
                     {submitting ? t('در حال ثبت و محاسبه نتیجه…', 'Submitting & scoring…') : t('ثبت و مشاهده نتیجه', 'Submit and view result')}
                   </button>
                 </div>
+                  </>
+                )}
               </form>
               </>
             )}
