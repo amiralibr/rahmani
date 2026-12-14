@@ -59,7 +59,6 @@ export default function Foot({en,switchHref}:{en:boolean;switchHref?:string}){
           </div>
         </div>
         <SocialLinks en={en} variant="dark"/>
-        <div className="foot-trust" style={{marginTop:12}} dangerouslySetInnerHTML={{__html: "<a referrerpolicy='origin' target='_blank' href='https://trustseal.enamad.ir/?id=9229400&Code=15bcxcE6uLRnFf1y7T33FcYRSwjnHgUg'><img referrerpolicy='origin' src='https://trustseal.enamad.ir/logo.aspx?id=9229400&Code=15bcxcE6uLRnFf1y7T33FcYRSwjnHgUg' alt='' style='cursor:pointer' code='15bcxcE6uLRnFf1y7T33FcYRSwjnHgUg'></a>"}}/>
       </div>
       <nav className="foot-col" aria-label={t('مؤسسه','Institute')}>
         <strong>{t('مؤسسه','Institute')}</strong>
@@ -86,6 +85,7 @@ export default function Foot({en,switchHref}:{en:boolean;switchHref?:string}){
         <a href={home+'faq/'}>{t('پرسش‌های متداول','FAQ')}</a>
         <a href={home+'search/'}>{t('جست‌وجو','Search')}</a>
         <a href={home+'reception/'}>{t('ورود کارکنان','Staff sign in')}</a>
+        <div className="foot-trust" style={{marginTop:14,minHeight:96}} dangerouslySetInnerHTML={{__html: `<a referrerpolicy='origin' target='_blank' rel='noopener noreferrer' aria-label='${t('نماد اعتماد الکترونیکی مؤسسه آرامش بادصبا','eNamad Electronic Trust Seal')}' href='https://trustseal.enamad.ir/?id=9229400&Code=15bcxcE6uLRnFf1y7T33FcYRSwjnHgUg'><img referrerpolicy='origin' loading='lazy' decoding='async' width='96' height='96' src='https://trustseal.enamad.ir/logo.aspx?id=9229400&Code=15bcxcE6uLRnFf1y7T33FcYRSwjnHgUg' alt='${t('نماد اعتماد الکترونیکی','eNamad Trust Seal')}' style='cursor:pointer;width:96px;height:96px;object-fit:contain' code='15bcxcE6uLRnFf1y7T33FcYRSwjnHgUg'></a>`}}/>
       </nav>
     </div>
     <div className="wrap foot-base">
