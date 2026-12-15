@@ -2358,3 +2358,20 @@ main#main {
 .saba-jump-missing{background:#fff;border:1px solid #d94136;color:#b42318;border-radius:999px;padding:5px 12px;font:inherit;font-size:.85rem;font-weight:600;cursor:pointer}
 
 [hidden]{display:none!important}
+
+/* Cognitive screening interactive matrix, speed-symbol and cancellation tasks */
+.saba-matrix-pattern{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;padding:12px;margin-bottom:12px;background:#f7fafc;border:1px solid #d5e3ec;border-radius:12px}
+.saba-matrix-slot{width:68px;height:68px;display:flex;align-items:center;justify-content:center;background:#fff;border:1.5px solid #cbd9e4;border-radius:10px}
+.saba-matrix-slot.missing{border:2px dashed #c8860a;background:#fffbf0}
+.saba-matrix-arrow{font-size:18px;font-weight:700;color:#647c8c}
+.saba-matrix-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px}
+.saba-matrix-choice{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:12px 8px;background:#fff;border:1.5px solid #cddce6;border-radius:12px;cursor:pointer;font-weight:600;color:#12384f;transition:border-color .15s,background .15s,transform .1s}
+.saba-matrix-choice:hover{border-color:#1b5e8a;background:#f2f8fc}
+.saba-matrix-choice.active{border:2px solid #0d3a5c;background:#e6f2fa;box-shadow:0 0 0 2px rgba(13,58,92,.14)}
+.saba-speed-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.saba-cancel-grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px}
+.saba-speed-cell{display:flex;align-items:center;justify-content:center;min-height:46px;padding:6px;background:#fff;border:1.5px solid #cad9e2;border-radius:10px;cursor:pointer;transition:transform .1s,background .15s}
+.saba-speed-cell:hover:not(:disabled){border-color:#1b5e8a;background:#f0f7fc;transform:scale(1.03)}
+.saba-speed-cell.hit{background:#dcfce7;border-color:#16a34a;opacity:.75;cursor:default}
+.saba-speed-cell.miss{background:#fee2e2;border-color:#dc2626;opacity:.6;cursor:default}
+@media (max-width:640px){.saba-speed-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.saba-cancel-grid{grid-template-columns:repeat(6,minmax(0,1fr))}.saba-matrix-slot{width:56px;height:56px}}

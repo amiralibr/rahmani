@@ -60,20 +60,124 @@ function flatten(raw: any) {
   };
 }
 
-function MatrixShape({ shape, color, scale }: { shape: string; color: string; scale: number }) {
-  const size = 18 + scale * 10;
+const COG_SYMBOLS: { key: string; color: string; label_fa: string; label_en: string }[] = [
+  { key: 'star', color: '#d97706', label_fa: 'ستاره', label_en: 'Star' },
+  { key: 'circle', color: '#2563eb', label_fa: 'دایره', label_en: 'Circle' },
+  { key: 'triangle', color: '#16a34a', label_fa: 'مثلث', label_en: 'Triangle' },
+  { key: 'square', color: '#dc2626', label_fa: 'مربع', label_en: 'Square' },
+  { key: 'diamond', color: '#7c3aed', label_fa: 'لوزی', label_en: 'Diamond' },
+  { key: 'heart', color: '#e11d48', label_fa: 'قلب', label_en: 'Heart' },
+  { key: 'sun', color: '#ea580c', label_fa: 'خورشید', label_en: 'Sun' },
+  { key: 'moon', color: '#0f766e', label_fa: 'ماه', label_en: 'Moon' },
+];
+
+function CogSymbol({ name, size = 28 }: { name: string; size?: number }) {
+  const clean = String(name || 'star').replace(/^bi-/, '').replace(/-fill$/, '');
+  const meta = COG_SYMBOLS.find((s) => s.key === clean) || COG_SYMBOLS[0];
+  const c = meta.color;
+  return (
+    <svg width={size} height={size} viewBox="0 0 40 40" style={{ display: 'inline-block', verticalAlign: 'middle', flexShrink: 0 }} aria-hidden="true">
+      {meta.key === 'star' && <polygon points="20,4 24.8,14.2 36,15.6 27.6,23.2 29.8,34.4 20,28.8 10.2,34.4 12.4,23.2 4,15.6 15.2,14.2" fill={c} />}
+      {meta.key === 'circle' && <circle cx="20" cy="20" r="14" fill={c} />}
+      {meta.key === 'triangle' && <polygon points="20,5 35,33 5,33" fill={c} />}
+      {meta.key === 'square' && <rect x="7" y="7" width="26" height="26" rx="3" fill={c} />}
+      {meta.key === 'diamond' && <polygon points="20,4 36,20 20,36 4,20" fill={c} />}
+      {meta.key === 'heart' && <path d="M20 34s-12-7.6-12-16.5C8 12.2 12 8.5 16.2 8.5c2.4 0 3.8 1.3 3.8 2.8 0-1.5 1.4-2.8 3.8-2.8C28 8.5 32 12.2 32 17.5 32 26.4 20 34 20 34Z" fill={c} />}
+      {meta.key === 'sun' && (
+        <g fill={c} stroke={c} strokeWidth="2.4" strokeLinecap="round">
+          <circle cx="20" cy="20" r="8" stroke="none" />
+          <line x1="20" y1="4" x2="20" y2="8.5" /><line x1="20" y1="31.5" x2="20" y2="36" />
+          <line x1="4" y1="20" x2="8.5" y2="20" /><line x1="31.5" y1="20" x2="36" y2="20" />
+          <line x1="8.7" y1="8.7" x2="11.9" y2="11.9" /><line x1="28.1" y1="28.1" x2="31.3" y2="31.3" />
+          <line x1="31.3" y1="8.7" x2="28.1" y2="11.9" /><line x1="11.9" y1="28.1" x2="8.7" y2="31.3" />
+        </g>
+      )}
+      {meta.key === 'moon' && <path d="M26.5 29.5A12.5 12.5 0 0 1 15 9a13 13 0 1 0 16.5 19.5 12.4 12.4 0 0 1-5 1Z" fill={c} />}
+    </svg>
+  );
+}
+
+function MatrixShape({ shape, color, scale, px = 54 }: { shape: string; color: string; scale: number; px?: number }) {
+  const size = scale === 1 ? 26 : scale === 2 ? 46 : 68;
   const half = 50 - size / 2;
   return (
-    <svg viewBox="0 0 100 100" style={{ width: '66%', height: '66%' }}>
+    <svg width={px} height={px} viewBox="0 0 100 100" style={{ display: 'block', margin: '0 auto', flexShrink: 0 }} aria-hidden="true">
       {shape === 'circle' && <circle cx="50" cy="50" r={size / 2} fill={color} />}
-      {shape === 'square' && <rect x={half} y={half} width={size} height={size} fill={color} />}
+      {shape === 'square' && <rect x={half} y={half} width={size} height={size} rx="4" fill={color} />}
       {shape === 'triangle' && (
-        <polygon points={`50,${50 - size / 1.4} ${50 - size / 1.6},${50 + size / 1.8} ${50 + size / 1.6},${50 + size / 1.8}`} fill={color} />
+        <polygon points={`50,${50 - size * 0.55} ${50 - size * 0.58},${50 + size * 0.48} ${50 + size * 0.58},${50 + size * 0.48}`} fill={color} />
       )}
       {shape === 'diamond' && (
-        <polygon points={`50,${50 - size / 1.5} ${50 + size / 1.5},50 50,${50 + size / 1.5} ${50 - size / 1.5},50`} fill={color} />
+        <polygon points={`50,${50 - size * 0.56} ${50 + size * 0.56},50 50,${50 + size * 0.56} ${50 - size * 0.56},50`} fill={color} />
       )}
     </svg>
+  );
+}
+
+function MatrixPatternQuestion({
+  q,
+  value,
+  onChange,
+  en,
+}: {
+  q: any;
+  value: number | undefined;
+  onChange: (v: number) => void;
+  en: boolean;
+}) {
+  const t = (fa: string, eng: string) => (en ? eng : fa);
+  const patterns: Record<string, number[]> = {
+    'matrix-1': [3, 2, 0],
+    'matrix-2': [1, 0, 3],
+    'matrix-3': [1, 2, 0],
+    'matrix-4': [1, 2, 3, 0],
+    'matrix-5': [3, 0, 1],
+    'matrix-6': [1, 2, 3, 1, 2, 0],
+  };
+  const fallback = Number(q.correctValue) === 1 ? [3, 2, 0] : Number(q.correctValue) === 2 ? [1, 0, 3] : [1, 2, 0];
+  const seq = patterns[q.id] || fallback;
+  const shape = q.shape || 'circle';
+  const color = q.color || '#1B5E8A';
+
+  return (
+    <div style={{ marginTop: 10 }}>
+      <div className="saba-matrix-pattern" aria-label={t('الگوی دیداری', 'Visual pattern')}>
+        {seq.map((sz, i) => (
+          <React.Fragment key={i}>
+            <div className={'saba-matrix-slot' + (sz === 0 ? ' missing' : '')}>
+              {sz === 0 ? (
+                value ? (
+                  <MatrixShape shape={shape} color={color} scale={Number(value)} px={50} />
+                ) : (
+                  <span style={{ fontSize: 24, fontWeight: 800, color: '#0d3a5c' }}>؟</span>
+                )
+              ) : (
+                <MatrixShape shape={shape} color={color} scale={sz} px={50} />
+              )}
+            </div>
+            {i < seq.length - 1 && (
+              <span className="saba-matrix-arrow" aria-hidden="true">{en ? '→' : '←'}</span>
+            )}
+          </React.Fragment>
+        ))}
+      </div>
+      <div className="saba-matrix-row">
+        {[1, 2, 3].map((sz) => {
+          const selected = Number(value) === sz;
+          return (
+            <button
+              type="button"
+              key={sz}
+              className={'saba-matrix-choice' + (selected ? ' active' : '')}
+              onClick={() => onChange(sz)}
+            >
+              <MatrixShape shape={shape} color={color} scale={sz} px={52} />
+              <span>{sz === 1 ? t('کوچک', 'Small') : sz === 2 ? t('متوسط', 'Medium') : t('بزرگ', 'Large')}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -88,36 +192,36 @@ function SpeedSymbolGame({
   onChange: (v: number) => void;
   en: boolean;
 }) {
-  const symbols: string[] = Array.isArray(q.symbols) && q.symbols.length ? q.symbols : ['bi-star-fill', 'bi-circle-fill', 'bi-triangle-fill', 'bi-square-fill', 'bi-diamond-fill', 'bi-heart-fill'];
+  const pool = COG_SYMBOLS.map((s) => s.key);
   const duration = Number(q.durationSec || 60);
+  const maxVal = Number(q.maxVal || 24);
   const [running, setRunning] = useState(false);
   const [finished, setFinished] = useState(value !== undefined);
   const [timeLeft, setTimeLeft] = useState(duration);
-  const [targetIdx, setTargetIdx] = useState(0);
+  const [targetSym, setTargetSym] = useState<string>(pool[0]);
   const [grid, setGrid] = useState<string[]>([]);
-  const [doneIdx, setDoneIdx] = useState<number[]>([]);
+  const [tapped, setTapped] = useState<Record<number, 'hit' | 'miss'>>({});
   const [correct, setCorrect] = useState(0);
   const [wrong, setWrong] = useState(0);
   const scoreRef = useRef(0);
 
-  function makeBoard() {
-    const tIdx = Math.floor(Math.random() * symbols.length);
+  function buildBoard(prevTarget?: string) {
+    const candidates = pool.filter((s) => s !== prevTarget);
+    const chosen = candidates[Math.floor(Math.random() * candidates.length)] || pool[0];
+    const others = pool.filter((s) => s !== chosen);
+    const targetCount = 6;
     const cells: string[] = [];
-    for (let i = 0; i < 24; i++) {
-      if (Math.random() < 0.35) {
-        cells.push(symbols[tIdx]);
-      } else {
-        let r = Math.floor(Math.random() * symbols.length);
-        if (r === tIdx) r = (r + 1) % symbols.length;
-        cells.push(symbols[r]);
-      }
+    for (let i = 0; i < targetCount; i++) cells.push(chosen);
+    for (let i = targetCount; i < 24; i++) {
+      cells.push(others[Math.floor(Math.random() * others.length)]);
     }
-    setTargetIdx(tIdx);
+    for (let i = cells.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [cells[i], cells[j]] = [cells[j], cells[i]];
+    }
+    setTargetSym(chosen);
     setGrid(cells);
-    setDoneIdx([]);
-    setCorrect(0);
-    setWrong(0);
-    scoreRef.current = 0;
+    setTapped({});
   }
 
   useEffect(() => {
@@ -128,47 +232,57 @@ function SpeedSymbolGame({
           clearInterval(id);
           setRunning(false);
           setFinished(true);
-          onChange(Math.max(0, scoreRef.current));
+          onChange(Math.max(0, Math.min(maxVal, scoreRef.current)));
           return 0;
         }
         return prev - 1;
       });
     }, 1000);
     return () => clearInterval(id);
-  }, [running, onChange]);
+  }, [running, maxVal, onChange]);
 
   function startRound() {
-    makeBoard();
+    setCorrect(0);
+    setWrong(0);
+    scoreRef.current = 0;
+    onChange(0);
+    buildBoard();
     setTimeLeft(duration);
     setFinished(false);
     setRunning(true);
   }
 
   function tapCell(idx: number) {
-    if (!running || doneIdx.includes(idx)) return;
-    const hit = grid[idx] === symbols[targetIdx];
+    if (!running || tapped[idx]) return;
+    const hit = grid[idx] === targetSym;
     const nextCorrect = correct + (hit ? 1 : 0);
     const nextWrong = wrong + (!hit ? 1 : 0);
-    const net = Math.max(0, nextCorrect - nextWrong);
+    const net = Math.max(0, Math.min(maxVal, nextCorrect - nextWrong));
+    const nextTapped: Record<number, 'hit' | 'miss'> = { ...tapped, [idx]: hit ? 'hit' : 'miss' };
     setCorrect(nextCorrect);
     setWrong(nextWrong);
     scoreRef.current = net;
-    setDoneIdx((prev) => [...prev, idx]);
+    setTapped(nextTapped);
     onChange(net);
+
+    const remainingTargets = grid.some((s, i) => s === targetSym && !nextTapped[i]);
+    if (!remainingTargets) {
+      setTimeout(() => buildBoard(targetSym), 220);
+    }
   }
 
   return (
     <div style={{ background: '#f4f9f8', border: '1px solid #cce0de', borderRadius: 12, padding: 14, marginTop: 8 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-        <strong style={{ color: '#1c4f4f' }}>
+        <strong style={{ color: '#0d3a5c' }}>
           {en ? `Time left: ${timeLeft}s` : `زمان باقی‌مانده: ${timeLeft} ثانیه`}
         </strong>
         <span>
           {en ? `Correct: ${correct} | Errors: ${wrong}` : `درست: ${correct} | خطا: ${wrong}`}
         </span>
         {value !== undefined && (
-          <span style={{ background: '#e3f5ea', color: '#2e8b57', padding: '2px 10px', borderRadius: 12, fontWeight: 700, fontSize: 13 }}>
-            {en ? `Recorded score: ${value}/24` : `نمره ثبت‌شده: ${value} از ۲۴`}
+          <span style={{ background: '#e3f5ea', color: '#1f6f4a', padding: '3px 10px', borderRadius: 12, fontWeight: 700, fontSize: 13 }}>
+            {en ? `Recorded score: ${value}/${maxVal}` : `نمره ثبت‌شده: ${value} از ${maxVal}`}
           </span>
         )}
       </div>
@@ -180,50 +294,166 @@ function SpeedSymbolGame({
               : (en ? 'Start 60s speed task' : 'شروع بازی ۶۰ ثانیه‌ای')}
           </button>
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
-            {en ? 'Or enter raw score (0–24):' : 'یا ثبت مستقیم نمره خام (۰ تا ۲۴):'}
+            {en ? `Or enter raw score (0–${maxVal}):` : `یا ثبت مستقیم نمره خام (۰ تا ${maxVal}):`}
             <input
               type="number"
               min={0}
-              max={24}
+              max={maxVal}
               value={value ?? ''}
-              onChange={(e) => onChange(Math.max(0, Math.min(24, Number(e.target.value) || 0)))}
+              onChange={(e) => onChange(Math.max(0, Math.min(maxVal, Number(e.target.value) || 0)))}
               style={{ width: 76, padding: '4px 8px' }}
             />
           </label>
         </div>
       ) : (
         <>
-          <div style={{ textAlign: 'center', marginBottom: 10, fontSize: 15 }}>
-            {en ? 'Target symbol:' : 'نماد هدف را لمس کنید:'}{' '}
-            <strong style={{ fontSize: 26, background: '#fff', padding: '2px 12px', borderRadius: 8, border: '2px solid #2a6f6f' }}>
-              <Bi name={symbols[targetIdx]} />
-            </strong>
+          <div style={{ textAlign: 'center', marginBottom: 12, fontSize: 15, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10 }}>
+            <span>{en ? 'Tap all matching symbols:' : 'همه نمادهای هم‌شکل با هدف را لمس کنید:'}</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: '#fff', padding: '6px 14px', borderRadius: 10, border: '2px solid #0d3a5c', boxShadow: '0 2px 6px rgba(13,58,92,0.12)' }}>
+              <CogSymbol name={targetSym} size={32} />
+            </span>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 8 }}>
+          <div className="saba-speed-grid">
             {grid.map((sym, idx) => {
-              const isDone = doneIdx.includes(idx);
+              const st = tapped[idx];
               return (
                 <button
                   key={idx}
                   type="button"
-                  disabled={isDone}
+                  disabled={Boolean(st)}
                   onClick={() => tapCell(idx)}
-                  style={{
-                    aspectRatio: '1 / 1',
-                    fontSize: 22,
-                    borderRadius: 10,
-                    border: '2px solid #d4e2e2',
-                    background: isDone ? '#e9efef' : '#fff',
-                    opacity: isDone ? 0.45 : 1,
-                    cursor: isDone ? 'default' : 'pointer',
-                  }}
+                  className={'saba-speed-cell' + (st === 'hit' ? ' hit' : st === 'miss' ? ' miss' : '')}
                 >
-                  {sym}
+                  <CogSymbol name={sym} size={28} />
                 </button>
               );
             })}
           </div>
+          <div style={{ marginTop: 10, textAlign: 'end' }}>
+            <button
+              type="button"
+              className="outline"
+              onClick={() => {
+                setRunning(false);
+                setFinished(true);
+                onChange(Math.max(0, Math.min(maxVal, scoreRef.current)));
+              }}
+            >
+              {en ? 'Finish early' : 'پایان و ثبت نمره'}
+            </button>
+          </div>
         </>
+      )}
+    </div>
+  );
+}
+
+function CancellationTaskGame({
+  q,
+  value,
+  onChange,
+  en,
+}: {
+  q: any;
+  value: number | undefined;
+  onChange: (v: number) => void;
+  en: boolean;
+}) {
+  const maxVal = Number(q.maxVal || 20);
+  const [open, setOpen] = useState(false);
+  const [targetSym, setTargetSym] = useState('star');
+  const [cells, setCells] = useState<string[]>([]);
+  const [tapped, setTapped] = useState<Record<number, 'hit' | 'miss'>>({});
+  const [hits, setHits] = useState(0);
+  const [misses, setMisses] = useState(0);
+
+  function startTask() {
+    const pool = COG_SYMBOLS.map((s) => s.key);
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    const others = pool.filter((s) => s !== chosen);
+    const arr: string[] = [];
+    for (let i = 0; i < maxVal; i++) arr.push(chosen);
+    for (let i = maxVal; i < 60; i++) arr.push(others[Math.floor(Math.random() * others.length)]);
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    setTargetSym(chosen);
+    setCells(arr);
+    setTapped({});
+    setHits(0);
+    setMisses(0);
+    setOpen(true);
+    onChange(0);
+  }
+
+  function tap(idx: number) {
+    if (tapped[idx]) return;
+    const isHit = cells[idx] === targetSym;
+    const nextHits = hits + (isHit ? 1 : 0);
+    const nextMisses = misses + (!isHit ? 1 : 0);
+    setTapped((prev) => ({ ...prev, [idx]: isHit ? 'hit' : 'miss' }));
+    setHits(nextHits);
+    setMisses(nextMisses);
+    onChange(Math.min(maxVal, nextHits));
+  }
+
+  return (
+    <div style={{ background: '#f6f9fc', border: '1px solid #d4e3ee', borderRadius: 12, padding: 12, marginTop: 8 }}>
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          <button type="button" className="outline" onClick={startTask}>
+            {open
+              ? (en ? 'Reset cancellation grid' : 'شروع مجدد جدول حذف علامت')
+              : (en ? 'Open interactive cancellation task' : 'اجرای تعاملی آزمون حذف علامت')}
+          </button>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+            {en ? `Score (0–${maxVal}):` : `تعداد درست (۰ تا ${maxVal}):`}
+            <input
+              type="number"
+              min={0}
+              max={maxVal}
+              value={value ?? ''}
+              onChange={(e) => {
+                const v = e.target.value === '' ? undefined : Math.max(0, Math.min(maxVal, Number(e.target.value)));
+                if (v !== undefined) onChange(v);
+              }}
+              style={{ width: 76, padding: '4px 8px' }}
+            />
+          </label>
+        </div>
+        {open && (
+          <span style={{ fontSize: 13, fontWeight: 600, color: '#0d3a5c' }}>
+            {en ? `Found: ${hits}/${maxVal} | Errors: ${misses}` : `یافت‌شده: ${hits} از ${maxVal} | خطا: ${misses}`}
+          </span>
+        )}
+      </div>
+
+      {open && (
+        <div style={{ marginTop: 12 }}>
+          <div style={{ textAlign: 'center', marginBottom: 10, fontSize: 14, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8 }}>
+            <span>{en ? `Find all ${maxVal} targets:` : `همه ${maxVal} نماد هدف زیر را پیدا و لمس کنید:`}</span>
+            <span style={{ display: 'inline-flex', background: '#fff', padding: '4px 10px', borderRadius: 8, border: '2px solid #0d3a5c' }}>
+              <CogSymbol name={targetSym} size={26} />
+            </span>
+          </div>
+          <div className="saba-cancel-grid">
+            {cells.map((sym, idx) => {
+              const st = tapped[idx];
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  disabled={Boolean(st)}
+                  onClick={() => tap(idx)}
+                  className={'saba-speed-cell' + (st === 'hit' ? ' hit' : st === 'miss' ? ' miss' : '')}
+                >
+                  <CogSymbol name={sym} size={22} />
+                </button>
+              );
+            })}
+          </div>
+        </div>
       )}
     </div>
   );
@@ -903,22 +1133,19 @@ export default function Assessments({ en = false }: { en?: boolean }) {
                                 en={en}
                               />
                             ) : q.qType === 'matrix' ? (
-                              <div className="saba-matrix-row">
-                                {[1, 2, 3].map((sz) => {
-                                  const selected = Number(answers[q.id]) === sz;
-                                  return (
-                                    <button
-                                      type="button"
-                                      key={sz}
-                                      className={'saba-matrix-choice' + (selected ? ' active' : '')}
-                                      onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: sz }))}
-                                    >
-                                      <MatrixShape shape={q.shape} color={q.color} scale={sz} />
-                                      <span>{sz === 1 ? t('کوچک', 'Small') : sz === 2 ? t('متوسط', 'Medium') : t('بزرگ', 'Large')}</span>
-                                    </button>
-                                  );
-                                })}
-                              </div>
+                              <MatrixPatternQuestion
+                                q={q}
+                                value={answers[q.id]}
+                                onChange={(v) => setAnswers((prev) => ({ ...prev, [q.id]: v }))}
+                                en={en}
+                              />
+                            ) : q.id === 'att-hits' ? (
+                              <CancellationTaskGame
+                                q={q}
+                                value={answers[q.id]}
+                                onChange={(v) => setAnswers((prev) => ({ ...prev, [q.id]: v }))}
+                                en={en}
+                              />
                             ) : q.qType === 'number' ? (
                               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 6 }}>
                                 <input
