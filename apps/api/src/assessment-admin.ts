@@ -1,3 +1,4 @@
+import {autoFillObjectPairs,autoTranslateSchemaBilingual,slugifyFromText} from './auto-translate';
 import {BadRequestException,Body,Controller,Get,Inject,NotFoundException,Param,ParseUUIDPipe,Patch,Post,Query,Req,UseGuards} from '@nestjs/common';
 import {DataSource,MigrationInterface,QueryRunner} from 'typeorm';
 import {randomBytes,randomUUID} from 'node:crypto';
@@ -32,15 +33,18 @@ export class AssessmentEnhancements1795046400052 implements MigrationInterface {
  }
 
  @Patch('tests/:id/schema') async updateSchema(@Param('id',ParseUUIDPipe) id:string,@Body() b:any){
-  const schema=validateAssessmentSchema(b?.schema_json);
+  const translatedSchema=await autoTranslateSchemaBilingual(b?.schema_json);
+  const schema=validateAssessmentSchema(translatedSchema);
   const rows=await this.db.query('UPDATE psych_tests SET schema_json=$2::jsonb,updated_at=now() WHERE id=$1 RETURNING id,slug',[id,JSON.stringify(schema)]);
   if(!rows.length)throw new NotFoundException();
   return {ok:true,id:rows[0].id,slug:rows[0].slug,questionCount:(schema.questions||[]).length};
  }
 
- @Post('tests/import') async importJson(@Body() b:any,@Req() req:any){
-  const schema=validateAssessmentSchema(b?.schema_json);
-  const slug=String(b.slug||schema.slug||'').trim();
+ @Post('tests/import') async importJson(@Body() rawBody:any,@Req() req:any){
+  const b=await autoFillObjectPairs(rawBody||{},[['title_fa','title_en',200],['description_fa','description_en',2000],['instructions_fa','instructions_en',3000]],false);
+  const translatedSchema=await autoTranslateSchemaBilingual(b?.schema_json);
+  const schema=validateAssessmentSchema(translatedSchema);
+  const slug=String(b.slug||schema.slug||'').trim()||slugifyFromText(b.title_en||b.title_fa,'test');
   if(!/^[a-z0-9][a-z0-9-]{2,100}$/.test(slug))throw new BadRequestException('slug format invalid');
   for(const key of ['title_fa','title_en'])if(typeof b[key]!=='string'||!b[key].trim()||b[key].length>200)throw new BadRequestException(`${key} is required (max 200)`);
   if(b.is_paid!==undefined&&typeof b.is_paid!=='boolean')throw new BadRequestException('is_paid must be boolean');
@@ -51,14 +55,15 @@ export class AssessmentEnhancements1795046400052 implements MigrationInterface {
   const courseSlug=b.course_slug&&String(b.course_slug).trim()?String(b.course_slug).trim():null;
   if(courseSlug&&!/^[a-z0-9][a-z0-9-]{0,100}$/i.test(courseSlug))throw new BadRequestException('course_slug invalid');
   const id=randomUUID();
-  const rows=await this.db.query(`INSERT INTO psych_tests(id,slug,title_fa,title_en,description_fa,description_en,version_label,instructions_fa,instructions_en,is_paid,price_irr,course_slug,status,schema_json,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15) ON CONFLICT(slug) DO UPDATE SET title_fa=EXCLUDED.title_fa,title_en=EXCLUDED.title_en,description_fa=EXCLUDED.description_fa,description_en=EXCLUDED.description_en,version_label=EXCLUDED.version_label,instructions_fa=EXCLUDED.instructions_fa,instructions_en=EXCLUDED.instructions_en,is_paid=EXCLUDED.is_paid,price_irr=EXCLUDED.price_irr,course_slug=EXCLUDED.course_slug,status=EXCLUDED.status,schema_json=EXCLUDED.schema_json,updated_at=now() RETURNING id,slug,status,version_label,course_slug`,[id,slug,b.title_fa.trim(),b.title_en.trim(),String(b.description_fa||''),String(b.description_en||''),String(b.version_label||'1.0').trim().slice(0,40)||'1.0',String(b.instructions_fa||'').slice(0,3000),String(b.instructions_en||'').slice(0,3000),b.is_paid??false,price,courseSlug,status,JSON.stringify(b.schema_json),req.staff.id]);
+  const rows=await this.db.query(`INSERT INTO psych_tests(id,slug,title_fa,title_en,description_fa,description_en,version_label,instructions_fa,instructions_en,is_paid,price_irr,course_slug,status,schema_json,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15) ON CONFLICT(slug) DO UPDATE SET title_fa=EXCLUDED.title_fa,title_en=EXCLUDED.title_en,description_fa=EXCLUDED.description_fa,description_en=EXCLUDED.description_en,version_label=EXCLUDED.version_label,instructions_fa=EXCLUDED.instructions_fa,instructions_en=EXCLUDED.instructions_en,is_paid=EXCLUDED.is_paid,price_irr=EXCLUDED.price_irr,course_slug=EXCLUDED.course_slug,status=EXCLUDED.status,schema_json=EXCLUDED.schema_json,updated_at=now() RETURNING id,slug,status,version_label,course_slug`,[id,slug,b.title_fa.trim(),b.title_en.trim(),String(b.description_fa||''),String(b.description_en||''),String(b.version_label||'1.0').trim().slice(0,40)||'1.0',String(b.instructions_fa||'').slice(0,3000),String(b.instructions_en||'').slice(0,3000),b.is_paid??false,price,courseSlug,status,JSON.stringify(schema),req.staff.id]);
   return rows[0];
  }
 
- @Patch('tests/:id') async updateTest(@Param('id',ParseUUIDPipe) id:string,@Body() b:any){
+ @Patch('tests/:id') async updateTest(@Param('id',ParseUUIDPipe) id:string,@Body() rawBody:any){
   const allowed=['title_fa','title_en','description_fa','description_en','version_label','instructions_fa','instructions_en','is_paid','price_irr','course_slug','status'];
-  if(Object.keys(b||{}).some(k=>!allowed.includes(k)))throw new BadRequestException('Only metadata fields can be edited here');
-  if(!Object.keys(b||{}).length)throw new BadRequestException();
+  if(Object.keys(rawBody||{}).some(k=>!allowed.includes(k)))throw new BadRequestException('Only metadata fields can be edited here');
+  if(!Object.keys(rawBody||{}).length)throw new BadRequestException();
+  const b=await autoFillObjectPairs(rawBody||{},[['title_fa','title_en',200],['description_fa','description_en',2000],['instructions_fa','instructions_en',3000]],true);
   if(b.is_paid!==undefined&&typeof b.is_paid!=='boolean')throw new BadRequestException();
   if(b.price_irr!==undefined&&(!Number.isInteger(b.price_irr)||b.price_irr<0||(b.is_paid===true&&b.price_irr<1)))throw new BadRequestException();
   if(b.status!==undefined&&!['draft','published','archived'].includes(b.status))throw new BadRequestException();

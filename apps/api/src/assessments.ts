@@ -1,3 +1,4 @@
+import {localizeAssessmentResultEn} from './auto-translate';
 import {buildIndividualPdf} from './assessment-exports';
 import {fireEmail,ADMIN_EMAIL,PUB_ORIGIN} from './notifications';
 import {BadRequestException,Body,Controller,ForbiddenException,Get,Headers,Inject,NotFoundException,Param,Post,Query,Res,ServiceUnavailableException,UnauthorizedException,Redirect} from '@nestjs/common';
@@ -62,7 +63,12 @@ export function scoreBadSaba(schema:any,form:string,age:string,answers:any){cons
  @Post(':slug/checkout') async checkout(@Param('slug') slug:string,@Headers('cookie') cookie?:string){const clientId=await this.client(cookie);if(!clientId)throw new UnauthorizedException();const mock=process.env.RAHMANI_TEST_MODE==='1';return startAssessmentPayment(this.db,clientId,slug,async(amount,paymentId)=>{if(mock)return {authority:'MOCK-'+paymentId};if(!paymentEnabled())throw new ServiceUnavailableException('Payment gateway unavailable');const origin=process.env.PUBLIC_ORIGIN!;const data=await gateway('request',{amount,currency:'IRR',description:'Aramesh Badsaba Institute psychological assessment',callback_url:origin+'/api/v1/assessments/payment-return'});if(data.code!==100||typeof data.authority!=='string'||!/^A[A-Za-z0-9]{35}$/.test(data.authority))throw new ServiceUnavailableException('Gateway rejected assessment checkout');return {authority:data.authority,url:startPay+data.authority};},mock);}
  @Post(':slug/submit') async submit(@Param('slug') slug:string,@Body() b:any,@Headers('cookie') cookie?:string){
   const clientId=await this.client(cookie);
+  const isEn=b?.lang==='en';
   const res:any=await submitAssessment(this.db,{slug,clientId,groupCode:b.groupCode,paymentId:b.paymentId,formType:b.formType,ageGroup:String(b.ageGroup),answers:b.answers,respondentMeta:b.respondentMeta});
+  if(isEn&&res?.result){
+   const [tRow]=await this.db.query('SELECT schema_json FROM psych_tests WHERE slug=$1',[slug]).catch(()=>[null]);
+   res.result=await localizeAssessmentResultEn(res.result,tRow?.schema_json);
+  }
   void (async()=>{
    try{
     const subId=res?.id||res?.submissionId||'';
@@ -75,7 +81,7 @@ export function scoreBadSaba(schema:any,form:string,age:string,answers:any){cons
     const participantName=String(b?.respondentMeta?.child_name||b?.respondentMeta?.name||cl?.full_name||cl?.username||'مراجع گرامی');
     const totalDisp=String(res?.result?.total?.displayValue||(res?.result?.total?.hp!==undefined?`${res.result.total.hp}/100`:'ثبت شد'));
     const totalLvl=String(res?.result?.total?.level||'—');
-    const pdfBuf=subRow?await buildIndividualPdf(subRow,'fa').catch(()=>null):null;
+    const pdfBuf=subRow?await buildIndividualPdf(subRow,isEn?'en':'fa').catch(()=>null):null;
     const attachments=pdfBuf?[{filename:`aramesh-badsaba-${slug.slice(0,24)}-${String(subId).slice(0,8)}.pdf`,content:pdfBuf,contentType:'application/pdf'}]:undefined;
     if(recipientEmail){
      fireEmail(recipientEmail,'assessment_submitted',{

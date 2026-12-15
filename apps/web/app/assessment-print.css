@@ -137,8 +137,21 @@
   margin-bottom: 10px;
 }
 .saba-test-icon {
-  font-size: 26px;
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
   line-height: 1;
+  color: var(--card-accent, #1b5e8a);
+  background: color-mix(in srgb, var(--card-accent, #1b5e8a) 12%, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--card-accent, #1b5e8a) 22%, transparent);
+}
+.saba-test-meta .bi {
+  color: var(--card-accent, #1b5e8a);
+  opacity: 0.9;
 }
 .saba-price-badge {
   font-size: 12px;

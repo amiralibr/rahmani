@@ -46,7 +46,7 @@ function flatten(raw: any) {
     for (const [fKey, groups] of Object.entries(raw.questions || {}) as any) {
       for (const [aKey, items] of Object.entries(groups) as any) {
         (items || []).forEach((q: any, i: number) => {
-          questions.push({ id: `${fKey}-${aKey}-${i + 1}`, form: fKey, ageGroup: String(aKey), subscale: q.s, text_fa: q.t, options: raw.likert });
+          questions.push({ id: `${fKey}-${aKey}-${i + 1}`, form: fKey, ageGroup: String(aKey), subscale: q.s, text_fa: q.t, text_en: q.t_en || q.text_en, options: raw.likert });
         });
       }
     }
@@ -462,6 +462,7 @@ export default function Assessments({ en = false }: { en?: boolean }) {
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          lang: en ? 'en' : 'fa',
           formType: form,
           ageGroup: age,
           answers,
@@ -624,7 +625,7 @@ export default function Assessments({ en = false }: { en?: boolean }) {
                     <span><Bi name="bi-clock" /> {t(`${x.duration_min || 10} دقیقه`, `~${x.duration_min || 10} min`)}</span>
                   </div>
                   <button type="button" className="solid saba-start-btn" onClick={() => open(x)}>
-                    {t('شروع آزمون', 'Start assessment')} ←
+                    {t('شروع آزمون ←', 'Start assessment →')}
                   </button>
                 </article>
               ))}
@@ -940,7 +941,7 @@ export default function Assessments({ en = false }: { en?: boolean }) {
                                         checked={checked}
                                         onChange={() => setAnswers((prev) => ({ ...prev, [q.id]: Number(o.value) }))}
                                       />
-                                      <span>{o.label || o.label_fa || o.value}</span>
+                                      <span>{en ? o.label_en || o.label || o.label_fa || o.value : o.label || o.label_fa || o.label_en || o.value}</span>
                                     </label>
                                   );
                                 })}

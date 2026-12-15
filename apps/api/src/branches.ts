@@ -1,3 +1,4 @@
+import {fillBilingualPair} from './auto-translate';
 import {BadRequestException,Body,Controller,Delete,Get,Header,Inject,NotFoundException,Param,ParseUUIDPipe,Patch,Post,UseGuards} from '@nestjs/common';
 import {IsNumber,IsOptional,Length,Matches,Max,Min} from 'class-validator';
 import {DataSource,MigrationInterface,QueryRunner} from 'typeorm';
@@ -18,20 +19,20 @@ function validMapUrl(url?:string|null):string|null{
  return v;
 }
 class NewBranch {
- @Length(1,90) @Matches(/\S/) name_fa!:string;
- @Length(1,90) @Matches(/\S/) name_en!:string;
- @Length(1,240) @Matches(/\S/) address_fa!:string;
- @Length(1,240) @Matches(/\S/) address_en!:string;
+ @IsOptional() @Length(0,90) name_fa?:string;
+ @IsOptional() @Length(0,90) name_en?:string;
+ @IsOptional() @Length(0,240) address_fa?:string;
+ @IsOptional() @Length(0,240) address_en?:string;
  @IsOptional() @Length(2,64) timezone?:string;
  @IsOptional() @IsNumber() @Min(-90) @Max(90) latitude?:number;
  @IsOptional() @IsNumber() @Min(-180) @Max(180) longitude?:number;
  @IsOptional() @Length(0,400) map_url?:string;
 }
 class PatchBranch {
- @IsOptional() @Length(1,90) @Matches(/\S/) name_fa?:string;
- @IsOptional() @Length(1,90) @Matches(/\S/) name_en?:string;
- @IsOptional() @Length(1,240) @Matches(/\S/) address_fa?:string;
- @IsOptional() @Length(1,240) @Matches(/\S/) address_en?:string;
+ @IsOptional() @Length(0,90) name_fa?:string;
+ @IsOptional() @Length(0,90) name_en?:string;
+ @IsOptional() @Length(0,240) address_fa?:string;
+ @IsOptional() @Length(0,240) address_en?:string;
  @IsOptional() @Length(2,64) timezone?:string;
  @IsOptional() @IsNumber() @Min(-90) @Max(90) latitude?:number;
  @IsOptional() @IsNumber() @Min(-180) @Max(180) longitude?:number;
@@ -41,17 +42,27 @@ class PatchBranch {
  constructor(@Inject(DataSource) private db:DataSource){}
  @Get() @Header('Cache-Control','no-store') list(){return this.db.query('SELECT id,name_fa,name_en,address_fa,address_en,timezone,latitude,longitude,map_url FROM branches WHERE active ORDER BY name_fa,id');}
  @Post() @UseGuards(ReceptionGuard) async create(@Body() b:NewBranch){
+  const name=await fillBilingualPair(b.name_fa,b.name_en,90);
+  const addr=await fillBilingualPair(b.address_fa,b.address_en,240);
+  if(!name.fa||!name.en)throw new BadRequestException('At least one of name_fa or name_en is required');
+  if(!addr.fa||!addr.en)throw new BadRequestException('At least one of address_fa or address_en is required');
   const tz=validTimeZone(b.timezone);const mapUrl=validMapUrl(b.map_url);
-  const [row]=await this.db.query('INSERT INTO branches(id,name_fa,name_en,address_fa,address_en,timezone,latitude,longitude,map_url) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id',[randomUUID(),b.name_fa.trim(),b.name_en.trim(),b.address_fa.trim(),b.address_en.trim(),tz,b.latitude??null,b.longitude??null,mapUrl]);
+  const [row]=await this.db.query('INSERT INTO branches(id,name_fa,name_en,address_fa,address_en,timezone,latitude,longitude,map_url) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id',[randomUUID(),name.fa,name.en,addr.fa,addr.en,tz,b.latitude??null,b.longitude??null,mapUrl]);
   return row;
  }
  @Patch(':id') @UseGuards(ReceptionGuard) async update(@Param('id',ParseUUIDPipe) id:string,@Body() b:PatchBranch){
   const sets:string[]=[], vals:unknown[]=[id];
   const push=(col:string,val:unknown)=>{vals.push(val);sets.push(`${col}=$${vals.length}`);};
-  if(b.name_fa!==undefined)push('name_fa',b.name_fa.trim());
-  if(b.name_en!==undefined)push('name_en',b.name_en.trim());
-  if(b.address_fa!==undefined)push('address_fa',b.address_fa.trim());
-  if(b.address_en!==undefined)push('address_en',b.address_en.trim());
+  if(b.name_fa!==undefined||b.name_en!==undefined){
+   const n=await fillBilingualPair(b.name_fa,b.name_en,90);
+   if(n.fa)push('name_fa',n.fa);
+   if(n.en)push('name_en',n.en);
+  }
+  if(b.address_fa!==undefined||b.address_en!==undefined){
+   const a=await fillBilingualPair(b.address_fa,b.address_en,240);
+   if(a.fa)push('address_fa',a.fa);
+   if(a.en)push('address_en',a.en);
+  }
   if(b.timezone!==undefined)push('timezone',validTimeZone(b.timezone));
   if(b.latitude!==undefined)push('latitude',b.latitude);
   if(b.longitude!==undefined)push('longitude',b.longitude);

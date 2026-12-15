@@ -1,3 +1,4 @@
+import {hasPersian,translateBatch,translateText} from './auto-translate';
 import {Controller,Get,Inject,NotFoundException,Param,ParseUUIDPipe,Res,UseGuards} from '@nestjs/common';import {DataSource} from 'typeorm';import type {Response} from 'express';import ExcelJS from 'exceljs';import {chromiumRuntime} from './chromium-loader';import {chromium as playwright} from 'playwright-core';import {readFile} from 'node:fs/promises';import {resolve} from 'node:path';import {ManagerGuard} from './panels';
 type GroupBundle={group:any;test:any;rows:any[]};
 async function loadGroup(db:DataSource,id:string):Promise<GroupBundle>{const [g]=await db.query('SELECT g.*,t.slug,t.title_fa,t.title_en,t.schema_json FROM psych_test_groups g JOIN psych_tests t ON t.id=g.test_id WHERE g.id=$1',[id]);if(!g)throw new NotFoundException('Assessment group not found');const rows=await db.query('SELECT id,form_type,age_group,respondent_meta,scores_json,recommendations_json,created_at FROM psych_test_submissions WHERE group_id=$1 ORDER BY created_at,id',[id]);return {group:g,test:g,rows};}
@@ -35,12 +36,14 @@ export async function buildIndividualPdf(row: any, lang: 'fa' | 'en' = 'fa'): Pr
     'طبیعی': 'Typical', 'خفیف': 'Mild', 'متوسط': 'Moderate', 'شدید': 'Severe', 'ضعیف': 'Low', 'خوب': 'Good', 'عالی': 'Excellent'
   };
 
+  const formObj = schema.forms?.find((f: any) => (f.key || f) === row.form_type);
+  const ageObj = schema.ageGroups?.find((a: any) => String(a.key || a) === String(row.age_group));
   const formLabel = en
-    ? (row.form_type === 'teacher' ? 'Teacher form' : 'Parent form')
-    : (schema.forms?.find((f: any) => (f.key || f) === row.form_type)?.label || (row.form_type === 'teacher' ? 'فرم معلم' : 'فرم والدین'));
+    ? (formObj?.label_en || (row.form_type === 'teacher' ? 'Teacher form' : 'Parent form'))
+    : (formObj?.label || (row.form_type === 'teacher' ? 'فرم معلم' : 'فرم والدین'));
   const ageLabel = en
-    ? (String(row.age_group) === '2' ? 'Age group 2 (10–12)' : 'Age group 1 (6–9)')
-    : (schema.ageGroups?.find((a: any) => String(a.key || a) === String(row.age_group))?.label || (String(row.age_group) === '2' ? 'گروه دوم | ۱۰–۱۲ سال' : 'گروه اول | ۶–۹ سال'));
+    ? (ageObj?.label_en || (String(row.age_group) === '2' ? 'Age group 2 (10–12)' : 'Age group 1 (6–9)'))
+    : (ageObj?.label || (String(row.age_group) === '2' ? 'گروه دوم | ۱۰–۱۲ سال' : 'گروه اول | ۶–۹ سال'));
   const when = row.created_at ? new Date(row.created_at) : new Date();
   const dateStr = when.toLocaleDateString(en ? 'en-GB' : 'fa-IR-u-ca-persian-nu-arabext');
 
@@ -68,7 +71,7 @@ export async function buildIndividualPdf(row: any, lang: 'fa' | 'en' = 'fa'): Pr
   ).join('');
   const labels = radarItems.map((s: any, i: number) => {
     const [x, y] = pt(i, 1.24);
-    const lbl = en ? (enSubNames[s.key] || s.name || s.key) : (s.name || s.key);
+    const lbl = en ? (s.name_en || enSubNames[s.key] || s.name || s.key) : (s.name || s.key);
     return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="11" font-weight="700" fill="#0D3A5C">${escapeHtml(lbl)}</text>`;
   }).join('');
   const radarSvg = `<svg viewBox="0 0 420 360" width="320" height="275" style="display:block;margin:0 auto">${rings}${axes}${dataPoly}${dots}${labels}</svg>`;
@@ -78,9 +81,9 @@ export async function buildIndividualPdf(row: any, lang: 'fa' | 'en' = 'fa'): Pr
     const mx = Number(s.max || s.maxScore) || 24;
     const pct = Math.min(100, Math.round((sc / mx) * 100));
     const interp = (s.levels || []).find((l: any) => sc <= l.max);
-    const title = en ? (enSubNames[s.key] || s.name || s.key) : (s.name || s.key);
-    const lvl = en ? (enLevels[interp?.label] || interp?.label || '—') : (interp?.label || '—');
-    const txt = en ? '' : (interp?.text || '');
+    const title = en ? (s.name_en || enSubNames[s.key] || s.name || s.key) : (s.name || s.key);
+    const lvl = en ? (interp?.label_en || enLevels[interp?.label] || interp?.label || '—') : (interp?.label || '—');
+    const txt = en ? (interp?.text_en || '') : (interp?.text || '');
     return `<div class="card" style="border-top:3px solid ${escapeHtml(s.color || '#1B5E8A')}">
       <div class="card-h"><b>${escapeHtml(title)}</b><span>${sc} / ${mx} (${pct}%) — <b style="color:${escapeHtml(s.color || '#1B5E8A')}">${escapeHtml(lvl)}</b></span></div>
       <div class="bar"><i style="width:${pct}%;background:${escapeHtml(s.color || '#1B5E8A')}"></i></div>
@@ -88,12 +91,25 @@ export async function buildIndividualPdf(row: any, lang: 'fa' | 'en' = 'fa'): Pr
     </div>`;
   }).join('');
 
-  const recs: any[] = Array.isArray(row.recommendations_json) ? row.recommendations_json : [];
+  const rawRecs: any[] = Array.isArray(row.recommendations_json) ? row.recommendations_json : [];
+  const recs: any[] = JSON.parse(JSON.stringify(rawRecs));
+  if (en && recs.length) {
+    const toTr: { text: string; set: (v: string) => void }[] = [];
+    recs.forEach((r: any, idx: number) => {
+      if (typeof r === 'string' && hasPersian(r)) toTr.push({ text: r, set: (v) => { recs[idx] = v; } });
+      else if (r && Array.isArray(r.items)) r.items.forEach((it: string, j: number) => { if (hasPersian(it)) toTr.push({ text: it, set: (v) => { r.items[j] = v; } }); });
+    });
+    if (toTr.length) {
+      const doneTr = await translateBatch(toTr.map((x) => x.text), 'fa', 'en');
+      toTr.forEach((x, i) => x.set(doneTr[i]));
+    }
+  }
   const recHtml = recs.length ? recs.map((r: any) => {
     if (typeof r === 'string') return `<p class="rec-line">• ${escapeHtml(r)}</p>`;
+    const subObj = subs.find((s: any) => s.key === r.subscale);
     const subTitle = en
-      ? (enSubNames[r.subscale] || r.subscale || '')
-      : (subs.find((s: any) => s.key === r.subscale)?.name || r.subscale || '');
+      ? (subObj?.name_en || enSubNames[r.subscale] || subObj?.name || r.subscale || '')
+      : (subObj?.name || r.subscale || '');
     const items = (r.items || []).map((it: string) => `<li>${escapeHtml(it)}</li>`).join('');
     return `<div class="rec-box"><b style="color:${escapeHtml(r.color || '#1B5E8A')}">${escapeHtml(subTitle)}</b><ul>${items}</ul></div>`;
   }).join('') : `<p class="muted">${en ? 'Overall status is optimal. Periodic follow-up every 6 months is recommended.' : 'وضعیت کلی مطلوب است. ارزیابی دوره‌ای هر ۶ ماه توصیه می‌شود.'}</p>`;

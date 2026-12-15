@@ -90,7 +90,7 @@ export function RadarChart({
       {points.map(({ s, p, score, max }, idx: number) => (
         <g key={s.key || idx}>
           <circle cx={p[0]} cy={p[1]} r="4.5" fill={s.color || '#26765b'} stroke="white" strokeWidth="2">
-            <title>{`${s.name || s.key}: ${score}/${max}`}</title>
+            <title>{`${(en ? s.name_en || s.name : s.name) || s.key}: ${score}/${max}`}</title>
           </circle>
         </g>
       ))}
@@ -107,7 +107,7 @@ export function RadarChart({
             fontWeight="700"
             fill="#0D3A5C"
           >
-            {s.name || s.key}
+            {(en ? s.name_en || s.name : s.name) || s.key}
           </text>
         );
       })}
@@ -227,9 +227,9 @@ export default function AssessmentReport({ schema, result, meta = {}, form, age,
 
       <div className="assessment-letterhead">
         <img className="assessment-institute-logo" src="/brand/abs-logo.png" alt="Aramesh Badsaba Institute" />
-        <strong>مؤسسه روان‌شناسی آموزشی و خدمات تحصیلی آرامش بادصبا</strong>
-        <div>دکتر ابوالفضل رحمانی | روان‌شناس و مدرس دانشگاه</div>
-        <small dir="auto">۰۲۱-۴۴۸۹۳۰۰۵ · ۰۹۰۲۲۷۷۰۶۶۲ · info@saba-aramesh.ir · @psycho_a49</small>
+        <strong>{t('مؤسسه روان‌شناسی آموزشی و خدمات تحصیلی آرامش بادصبا', 'Aramesh Badsaba Educational Psychology & Academic Services Institute')}</strong>
+        <div>{t('دکتر ابوالفضل رحمانی | روان‌شناس و مدرس دانشگاه', 'Dr. Abolfazl Rahmani | Psychologist & University Lecturer')}</div>
+        <small dir="auto">{t('۰۲۱-۴۴۸۹۳۰۰۵ · ۰۹۰۲۲۷۷۰۶۶۲ · info@saba-aramesh.ir · @psycho_a49', '+98 21 4489 3005 · +98 902 277 0662 · info@saba-aramesh.ir · @psycho_a49')}</small>
       </div>
 
       <header className="assessment-report-head">
@@ -240,9 +240,9 @@ export default function AssessmentReport({ schema, result, meta = {}, form, age,
           </p>
         </div>
         <div className="assessment-total" style={{ borderColor: levelColor }}>
-          <small>{totalObj?.label_fa || t('شاخص کلی', 'Overall index')}</small>
+          <small>{en ? totalObj?.label_en || 'Overall index' : totalObj?.label_fa || 'شاخص کلی'}</small>
           <strong>{totalObj?.displayValue ?? (totalObj?.hp !== undefined ? `${totalObj.hp}/100` : '—')}</strong>
-          <b style={{ color: levelColor }}>{rawLevel}</b>
+          <b style={{ color: levelColor }}>{en ? totalObj?.level_en || rawLevel : rawLevel}</b>
         </div>
       </header>
 
@@ -356,7 +356,7 @@ export default function AssessmentReport({ schema, result, meta = {}, form, age,
           const max = Number(typeof scObj === 'object' && scObj !== null && scObj.max ? scObj.max : s.max || s.maxScore || 24);
           const pct = Math.min(100, Math.max(0, Math.round((scoreVal / Math.max(1, max)) * 100)));
           const interpretation = (s.levels || []).find((l: any) => scoreVal <= l.max);
-          const lvlLabel = (typeof scObj === 'object' && scObj?.level) || interpretation?.label || '—';
+          const lvlLabel = en ? ((typeof scObj === 'object' && (scObj?.level_en || scObj?.level)) || interpretation?.label_en || interpretation?.label || '—') : ((typeof scObj === 'object' && scObj?.level) || interpretation?.label || '—');
 
           return (
             <article
@@ -365,10 +365,10 @@ export default function AssessmentReport({ schema, result, meta = {}, form, age,
               style={{ '--scale-color': s.color || '#1B5E8A', '--level-bg': interpretation?.bg || '#f4f8fb' } as React.CSSProperties}
             >
               <header>
-                <h3>{s.icon ? <><Bi name={s.icon} /> </> : null}{s.name}</h3>
+                <h3>{s.icon ? <><Bi name={s.icon} /> </> : null}{en ? s.name_en || s.name : s.name}</h3>
                 <b>{pct}%</b>
               </header>
-              {s.desc && <p>{s.desc}</p>}
+              {(en ? s.desc_en || s.desc : s.desc) && <p>{en ? s.desc_en || s.desc : s.desc}</p>}
               <div className="assessment-bar">
                 <i style={{ width: `${pct}%` }} />
               </div>
@@ -376,7 +376,7 @@ export default function AssessmentReport({ schema, result, meta = {}, form, age,
                 <strong>{scoreVal} / {max}</strong>
                 <b>{lvlLabel}</b>
               </div>
-              {interpretation?.text && <p className="assessment-interpretation">{interpretation.text}</p>}
+              {(en ? interpretation?.text_en || interpretation?.text : interpretation?.text) && <p className="assessment-interpretation">{en ? interpretation?.text_en || interpretation?.text : interpretation?.text}</p>}
             </article>
           );
         })}
