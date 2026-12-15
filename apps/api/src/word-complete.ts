@@ -1,3 +1,4 @@
+import {fillBilingualPair,translateBatch} from './auto-translate';
 import {fireEmail} from './notifications';
 import {BadRequestException,Body,ConflictException,Controller,ForbiddenException,Get,Header,Inject,NotFoundException,Param,ParseUUIDPipe,Patch,Post,Query,Req,UseGuards} from '@nestjs/common';
 import {DataSource,MigrationInterface,QueryRunner} from 'typeorm';
@@ -176,11 +177,26 @@ export class AcademyEnhancedStaffController {
   await assertAuditable(this.db,'academy.dynamic_exam.create');
   const course_slug=safeStr(b.course_slug,'course_slug',100);
   if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(course_slug))throw new BadRequestException('course_slug invalid');
-  const title_fa=safeStr(b.title_fa,'title_fa',200);
-  const title_en=safeStr(b.title_en||b.title_fa,'title_en',200);
+  const titlePair=await fillBilingualPair(b.title_fa,b.title_en,200);
+  const title_fa=safeStr(titlePair.fa,'title_fa',200);
+  const title_en=safeStr(titlePair.en,'title_en',200);
   const pass_score=b.pass_score===undefined?70:Number(b.pass_score);
   if(!Number.isInteger(pass_score)||pass_score<0||pass_score>100)throw new BadRequestException('pass_score must be 0..100');
-  const questions=validateExamQuestions(b.questions);
+  const rawQs=Array.isArray(b.questions)?JSON.parse(JSON.stringify(b.questions)):b.questions;
+  if(Array.isArray(rawQs)){
+   for(const q of rawQs){
+    if(!q||typeof q!=='object')continue;
+    const pPair=await fillBilingualPair(q.prompt_fa,q.prompt_en,1000);
+    q.prompt_fa=pPair.fa; q.prompt_en=pPair.en;
+    if(q.type==='mcq'){
+     const ofa=Array.isArray(q.options_fa)?q.options_fa.map((x:any)=>String(x||'').trim()).filter(Boolean):[];
+     const oen=Array.isArray(q.options_en)?q.options_en.map((x:any)=>String(x||'').trim()).filter(Boolean):[];
+     if(ofa.length&&!oen.length) q.options_en=await translateBatch(ofa,'fa','en');
+     else if(oen.length&&!ofa.length) q.options_fa=await translateBatch(oen,'en','fa');
+    }
+   }
+  }
+  const questions=validateExamQuestions(rawQs);
   const id=randomUUID();
   const [row]=await this.db.query(`INSERT INTO academy_custom_exams(id,course_slug,title_fa,title_en,pass_score,questions_json,created_by) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7) RETURNING id,course_slug,title_fa,title_en,pass_score,created_at`,[id,course_slug,title_fa,title_en,pass_score,JSON.stringify(questions),req.staff.id]);
   return row;

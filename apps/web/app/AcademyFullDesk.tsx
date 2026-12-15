@@ -61,7 +61,7 @@ export function AcademyEnhancedStaff({en,busy,run,request}:{en:boolean;busy:bool
     ...(q.type==='mcq'?{options_en:(q.options_fa||[]).map((o,j)=>q.options_en?.[j]?.trim()||o)}:{}),
    }));
    void run(async()=>{
-    await request('/api/v1/staff/academy/enhanced/dynamic-exams',{method:'POST',body:JSON.stringify({course_slug:String(fd.get('course_slug')||''),title_fa:String(fd.get('title_fa')||''),title_en:String(fd.get('title_en')||fd.get('title_fa')||''),pass_score:Number(fd.get('pass_score')||70),questions:cleanQuestions})});
+    await request('/api/v1/staff/academy/enhanced/dynamic-exams',{method:'POST',body:JSON.stringify({course_slug:String(fd.get('course_slug')||''),title_fa:String(fd.get('title_fa')||''),title_en:String(fd.get('title_en')||''),pass_score:Number(fd.get('pass_score')||70),questions:cleanQuestions})});
     f.reset();setQuestions(defaultQuestions());setMsg(t('آزمون جدید منتشر شد.','Dynamic exam published.'));await loadAll();
    });
   }}>

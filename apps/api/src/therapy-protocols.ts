@@ -1,12 +1,13 @@
 import {
   BadRequestException, Body, CanActivate, Controller, Delete, ExecutionContext,
   ForbiddenException, Get, Header, Inject, Injectable, NotFoundException,
-  Param, ParseUUIDPipe, Post, Req, UseGuards
+  Param, ParseUUIDPipe, Post, Query, Req, UseGuards
 } from '@nestjs/common';
 import { DataSource, MigrationInterface, QueryRunner } from 'typeorm';
 import { randomUUID } from 'node:crypto';
 import { digest } from './staff';
 import { THERAPY_PROTOCOLS } from './therapy-protocols-data';
+import { THERAPY_PROTOCOLS_EN } from './therapy-protocols-en';
 
 export class TherapyProtocols1795046400051 implements MigrationInterface {
   async up(q: QueryRunner) {
@@ -56,7 +57,7 @@ export class TherapyProtocolsController {
 
   @Get()
   @Header('Cache-Control', 'no-store')
-  async catalog(@Req() req: { staff: { id: string } }) {
+  async catalog(@Req() req: { staff: { id: string } }, @Query('lang') lang?: string) {
     const clients = await this.db.query(
       `SELECT DISTINCT c.id, COALESCE(NULLIF(TRIM(c.full_name), ''), c.username) AS label
        FROM appointment_slots s
@@ -67,7 +68,7 @@ export class TherapyProtocolsController {
        LIMIT 200`,
       [req.staff.id]
     ).catch(() => []);
-    return { protocols: THERAPY_PROTOCOLS, clients };
+    return { protocols: lang === 'en' ? THERAPY_PROTOCOLS_EN : THERAPY_PROTOCOLS, clients };
   }
 
   @Get('logs')

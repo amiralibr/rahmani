@@ -83,8 +83,19 @@ export function scoreBadSaba(schema:any,form:string,age:string,answers:any){cons
     const totalLvl=String(res?.result?.total?.level||'—');
     const pdfBuf=subRow?await buildIndividualPdf(subRow,isEn?'en':'fa').catch(()=>null):null;
     const attachments=pdfBuf?[{filename:`aramesh-badsaba-${slug.slice(0,24)}-${String(subId).slice(0,8)}.pdf`,content:pdfBuf,contentType:'application/pdf'}]:undefined;
+    const titleEn=subRow?.title_en||titleFa;
+    const totalLvlEn=String(res?.result?.total?.level_en||totalLvl||'—');
     if(recipientEmail){
-     fireEmail(recipientEmail,'assessment_submitted',{
+     fireEmail(recipientEmail,'assessment_submitted',isEn?{
+      subject:`PDF Assessment Report: ${titleEn} — Aramesh Badsaba Institute`,
+      title:'Your assessment result and official PDF report are ready',
+      intro:`Dear ${participantName}, your responses for "${titleEn}" have been scored successfully. The complete PDF report (including charts and recommendations) is attached to this email.`,
+      rows:[['Assessment',titleEn],['Overall Result',`${totalDisp} (${totalLvlEn})`],...(subId?[['Report ID',String(subId)] as [string,string]]:[])],
+      ctaUrl:PUB_ORIGIN()+'/en/assessments/',
+      ctaLabel:'Open Assessment Center',
+      note:'This report is a structured screening summary and does not replace a clinical diagnosis by a licensed psychologist.',
+      attachments
+     }:{
       subject:`گزارش PDF آزمون «${titleFa}» — مؤسسه آرامش بادصبا`,
       title:'نتیجه و فایل PDF گزارش آزمون شما آماده است',
       intro:`${participantName} عزیز، پاسخ‌نامه شما در آزمون «${titleFa}» با موفقیت ثبت و نمره‌گذاری شد. فایل PDF کامل گزارش (همراه با نمودار و توصیه‌ها) به همین ایمیل پیوست شده است.`,

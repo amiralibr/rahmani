@@ -173,8 +173,8 @@ export function AcademyManager({en,request,busy}:{en:boolean;request:(path:strin
       <option value="live_link">{t('لینک کلاس آنلاین زنده (https)','Live online link (https)')}</option>
      </select>
     </label>
-    <label>{t('عنوان فارسی جلسه','Lesson title (FA)')}<input required value={form.title_fa} onChange={e=>F({...form,title_fa:e.target.value})} placeholder={t('مثلاً: جلسه اول: آشنایی با مفاهیم پایه','e.g. Session 1: Foundations')}/></label>
-    <label>{t('عنوان انگلیسی جلسه','Lesson title (EN)')}<input required dir="ltr" value={form.title_en} onChange={e=>F({...form,title_en:e.target.value})} placeholder="Session 1: Foundations"/></label>
+    <label>{t('عنوان فارسی جلسه','Lesson title (FA)')}<input value={form.title_fa} onChange={e=>F({...form,title_fa:e.target.value})} placeholder={t('مثلاً: جلسه اول: آشنایی با مفاهیم پایه','e.g. Session 1: Foundations')}/></label>
+    <label>{t('عنوان انگلیسی جلسه','Lesson title (EN)')}<input dir="ltr" value={form.title_en} onChange={e=>F({...form,title_en:e.target.value})} placeholder="Session 1: Foundations"/></label>
     <label>{t('توضیح کوتاه فارسی (اختیاری)','Summary (FA, optional)')}<input value={form.summary_fa} onChange={e=>F({...form,summary_fa:e.target.value})}/></label>
     <label>{t('توضیح کوتاه انگلیسی (اختیاری)','Summary (EN, optional)')}<input dir="ltr" value={form.summary_en} onChange={e=>F({...form,summary_en:e.target.value})}/></label>
     <label>{t('شماره ترتیب نمایش','Sort order')}<input type="number" dir="ltr" value={form.sort_order} onChange={e=>F({...form,sort_order:e.target.value})}/></label>
@@ -236,10 +236,10 @@ export function AcademyManager({en,request,busy}:{en:boolean;request:(path:strin
       <input required maxLength={200} value={certForm.recipient_name} onChange={e=>setCertForm({...certForm,recipient_name:e.target.value})} placeholder={t('مثلاً: سارا محمدی','e.g. Sara Mohammadi')}/>
      </label>
      <label>{t('عنوان فارسی دوره روی گواهی','Course title on certificate (FA)')}
-      <input required maxLength={200} value={certForm.course_title_fa} onChange={e=>setCertForm({...certForm,course_title_fa:e.target.value})}/>
+      <input maxLength={200} value={certForm.course_title_fa} onChange={e=>setCertForm({...certForm,course_title_fa:e.target.value})}/>
      </label>
      <label>{t('عنوان انگلیسی دوره روی گواهی','Course title on certificate (EN)')}
-      <input required dir="ltr" maxLength={200} value={certForm.course_title_en} onChange={e=>setCertForm({...certForm,course_title_en:e.target.value})}/>
+      <input dir="ltr" maxLength={200} value={certForm.course_title_en} onChange={e=>setCertForm({...certForm,course_title_en:e.target.value})}/>
      </label>
     </div>
     <p><small>{t('شرط صدور: هنرجو باید در نوبت دوره ثبت‌نام کرده و تمام درس‌های منتشرشدهٔ آن دوره را به ۱۰۰٪ رسانده باشد.','Requirement: student must be enrolled and have completed 100% of published course lessons.')}</small></p>

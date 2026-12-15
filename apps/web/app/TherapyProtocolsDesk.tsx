@@ -27,7 +27,7 @@ export default function TherapyProtocolsDesk({ en, busy, run, request }: Props) 
 
   async function loadAll() {
     const [cat, lg] = await Promise.all([
-      request('/api/v1/specialist/protocols'),
+      request('/api/v1/specialist/protocols' + (en ? '?lang=en' : '')),
       request('/api/v1/specialist/protocols/logs'),
     ]);
     if (cat?.protocols) setProtocols(cat.protocols);
@@ -131,7 +131,7 @@ export default function TherapyProtocolsDesk({ en, busy, run, request }: Props) 
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
                 <strong style={{ fontSize: '1.05rem', color: '#0d3a5c' }}>
-                  <Bi name={activeProto.icon} /> {activeProto.name} ({activeProto.en})
+                  <Bi name={activeProto.icon} /> {en ? activeProto.en : `${activeProto.name} (${activeProto.en})`}
                 </strong>
                 <span className="saba-ver-pill">
                   {activeProto.sessions} {t('جلسه', 'sessions')} · {activeProto.dur}

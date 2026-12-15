@@ -136,9 +136,9 @@ export default function FinanceAdvancedDesk({en,role,refundApprover=false,busy,r
     });
    }}>
     <div className="mgr-grid-2">
-     {field('title_fa',t('عنوان فارسی بسته','Persian title'))}
-     <label>{t('عنوان انگلیسی بسته','English title')}<input name="title_en" required dir="ltr" value={pkgTitleEn} onChange={e=>{setPkgTitleEn(e.target.value);if(!pkgSlugManual)setPkgSlug(toSlug(e.target.value))}}/></label>
-     <label>{t('شناسه لاتین (تولید خودکار از عنوان انگلیسی)','Slug (auto-generated)')}<input name="slug" required dir="ltr" value={pkgSlug} onChange={e=>{setPkgSlug(e.target.value);setPkgSlugManual(true)}}/></label>
+     <label>{t('عنوان فارسی بسته (اگر خالی باشد خودکار ترجمه می‌شود)','Persian title (auto-translated if blank)')}<input name="title_fa" maxLength={200}/></label>
+     <label>{t('عنوان انگلیسی بسته (اگر خالی باشد خودکار ترجمه می‌شود)','English title (auto-translated if blank)')}<input name="title_en" dir="ltr" maxLength={200} value={pkgTitleEn} onChange={e=>{setPkgTitleEn(e.target.value);if(!pkgSlugManual)setPkgSlug(toSlug(e.target.value))}}/></label>
+     <label>{t('شناسه لاتین (خودکار ساخته می‌شود)','Slug (auto-generated)')}<input name="slug" dir="ltr" placeholder={t('خودکار از عنوان','Auto from title')} value={pkgSlug} onChange={e=>{setPkgSlug(e.target.value);setPkgSlugManual(true)}}/></label>
      {field('sessions_count',t('تعداد جلسات (حداقل ۲)','Sessions count (min 2)'),'number')}
      {field('price_irr',t('قیمت کل بسته (ریال)','Price (IRR)'),'number')}
      {field('valid_days',t('مدت اعتبار (روز)','Validity (days)'),'number')}
