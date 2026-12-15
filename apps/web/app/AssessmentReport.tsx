@@ -267,7 +267,7 @@ export default function AssessmentReport({ schema, result, meta = {}, form, age,
           <h3><Bi name="bi-heart-pulse" /> {t('نتیجه تطبیق زوجین', 'Couple Compatibility Summary')}</h3>
           <p>
             {t('درصد سازگاری با', 'Compatibility with')} <strong>{extras.couple.partnerName}</strong>:{' '}
-            <strong style={{ color: '#c9455e' }}>{extras.couple.overallCompat}٪</strong> ({extras.couple.compatLabel})
+            <strong style={{ color: '#c9455e' }}>{extras.couple.overallCompat}{t('٪', '%')}</strong> ({extras.couple.compatLabel})
           </p>
           <div className="saba-couple-grid">
             {(extras.couple.needComparisons || []).map((c: any) => (
@@ -301,7 +301,7 @@ export default function AssessmentReport({ schema, result, meta = {}, form, age,
           <h3><Bi name="bi-lightbulb" /> {t('هوش‌های برتر گاردنر', 'Top Gardner Intelligences')}: {(extras.gardner.top3 || []).join('، ')}</h3>
           <div className="saba-tags-row">
             {(extras.gardner.sorted || []).map((g: any) => (
-              <span className="saba-tag-chip" key={g.key}><Bi name={g.info?.icon || 'bi-stars'} /> {g.key}: {g.pct}٪</span>
+              <span className="saba-tag-chip" key={g.key}><Bi name={g.info?.icon || 'bi-stars'} /> {g.key}: {g.pct}{t('٪', '%')}</span>
             ))}
           </div>
         </div>
@@ -312,7 +312,7 @@ export default function AssessmentReport({ schema, result, meta = {}, form, age,
           <h3><Bi name="bi-compass" /> {t('کد رغبت شغلی هالند (RIASEC)', 'Holland Career Code')}: <span className="saba-pill-code">{extras.holland.code}</span></h3>
           <div className="saba-tags-row">
             {(extras.holland.sorted || []).map((h: any) => (
-              <span className="saba-tag-chip" key={h.key}>{h.name} ({h.key}): {h.pct}٪</span>
+              <span className="saba-tag-chip" key={h.key}>{h.name} ({h.key}): {h.pct}{t('٪', '%')}</span>
             ))}
           </div>
         </div>
@@ -391,7 +391,7 @@ export default function AssessmentReport({ schema, result, meta = {}, form, age,
             <article key={r.subscale || i}>
               <h3>
                 <i style={{ background: r.color || '#1B5E8A' }} />
-                {subs.find((s: any) => s.key === r.subscale)?.name || r.subscale}
+                {((sub: any) => (en ? sub?.name_en || sub?.name : sub?.name))(subs.find((s: any) => s.key === r.subscale)) || r.subscale}
               </h3>
               <ul>
                 {(r.items || []).map((x: string, j: number) => (

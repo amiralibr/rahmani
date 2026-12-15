@@ -845,7 +845,7 @@ export default function Assessments({ en = false }: { en?: boolean }) {
                   </div>
                   <div className="assessment-progress">
                     <progress value={done} max={questions.length || 1} />
-                    <strong>{Math.round((done / Math.max(1, questions.length)) * 100)}٪</strong>
+                    <strong>{Math.round((done / Math.max(1, questions.length)) * 100)}{t('٪', '%')}</strong>
                   </div>
                 </div>
 
@@ -866,7 +866,7 @@ export default function Assessments({ en = false }: { en?: boolean }) {
                       <summary className="saba-subscale-summary">
                         <span>
                           {s.icon ? <><Bi name={s.icon} /> </> : null}
-                          {s.name}
+                          {en ? s.name_en || s.name : s.name}
                         </span>
                         <small className={subDone === subAll.length ? 'ok' : ''}>
                           {subDone}/{subAll.length}
@@ -885,7 +885,7 @@ export default function Assessments({ en = false }: { en?: boolean }) {
                             key={q.id}
                           >
                             <legend>
-                              {qNumber}. {q.text_fa || q.id}
+                              {qNumber}. {en ? q.text_en || q.text_fa || q.id : q.text_fa || q.text_en || q.id}
                             </legend>
 
                             {q.qType === 'speed_game' ? (
