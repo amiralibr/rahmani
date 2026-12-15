@@ -97,6 +97,325 @@ function CogSymbol({ name, size = 28 }: { name: string; size?: number }) {
   );
 }
 
+
+function DigitSpanGame({
+  q,
+  value,
+  onChange,
+  en,
+}: {
+  q: any;
+  value: number | undefined;
+  onChange: (v: number) => void;
+  en: boolean;
+}) {
+  const isBackward = String(q.id || '').includes('backward');
+  const maxVal = Number(q.maxVal ?? (isBackward ? 4 : 5));
+  const rawSeqs: string[] = Array.isArray(q.sequences) && q.sequences.length
+    ? q.sequences
+    : isBackward
+      ? ['۲-۵', '۹-۴-۱', '۷-۲-۸-۳', '۵-۱-۹-۴-۶']
+      : ['۵-۸', '۶-۲-۹', '۴-۷-۱-۸', '۹-۳-۵-۲-۷', '۲-۸-۴-۹-۶-۱'];
+
+  const sequences = rawSeqs.map((s) =>
+    toLatinDigits(String(s))
+      .split(/[^0-9]+/)
+      .filter(Boolean),
+  );
+
+  const toFa = (s: string) =>
+    en ? s : s.replace(/[0-9]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+
+  const [stageIdx, setStageIdx] = useState(0);
+  const [phase, setPhase] = useState<'idle' | 'showing' | 'input' | 'done'>('idle');
+  const [activePos, setActivePos] = useState(-1);
+  const [visibleDigit, setVisibleDigit] = useState<string | null>(null);
+  const [typed, setTyped] = useState('');
+  const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [bestPassed, setBestPassed] = useState<number>(value ?? 0);
+  const [peekExaminer, setPeekExaminer] = useState(false);
+  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  function clearTimers() {
+    timersRef.current.forEach((id) => clearTimeout(id));
+    timersRef.current = [];
+  }
+
+  useEffect(() => {
+    return () => clearTimers();
+  }, []);
+
+  function playStage(idx: number) {
+    clearTimers();
+    const digits = sequences[idx] || [];
+    setStageIdx(idx);
+    setTyped('');
+    setFeedback(null);
+    setPhase('showing');
+    setActivePos(-1);
+    setVisibleDigit(null);
+
+    const stepMs = 1150;
+    const showMs = 880;
+    digits.forEach((d, i) => {
+      const tShow = setTimeout(() => {
+        setActivePos(i);
+        setVisibleDigit(d);
+      }, 300 + i * stepMs);
+      const tHide = setTimeout(() => {
+        setVisibleDigit(null);
+      }, 300 + i * stepMs + showMs);
+      timersRef.current.push(tShow, tHide);
+    });
+
+    const tEnd = setTimeout(() => {
+      setActivePos(-1);
+      setVisibleDigit(null);
+      setPhase('input');
+    }, 300 + digits.length * stepMs + 150);
+    timersRef.current.push(tEnd);
+  }
+
+  function handleResult(passed: boolean) {
+    const seq = sequences[stageIdx] || [];
+    const expected = isBackward ? [...seq].reverse().join('') : seq.join('');
+    if (passed) {
+      const nextScore = Math.min(maxVal, Math.max(bestPassed, stageIdx + 1));
+      setBestPassed(nextScore);
+      onChange(nextScore);
+      if (stageIdx + 1 < sequences.length) {
+        setFeedback({
+          ok: true,
+          msg: en
+            ? `Correct! Moving to level ${stageIdx + 2} (${sequences[stageIdx + 1].length} digits).`
+            : `آفرین! پاسخ درست بود. آماده مرحله ${toFa(String(stageIdx + 2))} (${toFa(String(sequences[stageIdx + 1].length))} رقم).`,
+        });
+        setStageIdx(stageIdx + 1);
+        setTyped('');
+        setPhase('idle');
+      } else {
+        setFeedback({
+          ok: true,
+          msg: en
+            ? `All levels completed! Score recorded: ${nextScore}/${maxVal}.`
+            : `همه مراحل با موفقیت انجام شد! نمره ثبت‌شده: ${toFa(String(nextScore))} از ${toFa(String(maxVal))}.`,
+        });
+        setPhase('done');
+      }
+    } else {
+      const finalScore = Math.min(maxVal, bestPassed);
+      onChange(finalScore);
+      setFeedback({
+        ok: false,
+        msg: en
+          ? `Incorrect (expected: ${expected}). Recorded highest level: ${finalScore}/${maxVal}.`
+          : `پاسخ نادرست بود (ترتیب صحیح: ${toFa(expected.split('').join(' - '))}). بالاترین مرحله صحیح ثبت شد: ${toFa(String(finalScore))} از ${toFa(String(maxVal))}.`,
+      });
+      setPhase('done');
+    }
+  }
+
+  function checkTypedAnswer() {
+    const seq = sequences[stageIdx] || [];
+    const expected = isBackward ? [...seq].reverse().join('') : seq.join('');
+    const cleaned = toLatinDigits(typed).replace(/[^0-9]/g, '');
+    if (!cleaned) return;
+    handleResult(cleaned === expected);
+  }
+
+  function resetAll() {
+    clearTimers();
+    setStageIdx(0);
+    setBestPassed(0);
+    setTyped('');
+    setFeedback(null);
+    setPhase('idle');
+    setVisibleDigit(null);
+    setActivePos(-1);
+    onChange(0);
+  }
+
+  const currentSeq = sequences[stageIdx] || [];
+
+  return (
+    <div className="saba-span-box">
+      <div className="saba-span-header">
+        <strong style={{ color: '#0d3a5c' }}>
+          {en
+            ? `${isBackward ? 'Backward' : 'Forward'} Digit Span — Level ${stageIdx + 1}/${sequences.length} (${currentSeq.length} digits)`
+            : `${isBackward ? 'فراخوانی معکوس ارقام' : 'فراخوانی مستقیم ارقام'} — مرحله ${toFa(String(stageIdx + 1))} از ${toFa(String(sequences.length))} (${toFa(String(currentSeq.length))} رقم)`}
+        </strong>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          {value !== undefined && (
+            <span style={{ background: '#e3f5ea', color: '#1f6f4a', padding: '3px 10px', borderRadius: 12, fontWeight: 700, fontSize: 13 }}>
+              {en ? `Recorded: ${value}/${maxVal}` : `نمره ثبت‌شده: ${toFa(String(value))} از ${toFa(String(maxVal))}`}
+            </span>
+          )}
+          <button type="button" className="outline" style={{ fontSize: 12, padding: '4px 10px' }} onClick={() => setPeekExaminer((p) => !p)}>
+            {peekExaminer
+              ? (en ? 'Hide sequence' : 'مخفی کردن رشته')
+              : (en ? 'Examiner peek' : 'نمایش رشته برای آزمونگر')}
+          </button>
+        </div>
+      </div>
+
+      {peekExaminer && (
+        <div className="saba-span-peek">
+          <span>{en ? 'Current sequence:' : 'رشته این مرحله:'} </span>
+          <strong dir="ltr" style={{ letterSpacing: 2 }}>{toFa(currentSeq.join(' - '))}</strong>
+          {isBackward && (
+            <span style={{ marginInlineStart: 12, color: '#0d3a5c' }}>
+              ({en ? 'Reverse answer:' : 'پاسخ معکوس صحیح:'} <strong dir="ltr">{toFa([...currentSeq].reverse().join(' - '))}</strong>)
+            </span>
+          )}
+        </div>
+      )}
+
+      <div className="saba-span-stage" aria-live="polite">
+        {phase === 'showing' ? (
+          <>
+            <div className="saba-span-dots">
+              {currentSeq.map((_, i) => (
+                <span key={i} className={'saba-span-dot' + (i === activePos ? ' active' : i < activePos ? ' done' : '')} />
+              ))}
+            </div>
+            <div className="saba-span-digit-wrap">
+              {visibleDigit !== null ? (
+                <span key={`${stageIdx}-${activePos}`} className="saba-span-digit">
+                  {toFa(visibleDigit)}
+                </span>
+              ) : (
+                <span className="saba-span-gap">•</span>
+              )}
+            </div>
+            <small style={{ color: '#4d6575' }}>
+              {en ? 'Watch the digits carefully…' : 'با دقت به ارقامی که یکی‌یکی نمایش داده می‌شوند نگاه کنید…'}
+            </small>
+          </>
+        ) : phase === 'input' ? (
+          <div style={{ width: '100%', maxWidth: 380, margin: '0 auto', textAlign: 'center' }}>
+            <p style={{ margin: '0 0 8px', fontWeight: 600, color: '#0d3a5c', fontSize: 14 }}>
+              {isBackward
+                ? (en ? 'Enter the digits in REVERSE order:' : 'ارقام دیده‌شده را به ترتیب «معکوس» (از آخر به اول) وارد کنید:')
+                : (en ? 'Enter the digits in the EXACT order shown:' : 'ارقام دیده‌شده را به همان ترتیب نمایش وارد کنید:')}
+            </p>
+            <input
+              type="text"
+              inputMode="numeric"
+              dir="ltr"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  checkTypedAnswer();
+                }
+              }}
+              placeholder={en ? 'e.g. 58' : 'مثلاً 58'}
+              style={{ textAlign: 'center', fontSize: 22, letterSpacing: 6, fontWeight: 700, padding: '8px 12px', width: '100%', maxWidth: 240, margin: '0 auto 10px', display: 'block' }}
+            />
+            <div className="saba-span-keypad" dir="ltr">
+              {['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  className="saba-span-key"
+                  onClick={() => setTyped((prev) => prev + d)}
+                >
+                  {toFa(d)}
+                </button>
+              ))}
+              <button type="button" className="saba-span-key clear" onClick={() => setTyped((prev) => prev.slice(0, -1))}>
+                ⌫
+              </button>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'center', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+              <button type="button" className="solid" onClick={checkTypedAnswer} disabled={!typed.trim()}>
+                {en ? 'Check answer' : 'بررسی پاسخ'}
+              </button>
+              <button type="button" className="outline" onClick={() => playStage(stageIdx)}>
+                {en ? 'Replay digits' : 'پخش مجدد'}
+              </button>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'center', gap: 8, flexWrap: 'wrap', marginTop: 8, paddingTop: 8, borderTop: '1px dashed #cddce6' }}>
+              <small style={{ width: '100%', color: '#5b7282' }}>
+                {en ? 'Or examiner direct scoring:' : 'یا ثبت مستقیم توسط آزمونگر (در پاسخ شفاهی):'}
+              </small>
+              <button type="button" className="outline" style={{ borderColor: '#16a34a', color: '#15803d' }} onClick={() => handleResult(true)}>
+                {en ? 'Correct (Next level)' : 'پاسخ شفاهی صحیح بود'}
+              </button>
+              <button type="button" className="outline" style={{ borderColor: '#dc2626', color: '#b91c1c' }} onClick={() => handleResult(false)}>
+                {en ? 'Incorrect (Stop)' : 'پاسخ شفاهی نادرست بود'}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div style={{ textAlign: 'center' }}>
+            <p style={{ margin: '0 0 10px', color: '#334e60', fontSize: 14 }}>
+              {phase === 'done'
+                ? (en ? 'Task finished. You can restart or adjust the score below.' : 'این بخش به پایان رسید. می‌توانید مجدداً اجرا کنید یا نمره را پایین تنظیم کنید.')
+                : (en
+                    ? `Press Start to display ${currentSeq.length} digits one by one.`
+                    : `دکمه شروع را بزنید تا ${toFa(String(currentSeq.length))} رقم یکی‌یکی روی صفحه نمایش داده شوند.`)}
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'center', gap: 8, flexWrap: 'wrap' }}>
+              {phase !== 'done' && (
+                <button type="button" className="solid" onClick={() => playStage(stageIdx)}>
+                  {stageIdx === 0
+                    ? (en ? 'Start digit animation' : 'شروع نمایش ارقام')
+                    : (en ? `Play level ${stageIdx + 1}` : `پخش مرحله ${toFa(String(stageIdx + 1))}`)}
+                </button>
+              )}
+              {(phase === 'done' || stageIdx > 0) && (
+                <button type="button" className="outline" onClick={resetAll}>
+                  {en ? 'Restart from level 1' : 'شروع مجدد از مرحله ۱'}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {feedback && (
+        <div
+          style={{
+            marginTop: 8,
+            padding: '8px 12px',
+            borderRadius: 8,
+            fontSize: 13,
+            fontWeight: 600,
+            background: feedback.ok ? '#dcfce7' : '#fee2e2',
+            color: feedback.ok ? '#166534' : '#991b1b',
+          }}
+        >
+          {feedback.msg}
+        </div>
+      )}
+
+      <div className="saba-span-manual">
+        <span style={{ fontSize: 13, color: '#4d6575' }}>
+          {en ? `Direct score selection (0–${maxVal}):` : `انتخاب مستقیم نمره (۰ تا ${toFa(String(maxVal))}):`}
+        </span>
+        <div className="saba-span-score-row">
+          {Array.from({ length: maxVal + 1 }, (_, n) => (
+            <button
+              key={n}
+              type="button"
+              className={'saba-span-score-btn' + (Number(value) === n ? ' active' : '')}
+              onClick={() => {
+                setBestPassed(n);
+                onChange(n);
+              }}
+            >
+              {toFa(String(n))}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function MatrixShape({ shape, color, scale, px = 54 }: { shape: string; color: string; scale: number; px?: number }) {
   const size = scale === 1 ? 26 : scale === 2 ? 46 : 68;
   const half = 50 - size / 2;
@@ -1125,7 +1444,14 @@ export default function Assessments({ en = false }: { en?: boolean }) {
                               {qNumber}. {en ? q.text_en || q.text_fa || q.id : q.text_fa || q.text_en || q.id}
                             </legend>
 
-                            {q.qType === 'speed_game' ? (
+                            {q.qType === 'span' ? (
+                              <DigitSpanGame
+                                q={q}
+                                value={answers[q.id]}
+                                onChange={(v) => setAnswers((prev) => ({ ...prev, [q.id]: v }))}
+                                en={en}
+                              />
+                            ) : q.qType === 'speed_game' ? (
                               <SpeedSymbolGame
                                 q={q}
                                 value={answers[q.id]}
