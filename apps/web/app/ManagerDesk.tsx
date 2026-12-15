@@ -1,5 +1,6 @@
 'use client';
 import WebinarsAdmin from './WebinarsAdmin';
+import SocialSyncAdmin from './SocialSyncAdmin';
 import {useState, useEffect, type ReactNode} from 'react';
 import AssessmentsAdmin from './AssessmentsAdmin';import {SupportQueue,AcademyManager} from './SupportAcademyDesk';
 import FinanceAdvancedDesk from './FinanceAdvancedDesk';
@@ -344,6 +345,7 @@ export default function ManagerDesk({en,role,refundApprover,busy,run,request,ope
   </div>
 
   <div className="sp-section-stack" hidden={!show('cms')} style={show('cms')?undefined:{display:"none"}}>
+   <SocialSyncAdmin en={en} request={request} run={run} busy={busy}/>
    <CmsManager en={en} request={request} run={run} busy={busy}/>
    <details className="desk-item" onToggle={e=>{if(e.currentTarget.open)void run(load)}}><summary>{t('بازبینی مقالات ارسالی مجله','Journal review queue')}</summary><p>{t('انتشار فقط پس از تأیید شما؛ ایمیل نویسنده عمومی نمی‌شود.','Nothing is published before your decision; author email is never public.')}</p>{subs.map(s=><article key={s.id} className="desk-item"><strong>{s.title}</strong><p><bdi>{s.author}</bdi> · <bdi>{s.email}</bdi></p><p>{s.abstract}</p><button type="button" className="outline" disabled={busy} onClick={()=>void run(async()=>{await openBody(s.id)})}>{read[s.id]?t('متن کامل دیده شد','Full text loaded'):t('خواندن متن کامل','Read full text')}</button>{read[s.id]&&read[s.id].split(/\n+/).map((p,i)=><p key={i}>{p}</p>)}<div className="actions"><button type="button" className="solid" disabled={busy} onClick={()=>{if(window.confirm(t('این مقاله منتشر شود؟','Publish this article?')))void run(async()=>{await request('/api/v1/journal/submissions/'+s.id,{method:'PATCH',body:JSON.stringify({status:'accepted'})});await load()})}}>{t('پذیرش و انتشار','Accept and publish')}</button><button type="button" className="outline" disabled={busy} onClick={()=>{if(window.confirm(t('این مقاله رد شود؟','Reject this article?')))void run(async()=>{await request('/api/v1/journal/submissions/'+s.id,{method:'PATCH',body:JSON.stringify({status:'rejected'})});await load()})}}>{t('رد کردن','Reject')}</button></div></article>)}{!subs.length&&!busy&&<p>{t('متنی در انتظار بررسی نیست.','No pending submissions.')}</p>}</details>
   </div>
