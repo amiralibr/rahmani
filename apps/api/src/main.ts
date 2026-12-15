@@ -56,6 +56,8 @@ async function main(){
   app.use('/api/v1/clinical-assessments',json({limit:'32kb'}));
   app.use('/api/v1/crm',json({limit:'16kb'}));
   app.use('/api/v1/meeting-sessions',json({limit:'8kb'}));
+  app.use('/api/v1/webinars',json({limit:'64kb'}));
+  app.use('/api/v1/manager/webinars',json({limit:'64kb'}));
   app.use('/api/v1/specialists/applications',rateLimit({windowMs:60*60*1000,limit:5,standardHeaders:'draft-7',legacyHeaders:false}));
   app.useBodyParser('json',{limit:'4kb'});
   app.use(['/api/v1/client/register','/api/v1/client/register/otp','/api/v1/client/email/otp','/api/v1/client/email/verify','/api/v1/client/email/login/request','/api/v1/client/email/login/verify','/api/v1/client/email/recovery/request','/api/v1/client/email/recovery/reset','/api/v1/client/login','/api/v1/client/recovery','/api/v1/client/otp/request','/api/v1/client/login/otp','/api/v1/client/recovery/otp'],rateLimit({windowMs:15*60*1000,limit:25,standardHeaders:'draft-7',legacyHeaders:false}));
@@ -82,7 +84,7 @@ async function main(){
     }
     try{
       const esc=(s:string)=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-      const staticPaths=['/','/about/','/services/','/specialists/','/branches/','/academy/','/academy/verify/','/assessments/','/journal/','/faq/','/contact/','/profile/','/privacy/','/terms/','/search/'];
+      const staticPaths=['/','/about/','/services/','/specialists/','/branches/','/academy/','/academy/verify/','/assessments/','/webinars/','/journal/','/faq/','/contact/','/profile/','/privacy/','/terms/','/search/'];
       const entries:{fa:string;en:string;lastmod?:string}[]=staticPaths.map(p=>({fa:p,en:'/en'+(p==='/'?'/':p)}));
       const seen=new Set(staticPaths);
       if(db){

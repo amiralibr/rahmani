@@ -8,7 +8,7 @@ import {useEffect} from 'react';
 import InstituteLogo from './InstituteLogo';
 import {safePath} from './paths';
 
-export type NavKey='home'|'services'|'specialists'|'academy'|'journal'|'about'|'contact'|'faq'|'branches'|'assessments'|'search'|'account'|'verify';
+export type NavKey='home'|'services'|'specialists'|'academy'|'journal'|'about'|'contact'|'faq'|'branches'|'assessments'|'webinars'|'search'|'account'|'verify';
 
 
 export function navItems(en:boolean){
@@ -18,6 +18,7 @@ export function navItems(en:boolean){
     {key:'services' as NavKey,href:base+'services/',label:en?'Services':'خدمات'},
     {key:'specialists' as NavKey,href:base+'specialists/',label:en?'Team':'متخصصان'},
     {key:'academy' as NavKey,href:base+'academy/',label:en?'Academy':'آکادمی'},
+    {key:'webinars' as NavKey,href:base+'webinars/',label:en?'Webinars':'وبینارها'},
     {key:'journal' as NavKey,href:base+'journal/',label:en?'Journal':'مجله'},
     {key:'assessments' as NavKey,href:base+'assessments/',label:en?'Tests':'آزمون‌ها'},
     {key:'about' as NavKey,href:base+'about/',label:en?'About':'درباره ما'},

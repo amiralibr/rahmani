@@ -1,0 +1,905 @@
+import {
+  BadRequestException,
+  Body,
+  ConflictException,
+  Controller,
+  Delete,
+  ForbiddenException,
+  Get,
+  Header,
+  Inject,
+  NotFoundException,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  Req,
+  Res,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { chmod, mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
+import { extname, resolve, sep } from 'node:path';
+import { DataSource, MigrationInterface, QueryRunner } from 'typeorm';
+import { autoFillObjectPairs, slugifyFromText } from './auto-translate';
+import { EnvNotificationProvider } from './notifications';
+import { ManagerGuard } from './panels';
+
+type UploadedMaterial = {
+  originalname: string;
+  mimetype: string;
+  size: number;
+  buffer: Buffer;
+};
+
+const MAX_MATERIAL_BYTES = 25 * 1024 * 1024;
+
+const ALLOWED_MATERIALS: Record<string, { mime: string; check: (b: Buffer) => boolean }> = {
+  '.pdf': {
+    mime: 'application/pdf',
+    check: (b) => b.length >= 4 && b.subarray(0, 4).toString('ascii') === '%PDF',
+  },
+  '.pptx': {
+    mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    check: (b) => b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b,
+  },
+  '.ppt': {
+    mime: 'application/vnd.ms-powerpoint',
+    check: (b) => b.length >= 4 && b[0] === 0xd0 && b[1] === 0xcf && b[2] === 0x11 && b[3] === 0xe0,
+  },
+  '.jpg': {
+    mime: 'image/jpeg',
+    check: (b) => b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  },
+  '.jpeg': {
+    mime: 'image/jpeg',
+    check: (b) => b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  },
+  '.png': {
+    mime: 'image/png',
+    check: (b) => b.length >= 4 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47,
+  },
+  '.webp': {
+    mime: 'image/webp',
+    check: (b) => b.length >= 12 && b.subarray(0, 4).toString('ascii') === 'RIFF' && b.subarray(8, 12).toString('ascii') === 'WEBP',
+  },
+};
+
+function materialsRoot() {
+  const base = resolve(
+    process.env.PRIVATE_UPLOAD_DIR ||
+      (process.env.NODE_ENV === 'test' ? '/tmp/rahmani-private-uploads' : '../private-uploads'),
+  );
+  return resolve(base, 'webinar-materials');
+}
+
+function toLatinDigits(s: string): string {
+  return s
+    .replace(/[۰-۹]/g, (c) => String(c.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x0660));
+}
+
+function cleanStr(v: unknown, max = 300): string {
+  return String(v ?? '').trim().slice(0, max);
+}
+
+function normalizePhone(v: unknown): string {
+  const d = toLatinDigits(String(v ?? '')).replace(/[^0-9+]/g, '');
+  if (d.startsWith('+98') && d.length === 13) return '0' + d.slice(3);
+  if (d.startsWith('98') && d.length === 12) return '0' + d.slice(2);
+  if (d.length === 10 && d.startsWith('9')) return '0' + d;
+  return d;
+}
+
+function generateCode(prefix: string, len = 6): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = randomBytes(len);
+  let out = '';
+  for (let i = 0; i < len; i++) out += alphabet[bytes[i] % alphabet.length];
+  return prefix ? `${prefix}-${out}` : out;
+}
+
+function signWebinarRoomUrl(
+  room: string,
+  role: 'host' | 'participant',
+  subjectId: string,
+  displayName: string,
+  muteOnEntry: boolean,
+): { url: string; authenticated_room: boolean } {
+  const base = (process.env.VIDEO_PROVIDER_BASE_URL || 'https://meet.jit.si').replace(/\/+$/, '');
+  const secret = (process.env.JITSI_JWT_SECRET || '').trim();
+  const appId = (process.env.JITSI_APP_ID || '').trim();
+  const isMod = role === 'host';
+  const hashParts = [
+    `userInfo.displayName=${encodeURIComponent(JSON.stringify(displayName || (isMod ? 'Host' : 'Participant')))}`,
+    'config.prejoinPageEnabled=true',
+  ];
+  if (!isMod && muteOnEntry) {
+    hashParts.push('config.startWithAudioMuted=true', 'config.startWithVideoMuted=true');
+  }
+  const hash = `#${hashParts.join('&')}`;
+  if (!secret || !appId) {
+    return { url: `${base}/${room}${hash}`, authenticated_room: false };
+  }
+  const b64url = (v: unknown) => Buffer.from(JSON.stringify(v)).toString('base64url');
+  const now = Math.floor(Date.now() / 1000);
+  const header = { alg: 'HS256', typ: 'JWT' };
+  const payload = {
+    aud: 'jitsi',
+    iss: appId,
+    sub: new URL(base).hostname,
+    room,
+    exp: now + 14400,
+    nbf: now - 30,
+    moderator: isMod,
+    context: {
+      user: {
+        id: subjectId,
+        name: displayName || (isMod ? 'Moderator' : 'Participant'),
+        moderator: isMod,
+      },
+      features: {
+        recording: isMod,
+        livestreaming: false,
+      },
+    },
+  };
+  const body = `${b64url(header)}.${b64url(payload)}`;
+  const sig = createHmac('sha256', secret).update(body).digest('base64url');
+  return { url: `${base}/${room}?jwt=${body}.${sig}${hash}`, authenticated_room: true };
+}
+
+export class Webinars1795046400055 implements MigrationInterface {
+  async up(q: QueryRunner) {
+    await q.query(`
+      CREATE TABLE IF NOT EXISTS webinars (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        slug text NOT NULL UNIQUE,
+        title_fa text NOT NULL,
+        title_en text NOT NULL DEFAULT '',
+        description_fa text NOT NULL DEFAULT '',
+        description_en text NOT NULL DEFAULT '',
+        speaker_fa text NOT NULL DEFAULT '',
+        speaker_en text NOT NULL DEFAULT '',
+        organization_name text NOT NULL DEFAULT '',
+        starts_at timestamptz NOT NULL,
+        duration_minutes integer NOT NULL DEFAULT 90,
+        capacity integer NOT NULL DEFAULT 45,
+        fee_irr integer NOT NULL DEFAULT 0,
+        access_code text NOT NULL DEFAULT '',
+        meeting_room text NOT NULL UNIQUE,
+        status text NOT NULL DEFAULT 'scheduled' CHECK (status IN ('scheduled','live','completed','cancelled')),
+        allow_certificates boolean NOT NULL DEFAULT true,
+        mute_on_entry boolean NOT NULL DEFAULT true,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now()
+      )
+    `);
+    await q.query(`
+      CREATE TABLE IF NOT EXISTS webinar_registrations (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        webinar_id uuid NOT NULL REFERENCES webinars(id) ON DELETE CASCADE,
+        full_name text NOT NULL,
+        phone text NOT NULL,
+        email text NOT NULL DEFAULT '',
+        organization text NOT NULL DEFAULT '',
+        join_code text NOT NULL,
+        payment_status text NOT NULL DEFAULT 'free' CHECK (payment_status IN ('free','org_code','pending','paid')),
+        attended boolean NOT NULL DEFAULT false,
+        joined_at timestamptz,
+        join_count integer NOT NULL DEFAULT 0,
+        certificate_code text NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        UNIQUE (webinar_id, phone)
+      )
+    `);
+    await q.query(`
+      CREATE TABLE IF NOT EXISTS webinar_materials (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        webinar_id uuid NOT NULL REFERENCES webinars(id) ON DELETE CASCADE,
+        title text NOT NULL,
+        original_name text NOT NULL,
+        storage_key text NOT NULL UNIQUE,
+        mime_type text NOT NULL,
+        size_bytes integer NOT NULL,
+        is_public boolean NOT NULL DEFAULT false,
+        created_at timestamptz NOT NULL DEFAULT now()
+      )
+    `);
+    await q.query(`
+      CREATE TABLE IF NOT EXISTS webinar_questions (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        webinar_id uuid NOT NULL REFERENCES webinars(id) ON DELETE CASCADE,
+        author_name text NOT NULL,
+        question_text text NOT NULL,
+        answer_text text NOT NULL DEFAULT '',
+        is_answered boolean NOT NULL DEFAULT false,
+        created_at timestamptz NOT NULL DEFAULT now()
+      )
+    `);
+    await q.query(`CREATE INDEX IF NOT EXISTS idx_webinars_starts_at ON webinars(starts_at DESC)`);
+    await q.query(`CREATE INDEX IF NOT EXISTS idx_webinar_regs_wid ON webinar_registrations(webinar_id, created_at DESC)`);
+    await q.query(`CREATE INDEX IF NOT EXISTS idx_webinar_mats_wid ON webinar_materials(webinar_id, created_at DESC)`);
+    await q.query(`CREATE INDEX IF NOT EXISTS idx_webinar_qs_wid ON webinar_questions(webinar_id, created_at DESC)`);
+  }
+
+  async down(q: QueryRunner) {
+    await q.query('DROP TABLE IF EXISTS webinar_questions');
+    await q.query('DROP TABLE IF EXISTS webinar_materials');
+    await q.query('DROP TABLE IF EXISTS webinar_registrations');
+    await q.query('DROP TABLE IF EXISTS webinars');
+  }
+}
+
+@Controller('api/v1/webinars')
+export class WebinarsPublicController {
+  constructor(
+    @Inject(DataSource) private readonly db: DataSource,
+    @Inject(EnvNotificationProvider) private readonly notify: EnvNotificationProvider,
+  ) {}
+
+  @Get()
+  @Header('Cache-Control', 'no-store')
+  async listPublic() {
+    const rows = await this.db.query(`
+      SELECT
+        w.id, w.slug, w.title_fa, w.title_en, w.description_fa, w.description_en,
+        w.speaker_fa, w.speaker_en, w.organization_name, w.starts_at, w.duration_minutes,
+        w.capacity, w.fee_irr, (w.access_code <> '') AS has_access_code,
+        w.status, w.allow_certificates, w.mute_on_entry,
+        (SELECT count(*)::int FROM webinar_registrations r WHERE r.webinar_id = w.id) AS registered_count,
+        (SELECT count(*)::int FROM webinar_materials m WHERE m.webinar_id = w.id) AS materials_count
+      FROM webinars w
+      WHERE w.status <> 'cancelled'
+      ORDER BY
+        CASE w.status WHEN 'live' THEN 0 WHEN 'scheduled' THEN 1 ELSE 2 END,
+        w.starts_at ASC
+    `);
+    return { items: rows };
+  }
+
+  @Get(':slug')
+  @Header('Cache-Control', 'no-store')
+  async detailPublic(@Param('slug') slug: string) {
+    const [w] = await this.db.query(
+      `
+      SELECT
+        w.id, w.slug, w.title_fa, w.title_en, w.description_fa, w.description_en,
+        w.speaker_fa, w.speaker_en, w.organization_name, w.starts_at, w.duration_minutes,
+        w.capacity, w.fee_irr, (w.access_code <> '') AS has_access_code,
+        w.status, w.allow_certificates, w.mute_on_entry,
+        (SELECT count(*)::int FROM webinar_registrations r WHERE r.webinar_id = w.id) AS registered_count
+      FROM webinars w
+      WHERE w.slug = $1 AND w.status <> 'cancelled'
+      `,
+      [slug],
+    );
+    if (!w) throw new NotFoundException('Webinar not found');
+    const materials = await this.db.query(
+      `SELECT id, title, original_name, mime_type, size_bytes, is_public, created_at
+       FROM webinar_materials WHERE webinar_id = $1 ORDER BY created_at ASC`,
+      [w.id],
+    );
+    const questions = await this.db.query(
+      `SELECT id, author_name, question_text, answer_text, is_answered, created_at
+       FROM webinar_questions WHERE webinar_id = $1 ORDER BY created_at DESC LIMIT 80`,
+      [w.id],
+    );
+    return { webinar: w, materials, questions };
+  }
+
+  @Post(':slug/register')
+  @Header('Cache-Control', 'no-store')
+  async register(@Param('slug') slug: string, @Body() b: Record<string, unknown>) {
+    const fullName = cleanStr(b.full_name, 140);
+    const phone = normalizePhone(b.phone);
+    const email = cleanStr(b.email, 160).toLowerCase();
+    const organization = cleanStr(b.organization, 140);
+    const accessCodeInput = cleanStr(b.access_code, 64).toUpperCase();
+
+    if (fullName.length < 2) throw new BadRequestException('نام و نام خانوادگی را وارد کنید');
+    if (phone.length < 9 || phone.length > 16) throw new BadRequestException('شماره تماس معتبر وارد کنید');
+
+    const [w] = await this.db.query(
+      `SELECT * FROM webinars WHERE slug = $1 AND status <> 'cancelled'`,
+      [slug],
+    );
+    if (!w) throw new NotFoundException('وبینار یافت نشد');
+
+    const [existing] = await this.db.query(
+      `SELECT * FROM webinar_registrations WHERE webinar_id = $1 AND phone = $2`,
+      [w.id, phone],
+    );
+    if (existing) {
+      return {
+        already_registered: true,
+        registration: {
+          id: existing.id,
+          full_name: existing.full_name,
+          phone: existing.phone,
+          join_code: existing.join_code,
+          payment_status: existing.payment_status,
+          attended: existing.attended,
+          certificate_code: existing.certificate_code,
+        },
+      };
+    }
+
+    const [{ cnt }] = await this.db.query(
+      `SELECT count(*)::int AS cnt FROM webinar_registrations WHERE webinar_id = $1`,
+      [w.id],
+    );
+    if (cnt >= Number(w.capacity || 45)) {
+      throw new ConflictException('ظرفیت این وبینار تکمیل شده است');
+    }
+
+    const orgMatched =
+      Boolean(w.access_code) && accessCodeInput && accessCodeInput === String(w.access_code).trim().toUpperCase();
+    if (w.access_code && Number(w.fee_irr) === 0 && !orgMatched && accessCodeInput) {
+      throw new BadRequestException('کد اختصاصی مدرسه/سازمان نادرست است');
+    }
+
+    const paymentStatus = orgMatched
+      ? 'org_code'
+      : Number(w.fee_irr) > 0
+        ? 'pending'
+        : 'free';
+    const joinCode = generateCode('', 6);
+    const certCode = generateCode('SABA-W', 7);
+
+    const [created] = await this.db.query(
+      `INSERT INTO webinar_registrations(webinar_id, full_name, phone, email, organization, join_code, payment_status, certificate_code)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8)
+       RETURNING id, full_name, phone, join_code, payment_status, attended, certificate_code`,
+      [w.id, fullName, phone, email, organization, joinCode, paymentStatus, certCode],
+    );
+
+    if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      const origin = (process.env.PUBLIC_ORIGIN || 'https://saba-aramesh.ir').replace(/\/+$/, '');
+      void this.notify
+        .sendEmail({
+          to: email,
+          template: 'webinar_registered',
+          data: {
+            subject: `ثبت‌نام در وبینار ${w.title_fa} — مؤسسه آرامش بادصبا`,
+            title: `ثبت‌نام شما در وبینار ثبت شد`,
+            intro: `${fullName} عزیز، ثبت‌نام شما برای «${w.title_fa}» انجام شد. برای ورود به اتاق آنلاین و دریافت جزوه‌ها، کد ورود زیر را نزد خود نگه دارید.`,
+            code: joinCode,
+            rows: [
+              ['عنوان وبینار', w.title_fa],
+              ['مدرس', w.speaker_fa || 'مؤسسه آرامش بادصبا'],
+              ['وضعیت ثبت‌نام', paymentStatus === 'pending' ? 'در انتظار تأیید هزینه توسط پذیرش' : 'تأییدشده (آماده ورود)'],
+            ],
+            ctaUrl: `${origin}/webinars/?slug=${encodeURIComponent(w.slug)}`,
+            ctaLabel: 'ورود به صفحه وبینار',
+          },
+        })
+        .catch(() => {});
+    }
+
+    return { already_registered: false, registration: created };
+  }
+
+  @Post(':slug/enter')
+  @Header('Cache-Control', 'no-store')
+  async participantEnter(@Param('slug') slug: string, @Body() b: Record<string, unknown>) {
+    const phone = normalizePhone(b.phone);
+    const joinCode = cleanStr(b.join_code, 32).toUpperCase();
+    if (!phone || !joinCode) throw new BadRequestException('شماره تماس و کد ورود را وارد کنید');
+
+    const [w] = await this.db.query(
+      `SELECT * FROM webinars WHERE slug = $1 AND status <> 'cancelled'`,
+      [slug],
+    );
+    if (!w) throw new NotFoundException('وبینار یافت نشد');
+
+    const [reg] = await this.db.query(
+      `SELECT * FROM webinar_registrations WHERE webinar_id = $1 AND phone = $2`,
+      [w.id, phone],
+    );
+    if (!reg) throw new NotFoundException('ثبت‌نامی با این شماره برای این وبینار یافت نشد');
+
+    const validCode =
+      joinCode === String(reg.join_code).toUpperCase() ||
+      (Boolean(w.access_code) && joinCode === String(w.access_code).trim().toUpperCase());
+    if (!validCode) throw new ForbiddenException('کد ورود نادرست است');
+
+    if (reg.payment_status === 'pending') {
+      throw new ForbiddenException('ثبت‌نام شما هنوز توسط پذیرش تأیید مالی نشده است');
+    }
+    if (w.status === 'completed') {
+      throw new BadRequestException('این وبینار به پایان رسیده است؛ می‌توانید جزوه‌ها یا گواهی حضور را دریافت کنید');
+    }
+
+    await this.db.query(
+      `UPDATE webinar_registrations
+       SET attended = true, joined_at = COALESCE(joined_at, now()), join_count = join_count + 1
+       WHERE id = $1`,
+      [reg.id],
+    );
+
+    const link = signWebinarRoomUrl(
+      w.meeting_room,
+      'participant',
+      reg.id,
+      reg.full_name,
+      Boolean(w.mute_on_entry),
+    );
+    return {
+      ...link,
+      room: w.meeting_room,
+      status: w.status,
+      participant: {
+        full_name: reg.full_name,
+        attended: true,
+        certificate_code: reg.certificate_code,
+      },
+    };
+  }
+
+  @Get(':slug/materials/:materialId/download')
+  async downloadMaterial(
+    @Param('slug') slug: string,
+    @Param('materialId', ParseUUIDPipe) materialId: string,
+    @Query('phone') phoneQ: string | undefined,
+    @Query('code') codeQ: string | undefined,
+    @Res() res: Response,
+  ) {
+    const [row] = await this.db.query(
+      `SELECT m.*, w.id AS wid, w.access_code
+       FROM webinar_materials m
+       JOIN webinars w ON w.id = m.webinar_id
+       WHERE m.id = $1 AND w.slug = $2`,
+      [materialId, slug],
+    );
+    if (!row) throw new NotFoundException('فایل یافت نشد');
+
+    if (!row.is_public) {
+      const phone = normalizePhone(phoneQ);
+      const code = cleanStr(codeQ, 32).toUpperCase();
+      if (!phone || !code) throw new ForbiddenException('برای دانلود فایل، ابتدا ثبت‌نام یا کد ورود را وارد کنید');
+      const [reg] = await this.db.query(
+        `SELECT join_code, payment_status FROM webinar_registrations WHERE webinar_id = $1 AND phone = $2`,
+        [row.wid, phone],
+      );
+      const ok =
+        reg &&
+        reg.payment_status !== 'pending' &&
+        (code === String(reg.join_code).toUpperCase() ||
+          (row.access_code && code === String(row.access_code).trim().toUpperCase()));
+      if (!ok) throw new ForbiddenException('دسترسی به فایل برای این شماره/کد مجاز نیست');
+    }
+
+    const dir = materialsRoot();
+    const fullPath = resolve(dir, row.storage_key);
+    if (fullPath === dir || !fullPath.startsWith(dir + sep)) throw new BadRequestException('Invalid path');
+    let data: Buffer;
+    try {
+      data = await readFile(fullPath);
+    } catch {
+      throw new NotFoundException('فایل روی دیسک یافت نشد');
+    }
+
+    const safeName = String(row.original_name || 'material').replace(/["\r\n]/g, '');
+    res.setHeader('Content-Type', row.mime_type || 'application/octet-stream');
+    res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(safeName)}`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    return res.send(data);
+  }
+
+  @Post(':slug/questions')
+  @Header('Cache-Control', 'no-store')
+  async postQuestion(@Param('slug') slug: string, @Body() b: Record<string, unknown>) {
+    const authorName = cleanStr(b.author_name, 100);
+    const questionText = cleanStr(b.question_text, 1000);
+    if (authorName.length < 2) throw new BadRequestException('نام خود را وارد کنید');
+    if (questionText.length < 3) throw new BadRequestException('متن پرسش را بنویسید');
+
+    const [w] = await this.db.query(
+      `SELECT id FROM webinars WHERE slug = $1 AND status <> 'cancelled'`,
+      [slug],
+    );
+    if (!w) throw new NotFoundException('وبینار یافت نشد');
+
+    const [saved] = await this.db.query(
+      `INSERT INTO webinar_questions(webinar_id, author_name, question_text)
+       VALUES($1,$2,$3)
+       RETURNING id, author_name, question_text, answer_text, is_answered, created_at`,
+      [w.id, authorName, questionText],
+    );
+    return { question: saved };
+  }
+
+  @Get(':slug/certificate')
+  @Header('Cache-Control', 'no-store')
+  async getCertificate(
+    @Param('slug') slug: string,
+    @Query('phone') phoneQ: string | undefined,
+    @Query('code') codeQ: string | undefined,
+  ) {
+    const phone = normalizePhone(phoneQ);
+    const code = cleanStr(codeQ, 32).toUpperCase();
+    if (!phone || !code) throw new BadRequestException('شماره تماس و کد ورود الزامی است');
+
+    const [w] = await this.db.query(`SELECT * FROM webinars WHERE slug = $1`, [slug]);
+    if (!w) throw new NotFoundException('وبینار یافت نشد');
+    if (!w.allow_certificates) throw new ForbiddenException('صدور گواهی برای این وبینار فعال نیست');
+
+    const [reg] = await this.db.query(
+      `SELECT * FROM webinar_registrations WHERE webinar_id = $1 AND phone = $2`,
+      [w.id, phone],
+    );
+    if (!reg) throw new NotFoundException('ثبت‌نام یافت نشد');
+    const ok =
+      code === String(reg.join_code).toUpperCase() ||
+      (w.access_code && code === String(w.access_code).trim().toUpperCase());
+    if (!ok) throw new ForbiddenException('کد ورود نادرست است');
+    if (!reg.attended) throw new ForbiddenException('حضور شما در جلسه ثبت نشده است');
+
+    return {
+      certificate: {
+        code: reg.certificate_code,
+        participant_name: reg.full_name,
+        organization: reg.organization || w.organization_name || '',
+        webinar_title_fa: w.title_fa,
+        webinar_title_en: w.title_en || w.title_fa,
+        speaker_fa: w.speaker_fa || 'دکتر ابوالفضل رحمانی بادی',
+        speaker_en: w.speaker_en || 'Dr. Abolfazl Rahmani Badi',
+        starts_at: w.starts_at,
+        duration_minutes: w.duration_minutes,
+        joined_at: reg.joined_at,
+      },
+    };
+  }
+}
+
+@Controller('api/v1/manager/webinars')
+@UseGuards(ManagerGuard)
+export class WebinarsManagerController {
+  constructor(@Inject(DataSource) private readonly db: DataSource) {}
+
+  @Get()
+  @Header('Cache-Control', 'no-store')
+  async listManager() {
+    const rows = await this.db.query(`
+      SELECT
+        w.*,
+        (SELECT count(*)::int FROM webinar_registrations r WHERE r.webinar_id = w.id) AS registered_count,
+        (SELECT count(*)::int FROM webinar_registrations r WHERE r.webinar_id = w.id AND r.attended = true) AS attended_count,
+        (SELECT count(*)::int FROM webinar_materials m WHERE m.webinar_id = w.id) AS materials_count,
+        (SELECT count(*)::int FROM webinar_questions q WHERE q.webinar_id = w.id AND q.is_answered = false) AS open_questions_count
+      FROM webinars w
+      ORDER BY w.starts_at DESC
+    `);
+    return { items: rows };
+  }
+
+  @Post()
+  @Header('Cache-Control', 'no-store')
+  async create(@Body() b: Record<string, unknown>) {
+    const input = await autoFillObjectPairs(
+      {
+        title_fa: cleanStr(b.title_fa, 200),
+        title_en: cleanStr(b.title_en, 200),
+        description_fa: cleanStr(b.description_fa, 4000),
+        description_en: cleanStr(b.description_en, 4000),
+        speaker_fa: cleanStr(b.speaker_fa || 'دکتر ابوالفضل رحمانی بادی', 140),
+        speaker_en: cleanStr(b.speaker_en, 140),
+      },
+      [
+        ['title_fa', 'title_en', 200],
+        ['description_fa', 'description_en', 4000],
+        ['speaker_fa', 'speaker_en', 140],
+      ],
+    );
+    if (!input.title_fa && !input.title_en) {
+      throw new BadRequestException('عنوان وبینار را وارد کنید');
+    }
+    const startsAtRaw = cleanStr(b.starts_at, 64);
+    const startsAt = startsAtRaw ? new Date(startsAtRaw) : new Date(Date.now() + 86400_000);
+    if (Number.isNaN(startsAt.getTime())) throw new BadRequestException('تاریخ و ساعت وبینار نامعتبر است');
+
+    const duration = Math.max(15, Math.min(480, Number(b.duration_minutes ?? 90) || 90));
+    const capacity = Math.max(2, Math.min(500, Number(b.capacity ?? 45) || 45));
+    const feeIrr = Math.max(0, Math.min(500_000_000, Math.round(Number(b.fee_irr ?? 0) || 0)));
+    const orgName = cleanStr(b.organization_name, 140);
+    const accessCode = cleanStr(b.access_code, 32).toUpperCase();
+    const allowCert = b.allow_certificates !== false;
+    const muteOnEntry = b.mute_on_entry !== false;
+
+    const baseSlug = slugifyFromText(cleanStr(b.slug, 80) || input.title_en || input.title_fa, 'webinar');
+    const slug = `${baseSlug}-${randomBytes(3).toString('hex')}`;
+    const room = `wbn-${randomBytes(12).toString('hex')}`;
+
+    const [created] = await this.db.query(
+      `INSERT INTO webinars(
+        slug, title_fa, title_en, description_fa, description_en,
+        speaker_fa, speaker_en, organization_name, starts_at, duration_minutes,
+        capacity, fee_irr, access_code, meeting_room, allow_certificates, mute_on_entry
+      ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+      RETURNING *`,
+      [
+        slug,
+        input.title_fa || input.title_en,
+        input.title_en || input.title_fa,
+        input.description_fa || '',
+        input.description_en || '',
+        input.speaker_fa || '',
+        input.speaker_en || '',
+        orgName,
+        startsAt.toISOString(),
+        duration,
+        capacity,
+        feeIrr,
+        accessCode,
+        room,
+        allowCert,
+        muteOnEntry,
+      ],
+    );
+    return { webinar: created };
+  }
+
+  @Patch(':id')
+  @Header('Cache-Control', 'no-store')
+  async update(@Param('id', ParseUUIDPipe) id: string, @Body() b: Record<string, unknown>) {
+    const [cur] = await this.db.query(`SELECT * FROM webinars WHERE id = $1`, [id]);
+    if (!cur) throw new NotFoundException('وبینار یافت نشد');
+
+    const status = b.status !== undefined ? cleanStr(b.status, 24) : cur.status;
+    if (!['scheduled', 'live', 'completed', 'cancelled'].includes(status)) {
+      throw new BadRequestException('وضعیت نامعتبر است');
+    }
+
+    const translated = await autoFillObjectPairs(
+      {
+        title_fa: b.title_fa !== undefined ? cleanStr(b.title_fa, 200) : cur.title_fa,
+        title_en: b.title_en !== undefined ? cleanStr(b.title_en, 200) : cur.title_en,
+        description_fa: b.description_fa !== undefined ? cleanStr(b.description_fa, 4000) : cur.description_fa,
+        description_en: b.description_en !== undefined ? cleanStr(b.description_en, 4000) : cur.description_en,
+        speaker_fa: b.speaker_fa !== undefined ? cleanStr(b.speaker_fa, 140) : cur.speaker_fa,
+        speaker_en: b.speaker_en !== undefined ? cleanStr(b.speaker_en, 140) : cur.speaker_en,
+      },
+      [
+        ['title_fa', 'title_en', 200],
+        ['description_fa', 'description_en', 4000],
+        ['speaker_fa', 'speaker_en', 140],
+      ],
+    );
+
+    const startsAt =
+      b.starts_at !== undefined && cleanStr(b.starts_at, 64)
+        ? new Date(cleanStr(b.starts_at, 64))
+        : new Date(cur.starts_at);
+    if (Number.isNaN(startsAt.getTime())) throw new BadRequestException('تاریخ نامعتبر است');
+
+    const [saved] = await this.db.query(
+      `UPDATE webinars SET
+        title_fa = $2, title_en = $3, description_fa = $4, description_en = $5,
+        speaker_fa = $6, speaker_en = $7, organization_name = $8, starts_at = $9,
+        duration_minutes = $10, capacity = $11, fee_irr = $12, access_code = $13,
+        status = $14, allow_certificates = $15, mute_on_entry = $16, updated_at = now()
+       WHERE id = $1 RETURNING *`,
+      [
+        id,
+        translated.title_fa,
+        translated.title_en,
+        translated.description_fa,
+        translated.description_en,
+        translated.speaker_fa,
+        translated.speaker_en,
+        b.organization_name !== undefined ? cleanStr(b.organization_name, 140) : cur.organization_name,
+        startsAt.toISOString(),
+        b.duration_minutes !== undefined ? Math.max(15, Math.min(480, Number(b.duration_minutes) || 90)) : cur.duration_minutes,
+        b.capacity !== undefined ? Math.max(2, Math.min(500, Number(b.capacity) || 45)) : cur.capacity,
+        b.fee_irr !== undefined ? Math.max(0, Math.round(Number(b.fee_irr) || 0)) : cur.fee_irr,
+        b.access_code !== undefined ? cleanStr(b.access_code, 32).toUpperCase() : cur.access_code,
+        status,
+        b.allow_certificates !== undefined ? Boolean(b.allow_certificates) : cur.allow_certificates,
+        b.mute_on_entry !== undefined ? Boolean(b.mute_on_entry) : cur.mute_on_entry,
+      ],
+    );
+    return { webinar: saved };
+  }
+
+  @Delete(':id')
+  async remove(@Param('id', ParseUUIDPipe) id: string) {
+    const mats = await this.db.query(`SELECT storage_key FROM webinar_materials WHERE webinar_id = $1`, [id]);
+    const res = await this.db.query(`DELETE FROM webinars WHERE id = $1 RETURNING id`, [id]);
+    if (!res.length) throw new NotFoundException('وبینار یافت نشد');
+    const dir = materialsRoot();
+    await Promise.all(
+      mats.map((m: { storage_key: string }) => unlink(resolve(dir, m.storage_key)).catch(() => {})),
+    );
+    return { deleted: true };
+  }
+
+  @Post(':id/host-enter')
+  @Header('Cache-Control', 'no-store')
+  async hostEnter(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() b: Record<string, unknown>,
+    @Req() req: { staff?: { id?: string; username?: string } },
+  ) {
+    const [w] = await this.db.query(`SELECT * FROM webinars WHERE id = $1`, [id]);
+    if (!w) throw new NotFoundException('وبینار یافت نشد');
+    if (b?.go_live !== false && w.status === 'scheduled') {
+      await this.db.query(`UPDATE webinars SET status = 'live', updated_at = now() WHERE id = $1`, [id]);
+    }
+    const hostName = cleanStr(b?.display_name, 100) || w.speaker_fa || req.staff?.username || 'مدرس وبینار';
+    const link = signWebinarRoomUrl(w.meeting_room, 'host', req.staff?.id || 'host', hostName, false);
+    return { ...link, room: w.meeting_room, status: w.status === 'scheduled' ? 'live' : w.status };
+  }
+
+  @Get(':id/details')
+  @Header('Cache-Control', 'no-store')
+  async getDetails(@Param('id', ParseUUIDPipe) id: string) {
+    const [w] = await this.db.query(`SELECT * FROM webinars WHERE id = $1`, [id]);
+    if (!w) throw new NotFoundException('وبینار یافت نشد');
+    const registrations = await this.db.query(
+      `SELECT * FROM webinar_registrations WHERE webinar_id = $1 ORDER BY created_at DESC`,
+      [id],
+    );
+    const materials = await this.db.query(
+      `SELECT id, title, original_name, mime_type, size_bytes, is_public, created_at
+       FROM webinar_materials WHERE webinar_id = $1 ORDER BY created_at DESC`,
+      [id],
+    );
+    const questions = await this.db.query(
+      `SELECT * FROM webinar_questions WHERE webinar_id = $1 ORDER BY is_answered ASC, created_at DESC`,
+      [id],
+    );
+    return { webinar: w, registrations, materials, questions };
+  }
+
+  @Patch(':id/registrations/:regId')
+  async updateRegistration(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('regId', ParseUUIDPipe) regId: string,
+    @Body() b: Record<string, unknown>,
+  ) {
+    const [cur] = await this.db.query(
+      `SELECT * FROM webinar_registrations WHERE id = $1 AND webinar_id = $2`,
+      [regId, id],
+    );
+    if (!cur) throw new NotFoundException('ثبت‌نام یافت نشد');
+    const pay = b.payment_status !== undefined ? cleanStr(b.payment_status, 20) : cur.payment_status;
+    if (!['free', 'org_code', 'pending', 'paid'].includes(pay)) {
+      throw new BadRequestException('وضعیت پرداخت نامعتبر است');
+    }
+    const attended = b.attended !== undefined ? Boolean(b.attended) : cur.attended;
+    const [saved] = await this.db.query(
+      `UPDATE webinar_registrations
+       SET payment_status = $3, attended = $4, joined_at = CASE WHEN $4 AND joined_at IS NULL THEN now() ELSE joined_at END
+       WHERE id = $1 AND webinar_id = $2 RETURNING *`,
+      [regId, id, pay, attended],
+    );
+    return { registration: saved };
+  }
+
+  @Get(':id/attendance.csv')
+  async exportAttendanceCsv(@Param('id', ParseUUIDPipe) id: string, @Res() res: Response) {
+    const [w] = await this.db.query(`SELECT slug, title_fa FROM webinars WHERE id = $1`, [id]);
+    if (!w) throw new NotFoundException('وبینار یافت نشد');
+    const rows = await this.db.query(
+      `SELECT full_name, phone, email, organization, join_code, payment_status, attended, joined_at, join_count, certificate_code, created_at
+       FROM webinar_registrations WHERE webinar_id = $1 ORDER BY attended DESC, created_at ASC`,
+      [id],
+    );
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const header = [
+      'نام و نام خانوادگی',
+      'شماره تماس',
+      'ایمیل',
+      'مدرسه/سازمان',
+      'کد ورود',
+      'وضعیت ثبت‌نام',
+      'حضور در جلسه',
+      'زمان ورود',
+      'تعداد ورود',
+      'کد گواهی',
+    ];
+    const lines = [
+      header.map(esc).join(','),
+      ...rows.map((r: any) =>
+        [
+          r.full_name,
+          r.phone,
+          r.email,
+          r.organization,
+          r.join_code,
+          r.payment_status,
+          r.attended ? 'حاضر' : 'غایب',
+          r.joined_at ? new Date(r.joined_at).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran' }) : '',
+          r.join_count,
+          r.certificate_code,
+        ]
+          .map(esc)
+          .join(','),
+      ),
+    ];
+    const csv = '\uFEFF' + lines.join('\r\n');
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="attendance-${w.slug}.csv"`);
+    res.setHeader('Cache-Control', 'no-store');
+    return res.send(csv);
+  }
+
+  @Post(':id/materials')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_MATERIAL_BYTES } }))
+  async uploadMaterial(
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFile() file: UploadedMaterial | undefined,
+    @Body() b: Record<string, unknown>,
+  ) {
+    const [w] = await this.db.query(`SELECT id FROM webinars WHERE id = $1`, [id]);
+    if (!w) throw new NotFoundException('وبینار یافت نشد');
+    if (!file || !file.buffer?.length) throw new BadRequestException('فایلی ارسال نشده است');
+
+    const ext = extname(file.originalname || '').toLowerCase();
+    const rule = ALLOWED_MATERIALS[ext];
+    if (!rule || !rule.check(file.buffer)) {
+      throw new BadRequestException('فقط فایل‌های PDF، PowerPoint (PPT/PPTX) و تصویر (JPG/PNG/WebP) مجاز هستند');
+    }
+
+    const dir = materialsRoot();
+    await mkdir(dir, { recursive: true, mode: 0o700 });
+    await chmod(dir, 0o700).catch(() => {});
+
+    const matId = randomUUID();
+    const storageKey = `${matId}${ext}`;
+    const fullPath = resolve(dir, storageKey);
+    if (fullPath === dir || !fullPath.startsWith(dir + sep)) {
+      throw new BadRequestException('Invalid file path');
+    }
+    await writeFile(fullPath, file.buffer, { flag: 'wx', mode: 0o600 });
+
+    const title = cleanStr(b?.title, 160) || cleanStr(file.originalname, 160);
+    const isPublic = String(b?.is_public) === 'true';
+
+    const [saved] = await this.db.query(
+      `INSERT INTO webinar_materials(id, webinar_id, title, original_name, storage_key, mime_type, size_bytes, is_public)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8)
+       RETURNING id, title, original_name, mime_type, size_bytes, is_public, created_at`,
+      [matId, id, title, file.originalname, storageKey, rule.mime, file.size, isPublic],
+    );
+    return { material: saved };
+  }
+
+  @Delete(':id/materials/:materialId')
+  async deleteMaterial(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('materialId', ParseUUIDPipe) materialId: string,
+  ) {
+    const rows = await this.db.query(
+      `DELETE FROM webinar_materials WHERE id = $1 AND webinar_id = $2 RETURNING storage_key`,
+      [materialId, id],
+    );
+    if (!rows.length) throw new NotFoundException('فایل یافت نشد');
+    await unlink(resolve(materialsRoot(), rows[0].storage_key)).catch(() => {});
+    return { deleted: true };
+  }
+
+  @Patch(':id/questions/:qId')
+  async answerQuestion(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('qId', ParseUUIDPipe) qId: string,
+    @Body() b: Record<string, unknown>,
+  ) {
+    const answerText = cleanStr(b.answer_text, 2000);
+    const isAnswered = b.is_answered !== undefined ? Boolean(b.is_answered) : answerText.length > 0;
+    const rows = await this.db.query(
+      `UPDATE webinar_questions SET answer_text = $3, is_answered = $4
+       WHERE id = $1 AND webinar_id = $2 RETURNING *`,
+      [qId, id, answerText, isAnswered],
+    );
+    if (!rows.length) throw new NotFoundException('پرسش یافت نشد');
+    return { question: rows[0] };
+  }
+}

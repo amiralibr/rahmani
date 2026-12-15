@@ -1,4 +1,5 @@
 'use client';
+import WebinarsAdmin from './WebinarsAdmin';
 import {useState, useEffect, type ReactNode} from 'react';
 import AssessmentsAdmin from './AssessmentsAdmin';import {SupportQueue,AcademyManager} from './SupportAcademyDesk';
 import FinanceAdvancedDesk from './FinanceAdvancedDesk';
@@ -287,7 +288,7 @@ function ClientDirectoryManager({en,busy,run,request}:{en:boolean;busy:boolean;r
  </details>;
 }
 
-type MgrTab='overview'|'operations'|'clients'|'cms'|'academy'|'assessments'|'finance'|'all';
+type MgrTab='overview'|'operations'|'clients'|'cms'|'academy'|'webinars'|'assessments'|'finance'|'all';
 
 export default function ManagerDesk({en,role,refundApprover,busy,run,request,operationsSlot}:{en:boolean;role:string;refundApprover:boolean;busy:boolean;run:(f:()=>Promise<void>)=>Promise<void>;request:(path:string,opts?:RequestInit)=>Promise<any>;operationsSlot?:ReactNode}){
  const t=(a:string,b:string)=>en?b:a;
@@ -306,6 +307,7 @@ export default function ManagerDesk({en,role,refundApprover,busy,run,request,ope
   ['clients',t('مراجعان، پشتیبانی و متخصصان','Clients & Team')],
   ['cms',t('محتوا و مجله','Content & Journal')],
   ['academy',t('آکادمی و گواهی‌ها','Academy & Certs')],
+  ['webinars',t('وبینارها و کارگاه‌ها','Webinars')],
   ['assessments',t('آزمون‌های روان‌شناختی','Assessments')],
   ['finance',t('امور مالی','Finance')],
   ['all',t('همه بخش‌ها','All')],
@@ -351,6 +353,10 @@ export default function ManagerDesk({en,role,refundApprover,busy,run,request,ope
    <AcademyManager en={en} request={request} busy={busy}/>
    <AcademyAssignmentsStaff en={en} busy={busy} run={run} request={request}/>
    <AcademyEnhancedStaff en={en} busy={busy} run={run} request={request}/>
+  </div>
+
+  <div className="sp-section-stack" hidden={!show('webinars')} style={show('webinars')?undefined:{display:"none"}}>
+   <WebinarsAdmin en={en} request={request} run={run} busy={busy}/>
   </div>
 
   <div className="sp-section-stack" hidden={!show('assessments')} style={show('assessments')?undefined:{display:"none"}}>
