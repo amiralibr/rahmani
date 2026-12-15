@@ -68,7 +68,7 @@ export class WordComplete1795046400048 implements MigrationInterface {
  async down():Promise<never>{throw new Error('WordComplete1795046400048 is forward-only');}
 }
 
-async function clientFromCookie(db:DataSource,cookie?:string):Promise<string|null>{
+export async function clientFromCookie(db:DataSource,cookie?:string):Promise<string|null>{
  const raw=cookie?.split(';').map(x=>x.trim()).find(x=>x.startsWith('rahmani_client='))?.slice('rahmani_client='.length);
  if(!raw||!/^[a-f0-9]{64}$/.test(raw))return null;
  const [row]=await db.query('SELECT client_id FROM client_sessions WHERE token_hash=$1 AND expires_at>now()',[digest(raw)]);

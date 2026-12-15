@@ -16,6 +16,7 @@ export default function AiAssistantWidget({ en = false }: { en?: boolean }) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const [acct, setAcct] = useState<{ signed_in: boolean; display_name?: string; upcoming_count?: number } | null>(null);
   const [msgs, setMsgs] = useState<ChatMsg[]>([
     {
       id: 'welcome',
@@ -40,6 +41,16 @@ export default function AiAssistantWidget({ en = false }: { en?: boolean }) {
   }, []);
 
   useEffect(() => {
+    if (!open || hiddenRoute) return;
+    fetch('/api/v1/ai/me', { credentials: 'include', cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) setAcct(d);
+      })
+      .catch(() => {});
+  }, [open, hiddenRoute]);
+
+  useEffect(() => {
     if (listRef.current) {
       listRef.current.scrollTop = listRef.current.scrollHeight;
     }
@@ -47,9 +58,13 @@ export default function AiAssistantWidget({ en = false }: { en?: boolean }) {
 
   if (hiddenRoute) return null;
 
-  const quickPrompts = en
-    ? ['Which psychological test fits me?', 'How do I book a session?', 'Upcoming webinars', 'Address & phone number']
-    : ['کدام آزمون برای من یا فرزندم مناسب است؟', 'چطور نوبت مشاوره رزرو کنم؟', 'وبینارها و کارگاه‌های پیش‌رو', 'آدرس و شماره تماس مرکز'];
+  const quickPrompts = acct?.signed_in
+    ? en
+      ? ['My upcoming sessions', 'My assessments & packages', 'My support tickets', 'Upcoming webinars']
+      : ['نوبت‌های آینده من کدام است؟', 'آزمون‌ها و بسته‌های من', 'وضعیت تیکت‌ها و دوره‌های من', 'وبینارها و کارگاه‌های پیش‌رو']
+    : en
+      ? ['Which psychological test fits me?', 'How do I book a session?', 'Upcoming webinars', 'Address & phone number']
+      : ['کدام آزمون برای من یا فرزندم مناسب است؟', 'چطور نوبت مشاوره رزرو کنم؟', 'وبینارها و کارگاه‌های پیش‌رو', 'آدرس و شماره تماس مرکز'];
 
   async function sendText(text: string) {
     const clean = text.trim();
@@ -60,6 +75,7 @@ export default function AiAssistantWidget({ en = false }: { en?: boolean }) {
     try {
       const r = await fetch('/api/v1/ai/chat', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: clean,
@@ -107,7 +123,7 @@ export default function AiAssistantWidget({ en = false }: { en?: boolean }) {
           <header className="ai-drawer-head">
             <div>
               <strong>{t('راهنمای هوشمند آرامش بادصبا', 'Aramesh Badsaba AI Guide')}</strong>
-              <small>{t('راهنمایی و لینک مستقیم تمام بخش‌های سایت', 'Direct links to all public sections')}</small>
+              <small>{acct?.signed_in ? t(`متصل به حساب کاربری${acct.display_name ? ' ' + acct.display_name : ''}`, `Connected to your account${acct.display_name ? ' (' + acct.display_name + ')' : ''}`) : t('راهنمایی و لینک مستقیم تمام بخش‌های سایت', 'Direct links to all public sections')}</small>
             </div>
             <button type="button" className="ai-close" onClick={() => setOpen(false)} aria-label={t('بستن', 'Close')}>
               ×

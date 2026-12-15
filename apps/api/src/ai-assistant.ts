@@ -2,13 +2,16 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Get,
   Header,
   Inject,
   Post,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { ProtocolStaffGuard } from './therapy-protocols';
+import { clientFromCookie } from './word-complete';
 
 type NavLink = { label: string; href: string; tag?: string };
 
@@ -284,9 +287,135 @@ export class AiAssistantController {
     return { cms, webinars, tests: activeTests, settings: settingsMap, branches };
   }
 
+
+  private async loadOwnAccountSummary(cookie: string | undefined) {
+    const clientId = await clientFromCookie(this.db, cookie);
+    if (!clientId) return null;
+
+    const safeQuery = async (sql: string, params: unknown[] = []): Promise<any[]> => {
+      try {
+        return await this.db.query(sql, params);
+      } catch {
+        return [];
+      }
+    };
+
+    const [accRows, confirmed, holds, past, packages, threads, saved, tuition, submissions] = await Promise.all([
+      safeQuery(
+        `SELECT id, username, full_name, phone_e164, email_verified_at FROM client_accounts WHERE id = $1`,
+        [clientId],
+      ),
+      safeQuery(
+        `SELECT s.id, s.service, s.mode, s.starts_at, s.ends_at, q.id AS quote_id, q.amount_irr
+         FROM appointment_slots s
+         JOIN booking_quotes q ON q.id = s.confirmed_quote
+         WHERE q.client_id = $1 AND s.ends_at > now()
+         ORDER BY s.starts_at ASC LIMIT 8`,
+        [clientId],
+      ),
+      safeQuery(
+        `SELECT id, service, mode, starts_at, hold_until
+         FROM appointment_slots
+         WHERE held_by = $1 AND NOT withdrawn AND hold_until > now()
+         ORDER BY starts_at ASC LIMIT 5`,
+        [clientId],
+      ),
+      safeQuery(
+        `SELECT s.id, s.service, s.starts_at, s.mode
+         FROM appointment_slots s
+         JOIN booking_quotes q ON q.id = s.confirmed_quote
+         WHERE q.client_id = $1 AND s.ends_at <= now()
+         ORDER BY s.starts_at DESC LIMIT 5`,
+        [clientId],
+      ),
+      safeQuery(
+        `SELECT cp.remaining_sessions, cp.status, cp.expires_at, sp.title_fa, sp.title_en
+         FROM client_packages cp
+         JOIN session_packages sp ON sp.id = cp.package_id
+         WHERE cp.client_id = $1 AND cp.status = 'active'
+         ORDER BY cp.created_at DESC LIMIT 5`,
+        [clientId],
+      ),
+      safeQuery(
+        `SELECT id, subject, status, last_message_at
+         FROM support_threads
+         WHERE client_id = $1
+         ORDER BY last_message_at DESC LIMIT 5`,
+        [clientId],
+      ),
+      safeQuery(
+        `SELECT course FROM saved_courses WHERE client_id = $1 ORDER BY saved_at DESC LIMIT 10`,
+        [clientId],
+      ),
+      safeQuery(
+        `SELECT c.course, t.state, t.amount_irr
+         FROM tuition_payments t
+         JOIN academy_cohorts c ON c.id = t.cohort
+         WHERE t.client_id = $1
+         ORDER BY t.created_at DESC LIMIT 5`,
+        [clientId],
+      ),
+      safeQuery(
+        `SELECT s.id, t.slug, t.title_fa, t.title_en, s.created_at
+         FROM psych_test_submissions s
+         JOIN psych_tests t ON t.id = s.test_id
+         WHERE s.client_id = $1
+         ORDER BY s.created_at DESC LIMIT 8`,
+        [clientId],
+      ),
+    ]);
+
+    const acc = accRows[0];
+    if (!acc) return null;
+
+    let webinars: any[] = [];
+    const phoneRaw = String(acc.phone_e164 || '');
+    const localPhone = /^\+989\d{9}$/.test(phoneRaw) ? '0' + phoneRaw.slice(3) : phoneRaw;
+    if (localPhone) {
+      webinars = await safeQuery(
+        `SELECT w.slug, w.title_fa, w.title_en, w.starts_at, w.status, r.join_code, r.payment_status, r.attended
+         FROM webinar_registrations r
+         JOIN webinars w ON w.id = r.webinar_id
+         WHERE r.phone = $1
+         ORDER BY w.starts_at DESC LIMIT 5`,
+        [localPhone],
+      );
+    }
+
+    return {
+      display_name: acc.full_name || acc.username || '',
+      confirmed,
+      holds,
+      past_count: past.length,
+      packages,
+      threads,
+      saved_courses: saved.map((x: any) => x.course),
+      tuition,
+      submissions,
+      webinars,
+    };
+  }
+
+  @Get('me')
+  @Header('Cache-Control', 'no-store')
+  async me(@Req() req: { headers: { cookie?: string } }) {
+    const own = await this.loadOwnAccountSummary(req?.headers?.cookie);
+    if (!own) return { signed_in: false };
+    return {
+      signed_in: true,
+      display_name: own.display_name,
+      upcoming_count: own.confirmed.length,
+      holds_count: own.holds.length,
+      submissions_count: own.submissions.length,
+      open_tickets_count: own.threads.filter((x: any) => x.status !== 'closed').length,
+      active_packages_count: own.packages.length,
+      webinars_count: own.webinars.length,
+    };
+  }
+
   @Post('chat')
   @Header('Cache-Control', 'no-store')
-  async chat(@Body() b: Record<string, any>) {
+  async chat(@Body() b: Record<string, any>, @Req() req: { headers: { cookie?: string } }) {
     const rawMsg = normalizeText(b?.message).slice(0, 1000);
     if (!rawMsg) throw new BadRequestException('پیام نمی‌تواند خالی باشد');
     const en = b?.lang === 'en';
@@ -311,6 +440,7 @@ export class AiAssistantController {
     }
 
     const cat = await this.loadPublicCatalog();
+    const own = await this.loadOwnAccountSummary(req?.headers?.cookie);
     const services = cat.cms.filter((x: any) => x.kind === 'service');
     const courses = cat.cms.filter((x: any) => x.kind === 'course');
     const articles = cat.cms.filter((x: any) => x.kind === 'article');
@@ -327,6 +457,123 @@ export class AiAssistantController {
     const wantsContact = /(آدرس|نشانی|تلفن|شماره|تماس|ساعت کار|شعبه|کجاست|تهران|اشرفی|address|phone|contact|branch|location|hours|email)/i.test(rawMsg);
     const wantsAccount = /(پنل مراجع|حساب کاربری|ورود|ثبت.?نام|پروفایل|نتایج من|account|portal|login|sign in|my result)/i.test(rawMsg);
     const wantsFaq = /(سوال|سؤال|راهنما|لغو|کنسل|قوانین|حریم خصوصی|faq|policy|cancel|privacy|terms)/i.test(rawMsg);
+
+
+    const wantsMyStuff =
+      /(نوبت.?های من|جلسه.?های من|جلسه بعدی|رزرو من|آزمون.?های من|نتیجه من|نتایج من|گزارش من|تیکت|پشتیبانی من|دوره.?های من|بسته.?های من|وبینار.?های من|حساب من|پنل من|پروفایل من|my session|my booking|my appointment|next session|my test|my result|my ticket|my support|my course|my package|my webinar|my account)/i.test(
+        rawMsg,
+      );
+
+    if (own && (wantsMyStuff || wantsAccount || wantsBooking || wantsTests || wantsAcademy || wantsWebinars)) {
+      const fmtDt = (iso: string) => {
+        try {
+          return new Date(iso).toLocaleString(en ? 'en-GB' : 'fa-IR-u-ca-persian-nu-arabext', {
+            timeZone: 'Asia/Tehran',
+            dateStyle: 'medium',
+            timeStyle: 'short',
+          });
+        } catch {
+          return iso;
+        }
+      };
+
+      if (wantsMyStuff || wantsAccount || wantsBooking) {
+        if (own.confirmed.length > 0) {
+          const nxt = own.confirmed[0];
+          const modeTxt = nxt.mode === 'online' ? (en ? 'Online' : 'آنلاین') : (en ? 'In-person' : 'حضوری');
+          replyParts.unshift(
+            en
+              ? `You have ${own.confirmed.length} confirmed upcoming session(s). Next session: ${fmtDt(nxt.starts_at)} (${modeTxt}). Open your Client Portal to manage or join the online room.`
+              : `شما ${own.confirmed.length} نوبت قطعی پیش‌رو دارید. نزدیک‌ترین جلسه: ${fmtDt(nxt.starts_at)} (${modeTxt}). برای جزئیات یا ورود به اتاق آنلاین وارد پنل مراجع شوید.`,
+          );
+          matchedLinks.unshift({
+            label: en ? 'Open My Upcoming Sessions' : 'مشاهده نوبت‌های من و ورود به جلسه',
+            href: `${base}/account/`,
+            tag: en ? 'My Account' : 'حساب من',
+          });
+        } else if (own.holds.length > 0) {
+          replyParts.unshift(
+            en
+              ? `You have ${own.holds.length} temporary slot hold(s) waiting for confirmation in your Client Portal.`
+              : `شما ${own.holds.length} نوبت رزرو موقت در انتظار نهایی‌سازی در پنل مراجع دارید.`,
+          );
+          matchedLinks.unshift({
+            label: en ? 'Complete My Reserved Slot' : 'تکمیل رزرو موقت در پنل مراجع',
+            href: `${base}/account/`,
+            tag: en ? 'My Account' : 'حساب من',
+          });
+        } else if (wantsMyStuff) {
+          replyParts.unshift(
+            en
+              ? 'You currently have no upcoming confirmed sessions. You can book a new online or in-person slot anytime.'
+              : 'در حال حاضر نوبت قطعی پیش‌رو در حساب شما ثبت نشده است. هر زمان مایل بودید می‌توانید نوبت جدید رزرو کنید.',
+          );
+        }
+      }
+
+      if ((wantsMyStuff || wantsTests) && own.submissions.length > 0) {
+        const latest = own.submissions[0];
+        replyParts.push(
+          en
+            ? `Your account has ${own.submissions.length} completed assessment(s) (latest: ${latest.title_en || latest.title_fa}).`
+            : `در حساب شما ${own.submissions.length} آزمون تکمیل‌شده ثبت است (آخرین مورد: ${latest.title_fa}).`,
+        );
+        matchedLinks.push({
+          label: en ? 'View My Account & History' : 'مشاهده سوابق در پنل مراجع',
+          href: `${base}/account/`,
+        });
+      }
+
+      if ((wantsMyStuff || wantsAccount) && own.packages.length > 0) {
+        const pkg = own.packages[0];
+        replyParts.push(
+          en
+            ? `Active session package: "${pkg.title_en || pkg.title_fa}" with ${pkg.remaining_sessions} session(s) remaining.`
+            : `بسته جلسات فعال شما: «${pkg.title_fa}» با ${pkg.remaining_sessions} جلسه باقیمانده.`,
+        );
+      }
+
+      if ((wantsMyStuff || wantsAccount) && own.threads.length > 0) {
+        const openCount = own.threads.filter((x: any) => x.status !== 'closed').length;
+        replyParts.push(
+          en
+            ? `Support threads: ${own.threads.length} total (${openCount} open/answered).`
+            : `تیکت‌های پشتیبانی شما: ${own.threads.length} مورد (${openCount} مورد فعال/پاسخ‌داده‌شده).`,
+        );
+      }
+
+      if ((wantsMyStuff || wantsWebinars) && own.webinars.length > 0) {
+        const w = own.webinars[0];
+        replyParts.push(
+          en
+            ? `You are registered in ${own.webinars.length} webinar(s), including "${w.title_en || w.title_fa}".`
+            : `شما در ${own.webinars.length} وبینار ثبت‌نام کرده‌اید؛ از جمله «${w.title_fa}».`,
+        );
+        matchedLinks.push({
+          label: en ? `My Webinar: ${w.title_en || w.title_fa}` : `وبینار من: ${w.title_fa}`,
+          href: `${base}/webinars/?slug=${encodeURIComponent(w.slug)}`,
+        });
+      }
+
+      if ((wantsMyStuff || wantsAcademy) && (own.saved_courses.length > 0 || own.tuition.length > 0)) {
+        replyParts.push(
+          en
+            ? `Academy activity: ${own.saved_courses.length} saved course(s) and ${own.tuition.length} tuition record(s).`
+            : `فعالیت آکادمی شما: ${own.saved_courses.length} دوره ذخیره‌شده و ${own.tuition.length} رکورد ثبت‌نام/شهریه.`,
+        );
+      }
+    } else if (!own && wantsMyStuff) {
+      replyParts.unshift(
+        en
+          ? 'To view your personal sessions, assessment history, packages, or support tickets, please sign in to your Client Portal first.'
+          : 'برای مشاهده نوبت‌های شخصی، سوابق آزمون‌ها، بسته‌های جلسات و تیکت‌های خودتان، لطفاً ابتدا وارد پنل مراجع شوید.',
+      );
+      matchedLinks.unshift({
+        label: en ? 'Sign In to Client Portal' : 'ورود به پنل مراجع',
+        href: `${base}/account/`,
+        tag: en ? 'Sign In' : 'ورود',
+      });
+    }
 
     // Match specific tests by keyword
     const matchedTests = cat.tests.filter((t: any) => {
@@ -559,6 +806,18 @@ export class AiAssistantController {
       assessments: cat.tests.slice(0, 12).map((t: any) => ({ slug: t.slug, title: en ? t.title_en || t.title_fa : t.title_fa })),
       webinars: cat.webinars.slice(0, 6).map((w: any) => ({ slug: w.slug, title: en ? w.title_en || w.title_fa : w.title_fa, status: w.status })),
       suggested_links: finalLinks,
+      signed_in_account_anonymized: own
+        ? {
+            upcoming_sessions: own.confirmed.map((x: any) => ({ mode: x.mode, starts_at: x.starts_at })),
+            temporary_holds_count: own.holds.length,
+            past_sessions_count: own.past_count,
+            active_packages: own.packages.map((p: any) => ({ title: en ? p.title_en || p.title_fa : p.title_fa, remaining: p.remaining_sessions })),
+            support_threads_count: own.threads.length,
+            completed_assessments_count: own.submissions.length,
+            saved_courses_count: own.saved_courses.length,
+            registered_webinars: own.webinars.map((w: any) => ({ slug: w.slug, title: en ? w.title_en || w.title_fa : w.title_fa, status: w.status })),
+          }
+        : null,
     };
 
     const sysPrompt = en
@@ -582,6 +841,7 @@ export class AiAssistantController {
       reply: aiReply || fallbackReply,
       links: finalLinks,
       ai_powered: Boolean(aiReply),
+      signed_in: Boolean(own),
     };
   }
 
