@@ -15,6 +15,15 @@ import { clientFromCookie } from './word-complete';
 
 type NavLink = { label: string; href: string; tag?: string };
 
+const STOP_WORDS = new Set([
+  'سلام', 'درود', 'خوبی', 'خوبید', 'خسته', 'نباشید', 'صبح', 'عصر', 'شب', 'بخیر',
+  'ممنون', 'مرسی', 'تشکر', 'سپاس', 'ببخشید', 'لطفا', 'لطفاً', 'میخوام', 'میخواهم',
+  'میخواستم', 'چطور', 'چگونه', 'کجا', 'هست', 'هستند', 'دارید', 'دارین', 'برای', 'این',
+  'اون', 'است', 'باشه', 'بله', 'خیر', 'فقط', 'همه', 'بخش', 'سایت', 'لینک', 'صفحه',
+  'hello', 'hi', 'hey', 'good', 'morning', 'evening', 'thanks', 'thank', 'please',
+  'want', 'need', 'how', 'where', 'what', 'can', 'you', 'the', 'for', 'and', 'with',
+]);
+
 function normalizeText(s: unknown): string {
   return String(s ?? '')
     .normalize('NFKC')
@@ -50,6 +59,20 @@ function isSafePublicHref(href: string): boolean {
   return true;
 }
 
+function normalizeHref(rawHref: string, en: boolean): string | null {
+  let h = String(rawHref || '').trim();
+  if (!h) return null;
+  h = h.replace(/^https?:\/\/(www\.)?saba-aramesh\.ir/i, '');
+  if (!h.startsWith('/')) return null;
+  h = h.replace('/assessments/?test=', '/assessments/?slug=');
+  h = h.replace('/en/assessments/?test=', '/en/assessments/?slug=');
+  if (!isSafePublicHref(h)) return null;
+  if (en && !h.startsWith('/en/') && h !== '/en') {
+    h = '/en' + h;
+  }
+  return h;
+}
+
 function dedupeLinks(links: NavLink[], limit = 6): NavLink[] {
   const seen = new Set<string>();
   const out: NavLink[] = [];
@@ -60,6 +83,86 @@ function dedupeLinks(links: NavLink[], limit = 6): NavLink[] {
     if (out.length >= limit) break;
   }
   return out;
+}
+
+function tokenizeQuery(low: string): string[] {
+  return low
+    .replace(/[^\p{L}\p{N}\s-]/gu, ' ')
+    .split(/\s+/)
+    .map((w) => w.trim())
+    .filter((w) => w.length >= 3 && !STOP_WORDS.has(w));
+}
+
+function hasWholeToken(haystack: string, token: string): boolean {
+  const words = haystack.replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/);
+  return words.some((w) => w === token || (token.length >= 4 && w.startsWith(token)));
+}
+
+function sanitizeAiReply(
+  text: string,
+  en: boolean,
+  validStatic: Set<string>,
+  validTestSlugs: Set<string>,
+  validServiceSlugs: Set<string>,
+  validArticleSlugs: Set<string>,
+  validWebinarSlugs: Set<string>,
+): string {
+  const base = en ? '/en' : '';
+  const validateHref = (rawUrl: string): string | null => {
+    const h = normalizeHref(rawUrl, en);
+    if (!h) return null;
+    const [pathOnly, queryAndHash = ''] = h.split('?');
+    const [cleanPath, hashPart = ''] = pathOnly.split('#');
+    const normalizedPath = cleanPath.endsWith('/') ? cleanPath : cleanPath + '/';
+    const stripped = normalizedPath.replace(/^\/en\//, '/');
+
+    if (stripped === '/assessments/' && queryAndHash) {
+      const m = queryAndHash.match(/(?:^|&)slug=([^&#]+)/);
+      if (m) {
+        const slug = decodeURIComponent(m[1]);
+        return validTestSlugs.has(slug) ? `${base}/assessments/?slug=${encodeURIComponent(slug)}` : `${base}/assessments/`;
+      }
+      return `${base}/assessments/`;
+    }
+    if (stripped === '/webinars/' && queryAndHash) {
+      const m = queryAndHash.match(/(?:^|&)slug=([^&#]+)/);
+      if (m) {
+        const slug = decodeURIComponent(m[1]);
+        return validWebinarSlugs.has(slug) ? `${base}/webinars/?slug=${encodeURIComponent(slug)}` : `${base}/webinars/`;
+      }
+      return `${base}/webinars/`;
+    }
+    if (stripped.startsWith('/services/') && stripped !== '/services/') {
+      const slug = stripped.replace(/^\/services\/|\/$/g, '');
+      return validServiceSlugs.has(slug) ? `${base}/services/${slug}/` : `${base}/services/`;
+    }
+    if (stripped.startsWith('/journal/') && stripped !== '/journal/') {
+      const slug = stripped.replace(/^\/journal\/|\/$/g, '');
+      return validArticleSlugs.has(slug) ? `${base}/journal/${slug}/` : `${base}/journal/`;
+    }
+    if (stripped === '/profile/' && hashPart === 'calendar') {
+      return `${base}/profile/#calendar`;
+    }
+    if (validStatic.has(stripped)) {
+      return `${base}${stripped}`;
+    }
+    return null;
+  };
+
+  // Convert markdown links [label](url) -> keep only verified relative hrefs
+  let out = text.replace(/\[([^\]]{1,120})\]\(([^)\s]+)\)/g, (_m, label: string, url: string) => {
+    const valid = validateHref(url);
+    return valid ? `[${label.trim()}](${valid})` : label.trim();
+  });
+
+  // Convert any bare site URLs into clean markdown links
+  out = out.replace(/https?:\/\/(?:www\.)?saba-aramesh\.ir(\/[^\s)،.؟!]*)/gi, (_m, pathPart: string) => {
+    const valid = validateHref(pathPart);
+    if (!valid) return '';
+    return `[${en ? 'Open page' : 'مشاهده صفحه'}](${valid})`;
+  });
+
+  return out.replace(/\n{3,}/g, '\n\n').trim();
 }
 
 async function callAiProxy(
@@ -287,7 +390,6 @@ export class AiAssistantController {
     return { cms, webinars, tests: activeTests, settings: settingsMap, branches };
   }
 
-
   private async loadOwnAccountSummary(cookie: string | undefined) {
     const clientId = await clientFromCookie(this.db, cookie);
     if (!clientId) return null;
@@ -428,14 +530,15 @@ export class AiAssistantController {
     if (adminBlocked.test(rawMsg)) {
       return {
         reply: en
-          ? 'I only have access to public sections of Aramesh Badsaba Institute (services, assessments, webinars, academy, specialists, articles, and booking). For privacy and security, I cannot access administrative panels, staff accounts, or private client/clinical records.'
-          : 'من فقط به بخش‌های عمومی سایت مؤسسه آرامش بادصبا (خدمات، آزمون‌ها، وبینارها، آکادمی، متخصصان، اخبار و نوبت‌دهی) دسترسی دارم و به‌دلیل حفظ محرمانگی و امنیت، هیچ دسترسی به پنل مدیریت، حساب کارمندان یا پرونده‌های مراجعان ندارم. اگر دنبال نوبت‌دهی، آزمون یا اطلاعات تماس هستید در خدمتم.',
+          ? 'I only have access to public sections of Aramesh Badsaba Institute (and your own Client Portal once signed in). For privacy and security, I cannot access administrative panels, staff accounts, or clinical notes.'
+          : 'من فقط به بخش‌های عمومی سایت مؤسسه آرامش بادصبا (و پس از ورود، اطلاعات حساب کاربری خودتان) دسترسی دارم و به‌دلیل حفظ محرمانگی و امنیت، هیچ دسترسی به پنل مدیریت، حساب کارمندان یا یادداشت‌های بالینی ندارم.',
         links: dedupeLinks([
-          { label: en ? 'Book an Appointment' : 'رزرو نوبت مشاوره', href: `${base}/profile/#calendar` },
-          { label: en ? 'Psychological Assessments' : 'آزمون‌های روان‌شناختی', href: `${base}/assessments/` },
-          { label: en ? 'Contact Us' : 'تماس با مرکز', href: `${base}/contact/` },
+          { label: en ? 'Book an Appointment' : 'رزرو نوبت مشاوره', href: `${base}/profile/#calendar`, tag: en ? 'Booking' : 'نوبت‌دهی' },
+          { label: en ? 'Psychological Assessments' : 'آزمون‌های روان‌شناختی', href: `${base}/assessments/`, tag: en ? 'Tests' : 'آزمون‌ها' },
+          { label: en ? 'Contact Us' : 'تماس با مرکز', href: `${base}/contact/`, tag: en ? 'Contact' : 'تماس' },
         ]),
         ai_powered: false,
+        signed_in: false,
       };
     }
 
@@ -445,8 +548,36 @@ export class AiAssistantController {
     const courses = cat.cms.filter((x: any) => x.kind === 'course');
     const articles = cat.cms.filter((x: any) => x.kind === 'article');
 
+    const validStatic = new Set<string>([
+      '/',
+      '/services/',
+      '/specialists/',
+      '/academy/',
+      '/academy/verify/',
+      '/webinars/',
+      '/assessments/',
+      '/journal/',
+      '/about/',
+      '/branches/',
+      '/faq/',
+      '/contact/',
+      '/profile/',
+      '/account/',
+      '/terms/',
+      '/privacy/',
+    ]);
+    const validTestSlugs = new Set<string>(cat.tests.map((t: any) => String(t.slug)));
+    const validServiceSlugs = new Set<string>(services.map((s: any) => String(s.slug)));
+    const validArticleSlugs = new Set<string>(articles.map((a: any) => String(a.slug)));
+    const validWebinarSlugs = new Set<string>(cat.webinars.map((w: any) => String(w.slug)));
+
     const matchedLinks: NavLink[] = [];
     const replyParts: string[] = [];
+
+    const tokens = tokenizeQuery(low);
+    const isPureGreeting =
+      tokens.length === 0 &&
+      /(سلام|درود|خوبی|خوبید|صبح بخیر|عصر بخیر|شب بخیر|ممنون|مرسی|hello|hi|hey|thanks)/i.test(rawMsg);
 
     const wantsBooking = /(نوبت|رزرو|وقت|مشاوره|ویزیت|هزینه جلسه|تعرفه|آنلاین|حضوری|book|appointment|schedule|session|consult|fee)/i.test(rawMsg);
     const wantsTests = /(آزمون|تست|غربالگری|هوش|کودک|شخصیت|ازدواج|اضطراب|افسردگی|تحصیلی|شغلی|استعداد|زوج|بیش.?فعالی|test|assess|screen|iq|cognitive|personality|marriage|anxiety|career)/i.test(rawMsg);
@@ -457,8 +588,6 @@ export class AiAssistantController {
     const wantsContact = /(آدرس|نشانی|تلفن|شماره|تماس|ساعت کار|شعبه|کجاست|تهران|اشرفی|address|phone|contact|branch|location|hours|email)/i.test(rawMsg);
     const wantsAccount = /(پنل مراجع|حساب کاربری|ورود|ثبت.?نام|پروفایل|نتایج من|account|portal|login|sign in|my result)/i.test(rawMsg);
     const wantsFaq = /(سوال|سؤال|راهنما|لغو|کنسل|قوانین|حریم خصوصی|faq|policy|cancel|privacy|terms)/i.test(rawMsg);
-
-
     const wantsMyStuff =
       /(نوبت.?های من|جلسه.?های من|جلسه بعدی|رزرو من|آزمون.?های من|نتیجه من|نتایج من|گزارش من|تیکت|پشتیبانی من|دوره.?های من|بسته.?های من|وبینار.?های من|حساب من|پنل من|پروفایل من|my session|my booking|my appointment|next session|my test|my result|my ticket|my support|my course|my package|my webinar|my account)/i.test(
         rawMsg,
@@ -483,8 +612,8 @@ export class AiAssistantController {
           const modeTxt = nxt.mode === 'online' ? (en ? 'Online' : 'آنلاین') : (en ? 'In-person' : 'حضوری');
           replyParts.unshift(
             en
-              ? `You have ${own.confirmed.length} confirmed upcoming session(s). Next session: ${fmtDt(nxt.starts_at)} (${modeTxt}). Open your Client Portal to manage or join the online room.`
-              : `شما ${own.confirmed.length} نوبت قطعی پیش‌رو دارید. نزدیک‌ترین جلسه: ${fmtDt(nxt.starts_at)} (${modeTxt}). برای جزئیات یا ورود به اتاق آنلاین وارد پنل مراجع شوید.`,
+              ? `You have ${own.confirmed.length} confirmed upcoming session(s). Next session: ${fmtDt(nxt.starts_at)} (${modeTxt}).`
+              : `شما ${own.confirmed.length} نوبت قطعی پیش‌رو دارید. نزدیک‌ترین جلسه: ${fmtDt(nxt.starts_at)} (${modeTxt}).`,
           );
           matchedLinks.unshift({
             label: en ? 'Open My Upcoming Sessions' : 'مشاهده نوبت‌های من و ورود به جلسه',
@@ -521,6 +650,7 @@ export class AiAssistantController {
         matchedLinks.push({
           label: en ? 'View My Account & History' : 'مشاهده سوابق در پنل مراجع',
           href: `${base}/account/`,
+          tag: en ? 'My Account' : 'حساب من',
         });
       }
 
@@ -552,6 +682,7 @@ export class AiAssistantController {
         matchedLinks.push({
           label: en ? `My Webinar: ${w.title_en || w.title_fa}` : `وبینار من: ${w.title_fa}`,
           href: `${base}/webinars/?slug=${encodeURIComponent(w.slug)}`,
+          tag: en ? 'Webinar' : 'وبینار',
         });
       }
 
@@ -575,34 +706,43 @@ export class AiAssistantController {
       });
     }
 
-    // Match specific tests by keyword
-    const matchedTests = cat.tests.filter((t: any) => {
-      const hay = normalizeText(`${t.title_fa || ''} ${t.title_en || ''} ${t.slug || ''} ${t.summary_fa || ''} ${t.description_fa || ''}`).toLowerCase();
-      const tokens = low.split(/\s+/).filter((w) => w.length >= 3);
-      return tokens.some((tok) => hay.includes(tok));
-    });
+    // Match specific tests ONLY on meaningful non-stopword tokens
+    const matchedTests =
+      !isPureGreeting && tokens.length > 0
+        ? cat.tests.filter((t: any) => {
+            const hay = normalizeText(
+              `${t.title_fa || ''} ${t.title_en || ''} ${t.slug || ''} ${t.summary_fa || ''} ${t.description_fa || ''}`,
+            ).toLowerCase();
+            return tokens.some((tok) => hasWholeToken(hay, tok));
+          })
+        : [];
 
-    if (wantsTests || matchedTests.length > 0) {
+    if (!isPureGreeting && (wantsTests || matchedTests.length > 0)) {
       for (const t of matchedTests.slice(0, 3)) {
         matchedLinks.push({
           label: en ? t.title_en || t.title_fa : t.title_fa,
-          href: `${base}/assessments/?test=${encodeURIComponent(t.slug)}`,
+          href: `${base}/assessments/?slug=${encodeURIComponent(t.slug)}`,
           tag: en ? 'Assessment' : 'آزمون',
         });
       }
       matchedLinks.push({
-        label: en ? `All Psychological Assessments (${cat.tests.length})` : `مشاهده همه آزمون‌های روان‌شناختی (${cat.tests.length} آزمون)`,
+        label: en ? `All Psychological Assessments (${cat.tests.length})` : `همه آزمون‌های روان‌شناختی (${cat.tests.length} آزمون)`,
         href: `${base}/assessments/`,
         tag: en ? 'Tests' : 'آزمون‌ها',
       });
       replyParts.push(
         en
-          ? `We offer ${cat.tests.length} standardized online psychological assessments (including child cognitive screening, personality, academic/career, marriage readiness, and emotional wellbeing) with instant radar charts and downloadable PDF reports.`
+          ? `We offer ${cat.tests.length} standardized online psychological assessments with instant radar charts and downloadable PDF reports.`
           : `در بخش آزمون‌های روان‌شناختی سایت، ${cat.tests.length} آزمون استاندارد (از جمله غربالگری شناختی کودکان، شخصیت، آمادگی ازدواج، استعدادیابی تحصیلی/شغلی و سلامت هیجانی) همراه با نمودار رادار و گزارش PDF آنی در دسترس است.`,
       );
     }
 
-    if (wantsBooking) {
+    if (!isPureGreeting && wantsBooking) {
+      matchedLinks.push({
+        label: en ? 'Book Online or In-Person Session' : 'تقویم رزرو نوبت (حضوری و آنلاین)',
+        href: `${base}/profile/#calendar`,
+        tag: en ? 'Booking' : 'نوبت‌دهی',
+      });
       for (const s of services.slice(0, 2)) {
         matchedLinks.push({
           label: en ? s.title_en || s.title_fa : s.title_fa,
@@ -611,13 +751,9 @@ export class AiAssistantController {
         });
       }
       matchedLinks.push({
-        label: en ? 'Book Online or In-Person Session' : 'تقویم رزرو نوبت (حضوری و آنلاین)',
-        href: `${base}/profile/#calendar`,
-        tag: en ? 'Booking' : 'نوبت‌دهی',
-      });
-      matchedLinks.push({
         label: en ? 'View All Services' : 'همه خدمات مشاوره',
         href: `${base}/services/`,
+        tag: en ? 'Services' : 'خدمات',
       });
       replyParts.push(
         en
@@ -626,7 +762,7 @@ export class AiAssistantController {
       );
     }
 
-    if (wantsWebinars) {
+    if (!isPureGreeting && wantsWebinars) {
       for (const w of cat.webinars.slice(0, 2)) {
         matchedLinks.push({
           label: en ? w.title_en || w.title_fa : w.title_fa,
@@ -635,32 +771,27 @@ export class AiAssistantController {
         });
       }
       matchedLinks.push({
-        label: en ? 'Live Webinars & School Workshops' : 'صفحه وبینارها و کارگاه‌های آنلاین',
+        label: en ? 'Live Webinars & School Workshops' : 'وبینارها و کارگاه‌های آنلاین',
         href: `${base}/webinars/`,
         tag: en ? 'Live' : 'وبینارها',
       });
       replyParts.push(
         en
-          ? `Live workshops and dedicated school webinars run directly on our platform with HD audio/video, live chat, PowerPoint/PDF handouts, attendance export, and certificates.${cat.webinars.length ? ` Currently ${cat.webinars.length} upcoming/live webinar(s) are open.` : ''}`
-          : `کارگاه‌ها و وبینارهای مؤسسه و مدارس همکار مستقیم روی سامانهٔ اختصاصی سایت با صدا و تصویر زنده، چت، فایل‌های پاورپوینت و PDF، حضوروغیاب و گواهی حضور برگزار می‌شوند.${cat.webinars.length ? ` هم‌اکنون ${cat.webinars.length} وبینار فعال در فهرست قرار دارد.` : ''}`,
+          ? `Live workshops and dedicated school webinars run directly on our platform with HD audio/video, live Q&A, PowerPoint/PDF handouts, and certificates.`
+          : `کارگاه‌ها و وبینارهای مؤسسه و مدارس همکار مستقیم روی سامانهٔ اختصاصی سایت با صدا و تصویر زنده، پرسش‌وپاسخ، فایل‌های پاورپوینت/PDF و گواهی حضور برگزار می‌شوند.`,
       );
     }
 
-    if (wantsAcademy) {
-      for (const c of courses.slice(0, 2)) {
-        matchedLinks.push({
-          label: en ? c.title_en || c.title_fa : c.title_fa,
-          href: `${base}/academy/`,
-          tag: en ? 'Course' : 'دوره',
-        });
-      }
+    if (!isPureGreeting && wantsAcademy) {
       matchedLinks.push({
         label: en ? 'Academy & Training Courses' : 'آکادمی و دوره‌های آموزشی',
         href: `${base}/academy/`,
+        tag: en ? 'Academy' : 'آکادمی',
       });
       matchedLinks.push({
         label: en ? 'Verify Certificate' : 'استعلام اصالت گواهی‌نامه',
         href: `${base}/academy/verify/`,
+        tag: en ? 'Verify' : 'استعلام',
       });
       replyParts.push(
         en
@@ -669,7 +800,7 @@ export class AiAssistantController {
       );
     }
 
-    if (wantsJournal) {
+    if (!isPureGreeting && wantsJournal) {
       for (const a of articles.slice(0, 2)) {
         matchedLinks.push({
           label: en ? a.title_en || a.title_fa : a.title_fa,
@@ -680,6 +811,7 @@ export class AiAssistantController {
       matchedLinks.push({
         label: en ? 'Journal, News & Events' : 'مجله، اخبار و رویدادها',
         href: `${base}/journal/`,
+        tag: en ? 'Journal' : 'مجله',
       });
       replyParts.push(
         en
@@ -688,33 +820,37 @@ export class AiAssistantController {
       );
     }
 
-    if (wantsTeam) {
+    if (!isPureGreeting && wantsTeam) {
       matchedLinks.push({
         label: en ? 'Specialists & Dr. Abolfazl Rahmani' : 'معرفی متخصصان و دکتر ابوالفضل رحمانی',
         href: `${base}/specialists/`,
+        tag: en ? 'Team' : 'متخصصان',
       });
       matchedLinks.push({
         label: en ? 'About the Institute' : 'درباره مؤسسه آرامش بادصبا',
         href: `${base}/about/`,
+        tag: en ? 'About' : 'درباره ما',
       });
       replyParts.push(
         en
           ? 'Meet Dr. Abolfazl Rahmani Badi (Founder, License #5797) and our specialist team on the Specialists page.'
-          : 'اطلاعات تخصصی دکتر ابوالفضل رحمانی بادی (مؤسس، شماره پروانه ۵۷۹۷) و تیم متخصصان و همچنین فرم درخواست همکاری متخصصان در صفحهٔ متخصصان در دسترس است.',
+          : 'اطلاعات تخصصی دکتر ابوالفضل رحمانی بادی (مؤسس، شماره پروانه ۵۷۹۷) و تیم متخصصان در صفحهٔ متخصصان در دسترس است.',
       );
     }
 
-    if (wantsContact) {
+    if (!isPureGreeting && wantsContact) {
       const phone = cat.settings.phone || '021-44893005';
       const email = cat.settings.email || 'info@saba-aramesh.ir';
       const addr = en ? cat.settings.address_en || '' : cat.settings.address_fa || '';
       matchedLinks.push({
         label: en ? 'Contact & Map' : 'صفحه تماس با مرکز',
         href: `${base}/contact/`,
+        tag: en ? 'Contact' : 'تماس',
       });
       matchedLinks.push({
         label: en ? 'Branches & Locations' : 'شعب و نشانی مرکز',
         href: `${base}/branches/`,
+        tag: en ? 'Branches' : 'شعب',
       });
       replyParts.push(
         en
@@ -723,89 +859,78 @@ export class AiAssistantController {
       );
     }
 
-    if (wantsAccount) {
+    if (!isPureGreeting && wantsAccount) {
       matchedLinks.push({
-        label: en ? 'Client Portal (Sign In / Sessions)' : 'ورود به پنل مراجع (جلسات و نتایج)',
+        label: en ? 'Client Portal (Sign In / Sessions)' : 'پنل مراجع (جلسات و نتایج)',
         href: `${base}/account/`,
+        tag: en ? 'Portal' : 'پنل مراجع',
       });
-      replyParts.push(
-        en
-          ? 'Use the Client Portal to view your confirmed sessions, join online meetings, check assessment results, and message support.'
-          : 'در پنل مراجع می‌توانید جلسات رزروشده، ورود به جلسهٔ آنلاین، تاریخچهٔ آزمون‌ها و تیکت‌های پشتیبانی خود را مدیریت کنید.',
-      );
+      if (!own) {
+        replyParts.push(
+          en
+            ? 'Use the Client Portal to view your confirmed sessions, join online meetings, check assessment results, and message support.'
+            : 'در پنل مراجع می‌توانید جلسات رزروشده، ورود به جلسهٔ آنلاین، تاریخچهٔ آزمون‌ها و تیکت‌های پشتیبانی خود را مدیریت کنید.',
+        );
+      }
     }
 
-    if (wantsFaq) {
+    if (!isPureGreeting && wantsFaq) {
       matchedLinks.push({
-        label: en ? 'Frequently Asked Questions' : 'پرسش‌های متداول (FAQ)',
+        label: en ? 'Frequently Asked Questions' : 'پرسش‌های متداول',
         href: `${base}/faq/`,
+        tag: 'FAQ',
       });
       matchedLinks.push({
         label: en ? 'Terms & Cancellation Policy' : 'قوانین و مقررات',
         href: `${base}/terms/`,
+        tag: en ? 'Terms' : 'قوانین',
       });
       matchedLinks.push({
-        label: en ? 'Privacy & Confidentiality' : 'حریم خصوصی و محرمانگی',
+        label: en ? 'Privacy & Confidentiality' : 'حریم خصوصی',
         href: `${base}/privacy/`,
+        tag: en ? 'Privacy' : 'محرمانگی',
       });
     }
 
-    // Also match general CMS entries by query keywords
-    const queryWords = low.split(/\s+/).filter((w) => w.length >= 3);
-    if (queryWords.length) {
+    if (!isPureGreeting && tokens.length > 0) {
       for (const item of cat.cms) {
         const hay = normalizeText(`${item.title_fa} ${item.title_en} ${item.summary_fa} ${item.summary_en}`).toLowerCase();
-        if (queryWords.some((w) => hay.includes(w))) {
+        if (tokens.some((w) => hasWholeToken(hay, w))) {
           const sec = item.kind === 'service' ? 'services' : item.kind === 'course' ? 'academy' : 'journal';
           const href = item.kind === 'course' ? `${base}/academy/` : `${base}/${sec}/${item.slug}/`;
+          const tag = item.kind === 'service' ? (en ? 'Service' : 'خدمت') : item.kind === 'course' ? (en ? 'Course' : 'دوره') : (en ? 'Article' : 'مقاله');
           matchedLinks.push({
             label: en ? item.title_en || item.title_fa : item.title_fa,
             href,
+            tag,
           });
         }
       }
     }
 
-    if (matchedLinks.length === 0) {
+    if (matchedLinks.length === 0 || isPureGreeting) {
       matchedLinks.push(
-        { label: en ? 'Book an Appointment' : 'رزرو نوبت مشاوره', href: `${base}/profile/#calendar` },
-        { label: en ? 'Psychological Assessments' : 'آزمون‌های روان‌شناختی', href: `${base}/assessments/` },
-        { label: en ? 'Webinars & Workshops' : 'وبینارها و کارگاه‌ها', href: `${base}/webinars/` },
-        { label: en ? 'Services' : 'خدمات مؤسسه', href: `${base}/services/` },
-        { label: en ? 'Journal & News' : 'مجله و اخبار', href: `${base}/journal/` },
-        { label: en ? 'Contact Us' : 'تماس با مرکز', href: `${base}/contact/` },
+        { label: en ? 'Book an Appointment' : 'رزرو نوبت مشاوره', href: `${base}/profile/#calendar`, tag: en ? 'Booking' : 'نوبت‌دهی' },
+        { label: en ? 'Psychological Assessments' : 'آزمون‌های روان‌شناختی', href: `${base}/assessments/`, tag: en ? 'Tests' : 'آزمون‌ها' },
+        { label: en ? 'Webinars & Workshops' : 'وبینارها و کارگاه‌ها', href: `${base}/webinars/`, tag: en ? 'Live' : 'وبینارها' },
+        { label: en ? 'Counseling Services' : 'خدمات مشاوره', href: `${base}/services/`, tag: en ? 'Services' : 'خدمات' },
+        { label: en ? 'Contact & Address' : 'تماس و نشانی مرکز', href: `${base}/contact/`, tag: en ? 'Contact' : 'تماس' },
       );
     }
 
-    const finalLinks = dedupeLinks(matchedLinks, 6);
+    const finalLinks = dedupeLinks(matchedLinks, 5);
 
-    // Optional Gemini enhancement via Cloudflare Worker proxy (strictly public catalog, zero PII)
     const compactCatalog = {
       contact: {
         phone: cat.settings.phone || '021-44893005',
         mobile: '09022770662',
         email: cat.settings.email || 'info@saba-aramesh.ir',
         address: en ? cat.settings.address_en : cat.settings.address_fa,
-        telegram: 'https://t.me/moshaveraniran1',
-        instagram: 'https://instagram.com/dr.rahmani.psychologist',
       },
-      routes: [
-        `${base}/services/`,
-        `${base}/specialists/`,
-        `${base}/academy/`,
-        `${base}/webinars/`,
-        `${base}/assessments/`,
-        `${base}/journal/`,
-        `${base}/branches/`,
-        `${base}/faq/`,
-        `${base}/contact/`,
-        `${base}/profile/#calendar`,
-        `${base}/account/`,
-      ],
-      services: services.slice(0, 8).map((s: any) => ({ slug: s.slug, title: en ? s.title_en : s.title_fa })),
-      assessments: cat.tests.slice(0, 12).map((t: any) => ({ slug: t.slug, title: en ? t.title_en || t.title_fa : t.title_fa })),
-      webinars: cat.webinars.slice(0, 6).map((w: any) => ({ slug: w.slug, title: en ? w.title_en || w.title_fa : w.title_fa, status: w.status })),
-      suggested_links: finalLinks,
+      services: services.slice(0, 8).map((s: any) => ({ title: en ? s.title_en : s.title_fa, href: `${base}/services/${s.slug}/` })),
+      assessments: cat.tests.slice(0, 12).map((t: any) => ({ title: en ? t.title_en || t.title_fa : t.title_fa, href: `${base}/assessments/?slug=${encodeURIComponent(t.slug)}` })),
+      webinars: cat.webinars.slice(0, 6).map((w: any) => ({ title: en ? w.title_en || w.title_fa : w.title_fa, href: `${base}/webinars/?slug=${encodeURIComponent(w.slug)}`, status: w.status })),
+      suggested_buttons_shown_below: finalLinks,
       signed_in_account_anonymized: own
         ? {
             upcoming_sessions: own.confirmed.map((x: any) => ({ mode: x.mode, starts_at: x.starts_at })),
@@ -821,21 +946,33 @@ export class AiAssistantController {
     };
 
     const sysPrompt = en
-      ? 'You are the polite, helpful public AI guide of Aramesh Badsaba Educational Psychology Institute (saba-aramesh.ir, founder Dr. Abolfazl Rahmani Badi). Guide the visitor to the right public page using the provided live catalog. NEVER provide medical diagnosis or emergency crisis treatment (refer emergencies to 115/123). NEVER reveal or link to admin/reception panels. Keep answers concise (3-5 sentences), warm, and practical in English.'
-      : 'تو دستیار هوشمند رسمی و خوش‌برخورد مؤسسه روان‌شناسی آموزشی آرامش بادصبا (saba-aramesh.ir، مؤسس دکتر ابوالفضل رحمانی بادی) هستی. فقط بر اساس کاتالوگ زندهٔ زیر مراجع را دقیق راهنمایی کن و بگو روی کدام لینک پیشنهادی کلیک کند. هرگز تشخیص قطعی پزشکی/بالینی نده (در بحران فوری اورژانس ۱۱۵ یا خط ۱۲۳ را معرفی کن). هرگز دربارهٔ پنل مدیریت یا داده‌های محرمانه صحبت نکن. پاسخ کوتاه، شفاف و ۳ تا ۵ جمله‌ای به فارسی روان بده.';
+      ? 'You are the warm, concise AI guide of Aramesh Badsaba Educational Psychology Institute (founder Dr. Abolfazl Rahmani Badi). Answer in 2-4 clear sentences in English. Clickable buttons for suggested_buttons_shown_below are displayed automatically right beneath your reply, so DO NOT write raw URLs (like https://...) or redundant markdown links; if you include a link, ONLY use exact relative paths from the catalog as [Title](/exact-path/). Never diagnose medically (emergencies: 115/123). Never discuss admin panels.'
+      : 'تو دستیار هوشمند رسمی، گرم و حرفه‌ای مؤسسه روان‌شناسی آموزشی آرامش بادصبا (به مدیریت دکتر ابوالفضل رحمانی بادی) هستی. در ۲ تا ۴ جملهٔ روان و شفاف به فارسی پاسخ بده. دکمه‌های کلیک‌پذیر بخش‌های مرتبط به‌صورت خودکار زیر پیام تو نمایش داده می‌شوند، بنابراین هرگز آدرس خام اینترنتی (مثل https://...) ننویس و اگر لینکی داخل متن می‌آوری فقط از مسیر نسبی دقیق کاتالوگ به شکل [عنوان](/path/) استفاده کن. برای سلام ساده، خوشامد کوتاه بگو و بپرس در کدام بخش (نوبت‌دهی، آزمون‌ها، وبینارها یا خدمات) کمک می‌خواهند. هرگز تشخیص پزشکی نده و درباره پنل مدیریت صحبت نکن.';
 
-    const aiReply = await callAiProxy(
+    const rawAiReply = await callAiProxy(
       sysPrompt,
       `Live public catalog:\n${JSON.stringify(compactCatalog)}\n\nVisitor question:\n${scrubPii(rawMsg)}`,
       false,
     );
 
+    const aiReply = rawAiReply
+      ? sanitizeAiReply(
+          rawAiReply,
+          en,
+          validStatic,
+          validTestSlugs,
+          validServiceSlugs,
+          validArticleSlugs,
+          validWebinarSlugs,
+        )
+      : null;
+
     const fallbackReply =
       replyParts.length > 0
         ? replyParts.join('\n\n')
         : en
-          ? 'Welcome to Aramesh Badsaba Educational Psychology Institute. I can guide you to counseling services, standardized psychological tests, live webinars, academy courses, specialist profiles, news, or online booking. Pick one of the links below or tell me what you need!'
-          : 'خوش آمدید به مؤسسه روان‌شناسی آموزشی آرامش بادصبا. می‌توانم در انتخاب آزمون روان‌شناختی مناسب، رزرو نوبت مشاوره حضوری/آنلاین، ثبت‌نام در وبینارها و کارگاه‌ها، دوره‌های آکادمی، معرفی متخصصان یا اطلاعات تماس راهنمایی‌تان کنم. از لینک‌های زیر انتخاب کنید یا نیازتان را بنویسید.';
+          ? 'Welcome to Aramesh Badsaba Educational Psychology Institute. I can guide you to counseling sessions, standardized psychological assessments, live webinars, academy courses, specialists, or contact info. Choose a button below or tell me how I can help!'
+          : 'سلام و خوش آمدید به مؤسسه روان‌شناسی آموزشی آرامش بادصبا. در هر یک از بخش‌های رزرو نوبت مشاوره، آزمون‌های روان‌شناختی، وبینارها، آکادمی یا اطلاعات تماس در کنارتان هستم. می‌توانید از دکمه‌های زیر انتخاب کنید یا سؤالتان را بنویسید.';
 
     return {
       reply: aiReply || fallbackReply,
@@ -876,14 +1013,15 @@ export class AiAssistantController {
 
     const cat = await this.loadPublicCatalog();
     const links: NavLink[] = [
-      { label: en ? 'Book a Specialist Review Session' : 'رزرو جلسه تحلیل تخصصی گزارش با روان‌شناس', href: `${base}/profile/#calendar` },
-      { label: en ? 'Explore Related Academy Courses' : 'مشاهده دوره‌های آموزشی آکادمی', href: `${base}/academy/` },
+      { label: en ? 'Book a Specialist Review Session' : 'رزرو جلسه تحلیل تخصصی گزارش با روان‌شناس', href: `${base}/profile/#calendar`, tag: en ? 'Booking' : 'نوبت‌دهی' },
+      { label: en ? 'Explore Related Academy Courses' : 'مشاهده دوره‌های آموزشی آکادمی', href: `${base}/academy/`, tag: en ? 'Academy' : 'آکادمی' },
     ];
     if (cat.webinars.length) {
       const w = cat.webinars[0];
       links.push({
         label: en ? `Upcoming Webinar: ${w.title_en || w.title_fa}` : `وبینار پیش‌رو: ${w.title_fa}`,
         href: `${base}/webinars/?slug=${encodeURIComponent(w.slug)}`,
+        tag: en ? 'Webinar' : 'وبینار',
       });
     }
 
@@ -953,7 +1091,6 @@ export class AiAssistantController {
     const guide = (PROTOCOL_GUIDES[protoKey] || PROTOCOL_GUIDES.CBT)[en ? 'en' : 'fa'];
     const sessionNum = Math.max(1, Math.min(60, Number(b?.session_number || 1) || 1));
     const status = normalizeText(b?.status || 'completed').slice(0, 40);
-    // Explicitly ignore any client_id / client_ref and scrub PII from notes
     const safeNotes = scrubPii(normalizeText(b?.notes).slice(0, 1500));
     const safeHw = scrubPii(normalizeText(b?.homework_status).slice(0, 400));
 

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 type NavLink = { label: string; href: string; tag?: string };
 type ChatMsg = {
@@ -10,33 +10,94 @@ type ChatMsg = {
   ai?: boolean;
 };
 
+function safeClientHref(raw: string): string | null {
+  let h = raw.trim().replace(/^https?:\/\/(www\.)?saba-aramesh\.ir/i, '');
+  if (!h.startsWith('/') || h.startsWith('//')) return null;
+  if (/^\/(en\/)?(reception|manager|staff|admin)/i.test(h)) return null;
+  h = h.replace('/assessments/?test=', '/assessments/?slug=');
+  return h;
+}
+
+function renderInlineRich(line: string, onNavigate: () => void): React.ReactNode[] {
+  const nodes: React.ReactNode[] = [];
+  const tokenRe = /\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  let k = 0;
+
+  while ((m = tokenRe.exec(line)) !== null) {
+    if (m.index > last) {
+      nodes.push(<React.Fragment key={`t-${k++}`}>{line.slice(last, m.index)}</React.Fragment>);
+    }
+    if (m[1] && m[2]) {
+      const href = safeClientHref(m[2]);
+      if (href) {
+        nodes.push(
+          <a key={`a-${k++}`} href={href} className="ai-inline-link" onClick={onNavigate}>
+            {m[1]}
+          </a>,
+        );
+      } else {
+        nodes.push(<strong key={`s-${k++}`}>{m[1]}</strong>);
+      }
+    } else if (m[3]) {
+      nodes.push(<strong key={`b-${k++}`}>{m[3]}</strong>);
+    }
+    last = m.index + m[0].length;
+  }
+
+  if (last < line.length) {
+    nodes.push(<React.Fragment key={`e-${k++}`}>{line.slice(last)}</React.Fragment>);
+  }
+  return nodes;
+}
+
+function RichMessageBody({ text, onNavigate }: { text: string; onNavigate: () => void }) {
+  const lines = text.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  return (
+    <div className="ai-rich">
+      {lines.map((line, i) => {
+        const isBullet = /^([•\-*])\s+/.test(line);
+        const content = isBullet ? line.replace(/^([•\-*])\s+/, '') : line;
+        return isBullet ? (
+          <div key={i} className="ai-bullet-line">
+            <span className="ai-bullet-dot" aria-hidden="true" />
+            <span>{renderInlineRich(content, onNavigate)}</span>
+          </div>
+        ) : (
+          <p key={i}>{renderInlineRich(content, onNavigate)}</p>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function AiAssistantWidget({ en = false }: { en?: boolean }) {
   const t = (fa: string, eng: string) => (en ? eng : fa);
+  const welcomeMsg = (): ChatMsg => ({
+    id: 'welcome',
+    role: 'bot',
+    text: t(
+      'سلام! دستیار هوشمند مؤسسه **آرامش بادصبا** هستم. در انتخاب آزمون مناسب، رزرو نوبت حضوری/آنلاین، وبینارها، دوره‌های آکادمی و اطلاعات تماس کنارتان هستم. سؤالتان را بپرسید تا مستقیم به صفحهٔ درست راهنمایی‌تان کنم.',
+      'Hello! I am the AI Guide of **Aramesh Badsaba Institute**. Ask me about counseling sessions, psychological tests, live webinars, academy courses, or contact info and I will guide you with direct links.',
+    ),
+    links: [
+      { label: t('رزرو نوبت مشاوره', 'Book an Appointment'), href: en ? '/en/profile/#calendar' : '/profile/#calendar', tag: t('نوبت‌دهی', 'Booking') },
+      { label: t('آزمون‌های روان‌شناختی', 'Psychological Tests'), href: en ? '/en/assessments/' : '/assessments/', tag: t('آزمون‌ها', 'Tests') },
+      { label: t('وبینارها و کارگاه‌ها', 'Live Webinars'), href: en ? '/en/webinars/' : '/webinars/', tag: t('وبینارها', 'Live') },
+    ],
+  });
+
   const [hiddenRoute, setHiddenRoute] = useState(true);
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [acct, setAcct] = useState<{ signed_in: boolean; display_name?: string; upcoming_count?: number } | null>(null);
-  const [msgs, setMsgs] = useState<ChatMsg[]>([
-    {
-      id: 'welcome',
-      role: 'bot',
-      text: t(
-        'سلام! دستیار هوشمند مؤسسه آرامش بادصبا هستم. به کل بخش‌های عمومی سایت (خدمات، آزمون‌ها، وبینارها، آکادمی، متخصصان، اخبار و نوبت‌دهی) دسترسی دارم. هر سؤالی دارید بپرسید تا مستقیم به صفحهٔ مناسب راهنمایی‌تان کنم.',
-        'Hello! I am the AI Guide of Aramesh Badsaba Institute. I have access to all public sections (services, assessments, webinars, academy, specialists, news, and booking). Ask anything and I will guide you with direct links.',
-      ),
-      links: [
-        { label: t('رزرو نوبت مشاوره', 'Book an Appointment'), href: en ? '/en/profile/#calendar' : '/profile/#calendar' },
-        { label: t('آزمون‌های روان‌شناختی', 'Psychological Tests'), href: en ? '/en/assessments/' : '/assessments/' },
-        { label: t('وبینارها و کارگاه‌ها', 'Live Webinars'), href: en ? '/en/webinars/' : '/webinars/' },
-      ],
-    },
-  ]);
+  const [msgs, setMsgs] = useState<ChatMsg[]>([welcomeMsg()]);
   const listRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const p = window.location.pathname.toLowerCase();
-    // Strictly hide on management/reception routes
     setHiddenRoute(p.startsWith('/reception') || p.startsWith('/en/reception'));
   }, []);
 
@@ -54,17 +115,17 @@ export default function AiAssistantWidget({ en = false }: { en?: boolean }) {
     if (listRef.current) {
       listRef.current.scrollTop = listRef.current.scrollHeight;
     }
-  }, [msgs, open]);
+  }, [msgs, open, busy]);
 
   if (hiddenRoute) return null;
 
   const quickPrompts = acct?.signed_in
     ? en
       ? ['My upcoming sessions', 'My assessments & packages', 'My support tickets', 'Upcoming webinars']
-      : ['نوبت‌های آینده من کدام است؟', 'آزمون‌ها و بسته‌های من', 'وضعیت تیکت‌ها و دوره‌های من', 'وبینارها و کارگاه‌های پیش‌رو']
+      : ['نوبت‌های آینده من', 'آزمون‌ها و بسته‌های من', 'وضعیت تیکت‌ها و دوره‌ها', 'وبینارهای پیش‌رو']
     : en
-      ? ['Which psychological test fits me?', 'How do I book a session?', 'Upcoming webinars', 'Address & phone number']
-      : ['کدام آزمون برای من یا فرزندم مناسب است؟', 'چطور نوبت مشاوره رزرو کنم؟', 'وبینارها و کارگاه‌های پیش‌رو', 'آدرس و شماره تماس مرکز'];
+      ? ['Best test for my child?', 'How to book a session?', 'Upcoming webinars', 'Address & phone']
+      : ['آزمون مناسب کودک و نوجوان', 'چطور نوبت رزرو کنم؟', 'وبینارها و کارگاه‌ها', 'آدرس و شماره تماس'];
 
   async function sendText(text: string) {
     const clean = text.trim();
@@ -102,12 +163,12 @@ export default function AiAssistantWidget({ en = false }: { en?: boolean }) {
           id: 'e-' + Date.now(),
           role: 'bot',
           text: t(
-            'پاسخ‌گویی موقتاً با اختلال روبه‌رو شد. می‌توانید مستقیماً از لینک‌های زیر استفاده کنید یا با ۰۹۰۲۲۷۷۰۶۶۲ تماس بگیرید.',
-            'Temporarily unable to reply. Please use the links below or call 09022770662.',
+            'پاسخ‌گویی موقتاً با اختلال روبه‌رو شد. می‌توانید مستقیماً از لینک‌های زیر استفاده کنید یا با شماره **۰۹۰۲۲۷۷۰۶۶۲** تماس بگیرید.',
+            'Temporarily unable to reply. Please use the links below or call **09022770662**.',
           ),
           links: [
-            { label: t('تماس با مرکز', 'Contact Us'), href: en ? '/en/contact/' : '/contact/' },
-            { label: t('رزرو نوبت', 'Book Now'), href: en ? '/en/profile/#calendar' : '/profile/#calendar' },
+            { label: t('تماس با مرکز', 'Contact Us'), href: en ? '/en/contact/' : '/contact/', tag: t('تماس', 'Contact') },
+            { label: t('رزرو نوبت', 'Book Now'), href: en ? '/en/profile/#calendar' : '/profile/#calendar', tag: t('نوبت‌دهی', 'Booking') },
           ],
         },
       ]);
@@ -121,35 +182,85 @@ export default function AiAssistantWidget({ en = false }: { en?: boolean }) {
       {open && (
         <section className="ai-drawer" aria-label={t('دستیار هوشمند سایت', 'Site AI Guide')}>
           <header className="ai-drawer-head">
-            <div>
-              <strong>{t('راهنمای هوشمند آرامش بادصبا', 'Aramesh Badsaba AI Guide')}</strong>
-              <small>{acct?.signed_in ? t(`متصل به حساب کاربری${acct.display_name ? ' ' + acct.display_name : ''}`, `Connected to your account${acct.display_name ? ' (' + acct.display_name + ')' : ''}`) : t('راهنمایی و لینک مستقیم تمام بخش‌های سایت', 'Direct links to all public sections')}</small>
+            <div className="ai-head-brand">
+              <span className="ai-avatar" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z" />
+                  <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" />
+                </svg>
+              </span>
+              <div className="ai-head-meta">
+                <strong>{t('راهنمای هوشمند آرامش بادصبا', 'Aramesh Badsaba AI Guide')}</strong>
+                <small className="ai-status-line">
+                  <i className="ai-online-dot" aria-hidden="true" />
+                  {acct?.signed_in
+                    ? t(
+                        `متصل به حساب ${acct.display_name || 'شما'}`,
+                        `Connected to ${acct.display_name || 'your account'}`,
+                      )
+                    : t('آنلاین • راهنمای تمام بخش‌های سایت', 'Online • Guide to all public sections')}
+                </small>
+              </div>
             </div>
-            <button type="button" className="ai-close" onClick={() => setOpen(false)} aria-label={t('بستن', 'Close')}>
-              ×
-            </button>
+            <div className="ai-head-actions">
+              {msgs.length > 1 && (
+                <button
+                  type="button"
+                  className="ai-icon-btn"
+                  title={t('شروع گفت‌وگوی جدید', 'New chat')}
+                  aria-label={t('شروع گفت‌وگوی جدید', 'New chat')}
+                  onClick={() => setMsgs([welcomeMsg()])}
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="15" height="15">
+                    <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                    <path d="M3 3v5h5" />
+                  </svg>
+                </button>
+              )}
+              <button
+                type="button"
+                className="ai-icon-btn"
+                onClick={() => setOpen(false)}
+                aria-label={t('بستن', 'Close')}
+              >
+                ×
+              </button>
+            </div>
           </header>
 
           <div className="ai-messages" ref={listRef}>
             {msgs.map((m) => (
               <div key={m.id} className={'ai-msg ' + (m.role === 'user' ? 'is-user' : 'is-bot')}>
-                <p>{m.text}</p>
+                <RichMessageBody text={m.text} onNavigate={() => setOpen(false)} />
                 {m.links && m.links.length > 0 && (
                   <div className="ai-links">
                     {m.links.map((l) => (
                       <a key={l.href} href={l.href} className="ai-link-chip" onClick={() => setOpen(false)}>
-                        <span>{l.label}</span>
-                        <span aria-hidden="true">{en ? '→' : '←'}</span>
+                        <span className="ai-link-text">
+                          {l.tag && <em className="ai-link-tag">{l.tag}</em>}
+                          <span>{l.label}</span>
+                        </span>
+                        <span className="ai-link-arrow" aria-hidden="true">
+                          {en ? '→' : '←'}
+                        </span>
                       </a>
                     ))}
                   </div>
                 )}
               </div>
             ))}
-            {busy && <div className="ai-msg is-bot"><p>{t('در حال بررسی بخش‌های سایت…', 'Checking site sections…')}</p></div>}
+            {busy && (
+              <div className="ai-msg is-bot ai-typing-wrap" aria-live="polite">
+                <div className="ai-typing" aria-label={t('در حال پاسخ‌گویی…', 'Typing…')}>
+                  <span />
+                  <span />
+                  <span />
+                </div>
+              </div>
+            )}
           </div>
 
-          <div className="ai-quick">
+          <div className="ai-quick" aria-label={t('پیشنهادهای سریع', 'Quick prompts')}>
             {quickPrompts.map((q) => (
               <button key={q} type="button" disabled={busy} onClick={() => void sendText(q)}>
                 {q}
@@ -170,8 +281,12 @@ export default function AiAssistantWidget({ en = false }: { en?: boolean }) {
               placeholder={t('سؤال یا بخش مورد نظرتان را بنویسید…', 'Ask a question or page you need…')}
               maxLength={600}
             />
-            <button type="submit" disabled={busy || !input.trim()}>
-              {t('ارسال', 'Send')}
+            <button type="submit" className="ai-send-btn" disabled={busy || !input.trim()} aria-label={t('ارسال', 'Send')}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" width="16" height="16">
+                <path d="M22 2L11 13" />
+                <path d="M22 2L15 22L11 13L2 9L22 2Z" />
+              </svg>
+              <span>{t('ارسال', 'Send')}</span>
             </button>
           </form>
         </section>
@@ -179,16 +294,17 @@ export default function AiAssistantWidget({ en = false }: { en?: boolean }) {
 
       <button
         type="button"
-        className="ai-fab"
+        className={'ai-fab' + (open ? ' is-open' : '')}
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label={t('باز کردن دستیار هوشمند سایت', 'Open AI Guide')}
       >
+        <span className="ai-fab-pulse" aria-hidden="true" />
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z" />
           <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" />
         </svg>
-        <span>{t('راهنمای هوشمند', 'AI Guide')}</span>
+        <span>{open ? t('بستن راهنما', 'Close Guide') : t('راهنمای هوشمند', 'AI Guide')}</span>
       </button>
     </div>
   );

@@ -34,7 +34,7 @@ function AiAssessmentInsightCard({
     priorities: string[];
     strengths: string[];
     next_steps: string[];
-    links: { label: string; href: string }[];
+    links: { label: string; href: string; tag?: string }[];
     ai_powered: boolean;
   } | null>(null);
 
@@ -73,16 +73,27 @@ function AiAssessmentInsightCard({
   return (
     <section className="ai-insight-card">
       <div className="ai-insight-head">
-        <div>
-          <h3>{t('جمع‌بندی هوشمند چندمتغیره و پیشنهاد مسیر', 'Multivariate Smart Summary & Next Steps')}</h3>
-          <p>
-            {t(
-              'بررسی هم‌زمان الگوی همهٔ خرده‌مقیاس‌ها بدون ارسال هیچ اطلاعات هویتی؛ همراه با پیشنهاد گام بعدی.',
-              'Cross-subscale profile synthesis (zero PII sent) with recommended next steps.',
-            )}
-          </p>
+        <div className="ai-insight-title-wrap">
+          <span className="ai-insight-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="20" height="20">
+              <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z" />
+              <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" />
+            </svg>
+          </span>
+          <div>
+            <span className="ai-badge-pill">
+              {t('تحلیل هوشمند بدون ارسال اطلاعات هویتی', 'Privacy-First Smart Analysis')}
+            </span>
+            <h3>{t('جمع‌بندی هوشمند چندمتغیره و پیشنهاد مسیر', 'Multivariate Smart Summary & Next Steps')}</h3>
+            <p>
+              {t(
+                'الگوی هم‌زمان همهٔ خرده‌مقیاس‌های این گزارش را تحلیل می‌کند و اولویت‌های پیگیری و گام بعدی را پیشنهاد می‌دهد.',
+                'Synthesizes cross-subscale patterns across your report and suggests practical next steps.',
+              )}
+            </p>
+          </div>
         </div>
-        <button type="button" className="solid" disabled={busy} onClick={() => void runAnalysis()}>
+        <button type="button" className="ai-cta-btn" disabled={busy} onClick={() => void runAnalysis()}>
           {busy
             ? t('در حال تحلیل نیمرخ…', 'Analyzing profile…')
             : data
@@ -90,34 +101,46 @@ function AiAssessmentInsightCard({
               : t('دریافت تحلیل هوشمند', 'Generate Smart Analysis')}
         </button>
       </div>
+
       {err && <p className="wbn-alert err">{err}</p>}
+
       {data && (
         <div className="ai-insight-body">
-          <p><strong>{data.summary}</strong></p>
-          {data.priorities.length > 0 && (
-            <div>
-              <h4>{t('اولویت‌های پیگیری', 'Key Priorities')}</h4>
-              <ul>{data.priorities.map((x, i) => <li key={i}>{x}</li>)}</ul>
-            </div>
-          )}
-          {data.strengths.length > 0 && (
-            <div>
-              <h4>{t('نقاط مرجع و مقایسه', 'Baseline & Reference Areas')}</h4>
-              <ul>{data.strengths.map((x, i) => <li key={i}>{x}</li>)}</ul>
-            </div>
-          )}
+          <div className="ai-insight-summary">
+            <p>{data.summary}</p>
+          </div>
+
+          <div className="ai-insight-grid">
+            {data.priorities.length > 0 && (
+              <div className="ai-insight-panel is-priority">
+                <h4>{t('اولویت‌های پیگیری', 'Key Priorities')}</h4>
+                <ul>{data.priorities.map((x, i) => <li key={i}>{x}</li>)}</ul>
+              </div>
+            )}
+            {data.strengths.length > 0 && (
+              <div className="ai-insight-panel is-strength">
+                <h4>{t('نقاط مرجع و مقایسه', 'Baseline & Strengths')}</h4>
+                <ul>{data.strengths.map((x, i) => <li key={i}>{x}</li>)}</ul>
+              </div>
+            )}
+          </div>
+
           {data.next_steps.length > 0 && (
-            <div>
-              <h4>{t('گام‌های پیشنهادی', 'Recommended Next Steps')}</h4>
-              <ul>{data.next_steps.map((x, i) => <li key={i}>{x}</li>)}</ul>
+            <div className="ai-insight-steps">
+              <h4>{t('گام‌های پیشنهادی بعدی', 'Recommended Next Steps')}</h4>
+              <ol>{data.next_steps.map((x, i) => <li key={i}>{x}</li>)}</ol>
             </div>
           )}
+
           {data.links.length > 0 && (
-            <div className="ai-links" style={{ marginTop: 10 }}>
+            <div className="ai-links ai-insight-links">
               {data.links.map((l) => (
                 <a key={l.href} href={l.href} className="ai-link-chip">
-                  <span>{l.label}</span>
-                  <span aria-hidden="true">{en ? '→' : '←'}</span>
+                  <span className="ai-link-text">
+                    {l.tag && <em className="ai-link-tag">{l.tag}</em>}
+                    <span>{l.label}</span>
+                  </span>
+                  <span className="ai-link-arrow" aria-hidden="true">{en ? '→' : '←'}</span>
                 </a>
               ))}
             </div>

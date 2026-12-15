@@ -25,6 +25,7 @@ export default function TherapyProtocolsDesk({ en, busy, run, request }: Props) 
   const [savedMsg, setSavedMsg] = useState<string>('');
   const [loaded, setLoaded] = useState<boolean>(false);
   const [aiBusy, setAiBusy] = useState<boolean>(false);
+  const [usedHwIdx, setUsedHwIdx] = useState<number | null>(null);
   const [aiProto, setAiProto] = useState<{
     session_summary: string;
     homework_ideas: string[];
@@ -307,44 +308,72 @@ export default function TherapyProtocolsDesk({ en, busy, run, request }: Props) 
           </form>
 
           <div className="ai-proto-box">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-              <div>
-                <strong>{t('دستیار هوشمند پروتکل درمانی (بدون ارسال نام مراجع)', 'Smart Protocol Assistant (De-identified)')}</strong>
-                <p style={{ margin: '2px 0 0', fontSize: 12, opacity: 0.85 }}>
-                  {t('پیشنهاد خلاصه جلسه، تکلیف خانگی و چک‌لیست جلسه بعد بر اساس رویکرد انتخاب‌شده', 'Generates session summary, homework ideas, and next-session checklist')}
-                </p>
+            <div className="ai-proto-head">
+              <div className="ai-proto-title">
+                <span className="ai-insight-icon is-sm" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="16" height="16">
+                    <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z" />
+                  </svg>
+                </span>
+                <div>
+                  <strong>{t('دستیار هوشمند پروتکل درمانی', 'Smart Clinical Protocol Assistant')}</strong>
+                  <p>
+                    {t(
+                      'تولید خلاصه ساختاری جلسه، پیشنهاد تکلیف خانگی و چک‌لیست جلسه بعد (بدون ارسال نام یا کد مراجع)',
+                      'Generates session summary, homework ideas, and next-session checklist (strictly de-identified)',
+                    )}
+                  </p>
+                </div>
               </div>
-              <button type="button" className="outline" disabled={aiBusy || busy} onClick={() => void runProtocolAssist()}>
-                {aiBusy ? t('در حال آماده‌سازی…', 'Generating…') : t('دریافت پیشنهاد هوشمند جلسه', 'Get Session Assistant')}
+              <button
+                type="button"
+                className="ai-cta-btn is-sm"
+                disabled={aiBusy || busy}
+                onClick={() => {
+                  setUsedHwIdx(null);
+                  void runProtocolAssist();
+                }}
+              >
+                {aiBusy ? t('در حال آماده‌سازی…', 'Generating…') : t('دریافت پیشنهاد هوشمند جلسه', 'Generate Assistant')}
               </button>
             </div>
             {aiProto && (
-              <div style={{ marginTop: 10, fontSize: 13 }}>
-                <p style={{ margin: '4px 0 8px' }}><strong>{t('خلاصه ساختاری:', 'Summary:')}</strong> {aiProto.session_summary}</p>
-                <strong>{t('پیشنهاد تکلیف خانگی:', 'Homework ideas:')}</strong>
-                <ul style={{ margin: '4px 0 8px', paddingInlineStart: 18 }}>
-                  {aiProto.homework_ideas.map((h, i) => (
-                    <li key={i}>
-                      {h}{' '}
-                      <button
-                        type="button"
-                        className="outline"
-                        style={{ fontSize: 11, padding: '1px 7px', marginInlineStart: 6 }}
-                        onClick={() => setHomeworkStatus(h)}
-                      >
-                        {t('درج در تکلیف', 'Use')}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                <strong>{t('چک‌لیست جلسه بعد:', 'Next-session checklist:')}</strong>
-                <ul style={{ margin: '4px 0 8px', paddingInlineStart: 18 }}>
-                  {aiProto.next_session_checklist.map((c, i) => <li key={i}>{c}</li>)}
-                </ul>
+              <div className="ai-proto-body">
+                <div className="ai-proto-summary">
+                  <strong>{t('خلاصه ساختاری جلسه:', 'Structured summary:')}</strong> {aiProto.session_summary}
+                </div>
+                <div className="ai-proto-cols">
+                  <div className="ai-proto-col">
+                    <h5>{t('پیشنهاد تکلیف خانگی', 'Homework ideas')}</h5>
+                    <ul>
+                      {aiProto.homework_ideas.map((h, i) => (
+                        <li key={i}>
+                          <span>{h}</span>
+                          <button
+                            type="button"
+                            className={'ai-use-pill' + (usedHwIdx === i ? ' is-used' : '')}
+                            onClick={() => {
+                              setHomeworkStatus(h);
+                              setUsedHwIdx(i);
+                            }}
+                          >
+                            {usedHwIdx === i ? t('درج شد ✓', 'Applied ✓') : t('درج در تکلیف', 'Use')}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="ai-proto-col">
+                    <h5>{t('چک‌لیست جلسه بعد', 'Next-session checklist')}</h5>
+                    <ol>
+                      {aiProto.next_session_checklist.map((c, i) => <li key={i}>{c}</li>)}
+                    </ol>
+                  </div>
+                </div>
                 {aiProto.clinical_cautions && (
-                  <p style={{ margin: 0, color: '#8a4b08' }}>
-                    <strong>{t('نکته بالینی:', 'Clinical note:')}</strong> {aiProto.clinical_cautions}
-                  </p>
+                  <div className="ai-proto-caution">
+                    <strong>{t('نکته بالینی و ایمنی:', 'Clinical safety note:')}</strong> {aiProto.clinical_cautions}
+                  </div>
                 )}
               </div>
             )}
