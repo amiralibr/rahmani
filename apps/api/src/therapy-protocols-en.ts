@@ -15,10 +15,10 @@ export const THERAPY_PROTOCOLS_EN: Record<string, any> = {
       {
         "n": 1,
         "t": "Initial assessment and therapeutic alliance",
-        "ph": "Evaluation",
+        "ph": "evaluation",
         "obj": [
           "Creating a warm and trusting therapeutic relationship",
-          "Collect a comprehensive clinical history",
+          "Collecting a comprehensive clinical history",
           "Completion of standard assessment scales",
           "Introducing the cognitive-behavioral model"
         ],
@@ -29,18 +29,18 @@ export const THERAPY_PROTOCOLS_EN: Record<string, any> = {
       },
       {
         "n": 2,
-        "t": "Case formulation and cognitive model",
-        "ph": "Evaluation",
+        "t": "case formulation and cognitive model",
+        "ph": "evaluation",
         "obj": [
-          "Check the homework of the previous session",
+          "Check the assignment of the previous session",
           "Teaching the thought-emotion-behavior triangle",
-          "Identify automatic thoughts",
+          "Identification of automatic thoughts",
           "Initial case formulation"
         ],
         "proc": "1. Examining the task of recording thoughts\n2. Cognitive model: Situation → Thought → Feeling → Behavior → Consequence\n3. Exercise with real examples of references\n4. Initial case formulation\n5. SMART goals: specific Measurable Achievable Related | timekeeper",
-        "tools": "Cognitive triangle diagram Case formulation SMART goals worksheet",
+        "tools": "cognitive triangle diagram | Case formulation SMART goals worksheet",
         "hw": "Identify and record 5 automatic thoughts with corresponding feelings",
-        "note": "Use personal examples from references, not abstract ones."
+        "note": "Use references' personal examples, not abstract ones."
       },
       {
         "n": 3,
@@ -49,16 +49,16 @@ export const THERAPY_PROTOCOLS_EN: Record<string, any> = {
         "obj": [
           "Introducing 10 cognitive distortions",
           "Identification of reference distortions",
-          "Labeling practice"
+          "Labeling exercise"
         ],
         "proc": "1. Check homework\n2. Beck's 10 cognitive distortions: • All or nothing • Catastrophizing • Mind reading • Jumping to conclusions • Mental filtering • Ignoring the positive • Emotional reasoning • Shoulds • Labeling • Personalization\n3. Identification of distortions in the assignments of references\n4. Selection of 3-4 main distortions",
-        "tools": "Worksheet 10 distortion Labeling checklist",
-        "hw": "Registration of daily distortions with the name of distortion",
+        "tools": "worksheet 10 distortion | Labeling checklist",
+        "hw": "Registering daily distortions with the name distortion",
         "note": "Friendly, non-judgmental teaching tone. Distortions are a natural reaction of the mind."
       },
       {
         "n": 4,
-        "t": "Reality test and cognitive reconstruction",
+        "t": "reality test and cognitive reconstruction",
         "ph": "Cognitive restructuring",
         "obj": [
           "Socratic reality test",
@@ -66,51 +66,51 @@ export const THERAPY_PROTOCOLS_EN: Record<string, any> = {
           "Balanced alternative thoughts"
         ],
         "proc": "1. Check homework\n2. 6 reality test questions: • How real is this thought? • What is Leh evidence? • What is the evidence against? • What is the worst possible situation? • What will I do if the worst comes to worst? • What is a more balanced thought?\n3. Practice with the real thoughts of the client\n4. 5 column worksheet",
-        "tools": "5 column worksheet (situation | thought | feeling | evidence | alternative thought)",
+        "tools": "5-column worksheet (situation | thought | feeling | evidence | alternative thought)",
         "hw": "Completing a 5-column worksheet for 3 positions",
         "note": "Socratic question: the goal is to discover, not to impose an answer."
       },
       {
         "n": 5,
-        "t": "Behavioral activation",
+        "t": "behavioral activation",
         "ph": "Behavioral intervention",
         "obj": [
-          "The relationship between behavior and mood",
-          "Enjoyable activities",
-          "Coping with avoidance"
+          "relationship between behavior and mood",
+          "enjoyable activities",
+          "Avoidant coping"
         ],
         "proc": "1. Check homework\n2. Vicious circle: decrease in activity → decrease in pleasure → depression → further decrease\n3. List of enjoyable activities\n4. Weekly planning of small items\n5. Mood and activity tracking (0-10)",
-        "tools": "Activity planning table Pleasure-mastery scale Pleasant Events",
+        "tools": "activity planning table Pleasure-mastery scale Pleasant Events",
         "hw": "Implementation of the program and registration of creation before and after",
         "note": "Start with small activities. Early success motivates."
       },
       {
         "n": 6,
-        "t": "Problem solving skills",
+        "t": "problem solving skills",
         "ph": "Behavioral intervention",
         "obj": [
           "D'Zurilla model",
-          "5 steps to solve the problem",
+          "5 steps of problem solving",
           "Reduce anxiety"
         ],
         "proc": "1. Check homework\n2. 5 steps: a) precise definition of the problem b) brainstorming (without judgment) c) advantages-disadvantages of each solution c) selection and implementation c) evaluation of the result\n3. Practice with real problems\n4. Executive program",
-        "tools": "Problem solving worksheet Table of advantages and disadvantages",
+        "tools": "Problem Solving Worksheet | Table of advantages and disadvantages",
         "hw": "Applying the model to a real problem",
         "note": "The chosen problem should be related to the main concerns."
       },
       {
         "n": 7,
-        "t": "Exposure - training and preparation",
+        "t": "exposure - training and preparation",
         "ph": "exposure",
         "obj": [
-          "The logic of exposure",
+          "Exposure logic",
           "The role of avoidance",
-          "Hierarchy of Fear"
+          "hierarchy of fear"
         ],
         "proc": "1. Check homework\n2. The logic of exposure: anxiety has a natural curve: avoidance→intensification of exposure anxiety→extinction\n3. Fear hierarchy with SUDS (0-100) 10 items from 10 to 90\n4. Diaphragmatic breathing: inhale for 4 seconds - hold for 2 - exhale for 6\n5. Jacobson muscle relaxation",
-        "tools": "SUDS Hierarchy Form | Breathing worksheet PMR guide",
-        "hw": "Practicing diaphragmatic breathing for 10 minutes daily",
-        "note": "Make sure the client understands the logic of the exposure."
+        "tools": "SUDS hierarchy form | Breathing worksheet PMR guide",
+        "hw": "Practice diaphragmatic breathing for 10 minutes daily",
+        "note": "Make sure the reference understands the exposure logic."
       },
       {
         "n": 8,
@@ -118,25 +118,25 @@ export const THERAPY_PROTOCOLS_EN: Record<string, any> = {
         "ph": "exposure",
         "obj": [
           "Exposure to SUDS 20-30",
-          "Tolerate discomfort",
+          "discomfort tolerance",
           "Silence of anxiety"
         ],
         "proc": "1. Examining the relaxation task\n2. Selection of 20-30 SUDS items\n3. Exposure in the meeting: Record SUDS every 5 minutes until SUDS is halved\n4. Talk about experience\n5. Determining home practice",
-        "tools": "Exposure tracking form SUDS scale | Curve chart",
+        "tools": "exposure tracking form | SUDS scale | Curve chart",
         "hw": "Daily exposure to SUDS 20-30 (at least 30 minutes)",
-        "note": "The client should not run away. Leave until SUDS is halved."
+        "note": "references should not escape. Leave until SUDS is halved."
       },
       {
         "n": 9,
-        "t": "Exposure - progression in the hierarchy",
+        "t": "exposure - progression in the hierarchy",
         "ph": "exposure",
         "obj": [
           "SUDS 40-60",
           "Strengthen coping skills",
-          "Reduce symptoms"
+          "Symptom reduction"
         ],
         "proc": "1. Detailed review of home exercises\n2. Assessment of progress with PHQ-9 and GAD-7\n3. Review of parallel cognitive techniques\n4. Exposure to 60-40 SUDS items\n5. Next week's schedule",
-        "tools": "Tracking form PHQ-9/GAD-7 progress monitoring",
+        "tools": "tracking form | PHQ-9/GAD-7 progress monitoring",
         "hw": "Progress to higher items in the hierarchy",
         "note": "Progress may be slow. Reinforce small successes."
       },
@@ -145,14 +145,14 @@ export const THERAPY_PROTOCOLS_EN: Record<string, any> = {
         "t": "Core Beliefs",
         "ph": "Deep reconstruction",
         "obj": [
-          "Back three-layer model",
+          "Beck's three-layer model",
           "Negative fundamental beliefs",
           "Challenging deeply held beliefs"
         ],
         "proc": "1. Check homework\n2. Three-layer model: layer 1: automatic thoughts, layer 2: mediating rules, layer 3: fundamental beliefs\n3. Downward Arrow: \"If this is true, then what?\" × 5\n4. Fundamental belief test: Where did it come from? Is it always true? What would a reasonable person say?",
-        "tools": "The form of fundamental beliefs Vertical descent Table of evidence",
+        "tools": "form of fundamental beliefs Vertical descent Table of evidence",
         "hw": "List of evidence for and against the main fundamental belief",
-        "note": "It may be emotional. Show empathy and go slow."
+        "note": "may be emotional. Show empathy and go slow."
       },
       {
         "n": 11,
@@ -161,10 +161,10 @@ export const THERAPY_PROTOCOLS_EN: Record<string, any> = {
         "obj": [
           "Balanced alternative belief",
           "Positive evidence",
-          "Behavior according to the new belief"
+          "behavior according to the new belief"
         ],
         "proc": "1. Examining the collected evidence\n2. Develop a new alternative belief\n3. Daily positive note: 3 experiences + connection with new belief\n4. Behavior according to the new belief: \"Act as if it were right\"\n5. Anticipate obstacles",
-        "tools": "Booklet of positive evidence New belief worksheet",
+        "tools": "Booklet of positive evidence | New belief worksheet",
         "hw": "Record 3 daily experiences that confirm the new belief",
         "note": "Changing deeply held beliefs takes time. Do not expect immediate change."
       },
@@ -174,40 +174,40 @@ export const THERAPY_PROTOCOLS_EN: Record<string, any> = {
         "ph": "skill training",
         "obj": [
           "Simple mindfulness",
-          "Excitement regulation",
-          "Midway progress assessment"
+          "regulation of excitement",
+          "Mid-term progress assessment"
         ],
         "proc": "1. Assessment with PHQ-9 and GAD-7\n2. Mindfulness: paying attention to the present moment, observing without judgment, gently returning when distracted\n3. Body scan 10 minutes\n4. Comprehensive review of techniques",
         "tools": "PHQ-9/GAD-7 halfway | Mindfulness worksheet",
         "hw": "Mindfulness practice 5 minutes daily",
-        "note": "Opportunity to assess progress and strengthen skills."
+        "note": "Opportunity to evaluate progress and strengthen skills."
       },
       {
         "n": 13,
-        "t": "Communication skills and assertiveness",
+        "t": "communication skills and assertiveness",
         "ph": "skill training",
         "obj": [
-          "Communication style",
+          "communication style",
           "Assertiveness training",
           "Role Play"
         ],
         "proc": "1. Check homework\n2. Communication styles: passive Aggressive Decisive\n3. Assertiveness Skills: \"I\" statements (I-statements) Saying \"no\" respectfully Requesting without apology\n4. Role play challenging situations\n5. Constructive feedback",
-        "tools": "Communication style worksheet Role Play form",
-        "hw": "Practice assertive behavior in a real situation",
-        "note": "Start the role play with low anxiety situations."
+        "tools": "Communication Style Worksheet | Role Play form",
+        "hw": "Practice an assertive behavior in a real situation",
+        "note": "Start Role Play with low anxiety situations."
       },
       {
         "n": 14,
-        "t": "Prevention of relapse - detection",
+        "t": "Relapse prevention - identification",
         "ph": "Prevention of relapse",
         "obj": [
-          "Overall progress check",
+          "Overall progress review",
           "Warning signs",
           "Crisis program"
         ],
         "proc": "1. Comprehensive review of progress\n2. Possible triggers of relapse\n3. Early warning signs: What changes indicate the problem is coming back?\n4. Emergency action plan\n5. Support resources",
-        "tools": "Safety program form Alerts Worksheet PHQ-9",
-        "hw": "Write a letter to your future self",
+        "tools": "safety program form | Alerts Worksheet PHQ-9",
+        "hw": "Writing letters to yourself in the future",
         "note": "Recurrence is normal. Coping skills are important."
       },
       {
@@ -215,28 +215,28 @@ export const THERAPY_PROTOCOLS_EN: Record<string, any> = {
         "t": "Continuation plan",
         "ph": "end of treatment",
         "obj": [
-          "Maintenance program",
+          "maintenance schedule",
           "Self-help strategies",
-          "Follow-up sessions"
+          "follow-up sessions"
         ],
         "proc": "1. Review of acquired skills\n2. Personal Continuity Plan: Daily Exercises Monthly Self-Assessment\n3. Auxiliary resources (book, app, group)\n4. Follow-up sessions 1-3-6 months",
-        "tools": "Personal skills booklet Continuation program form",
+        "tools": "Personal skills manual | Continuation program form",
         "hw": "Preparing a \"toolbox\" of the most effective techniques",
-        "note": "Talk about the feelings of ending treatment."
+        "note": "Talk about feelings of ending treatment."
       },
       {
         "n": 16,
         "t": "Final session",
         "ph": "end of treatment",
         "obj": [
-          "Final assessment",
+          "Final evaluation",
           "Review of travel therapy",
-          "A meaningful goodbye"
+          "A meaningful farewell"
         ],
         "proc": "1. Final assessment: PHQ-9, GAD-7, BDI-II\n2. Travel review: Where did we come from? Where did we get to? what did we learn\n3. Sincere mutual appreciation\n4. Emphasis on the capabilities of the references\n5. A warm and hopeful goodbye",
         "tools": "PHQ-9 | GAD-7 | Final BDI-II | Certificate of Completion",
         "hw": "Continuation of the continuation program",
-        "note": "The ending should feel accomplished, not abandoned."
+        "note": "The ending should create a sense of accomplishment, not abandonment."
       }
     ]
   },
@@ -255,22 +255,22 @@ export const THERAPY_PROTOCOLS_EN: Record<string, any> = {
       {
         "n": 1,
         "t": "Phase 1: history taking and planning",
-        "ph": "history taking",
+        "ph": "History taking",
         "obj": [
           "Trauma history assessment",
-          "Preparing for EMDR",
+          "Preparation for EMDR",
           "Identification of target memories",
           "Evaluation of reference sources"
         ],
         "proc": "1. Assessment: PCL-5 | IES-R\n2. Preparation criteria: Sufficient emotional stability, presence in the present, no active substance abuse\n3. Memory network map: • Main trauma • Related memories (Feeder Memories) • Present triggers • Future scenarios\n4. Determining the goals of EMDR",
-        "tools": "PCL-5 IES-R | EMDR History Form | Map of memories",
-        "hw": "Security Handbook: Robust Resource Logging",
-        "note": "Emotional stability is essential before processing. Don't rush."
+        "tools": "PCL-5 | IES-R | EMDR History Form | Map of memories",
+        "hw": "Security Handbook: Registering Strong Resources",
+        "note": "Emotional stability is necessary before processing. Don't rush."
       },
       {
         "n": 2,
         "t": "Phase 2: Preparation",
-        "ph": "preparation",
+        "ph": "Preparation",
         "obj": [
           "AIP model",
           "safe place",
@@ -278,13 +278,13 @@ export const THERAPY_PROTOCOLS_EN: Record<string, any> = {
           "BLS practice"
         ],
         "proc": "1. Explanation of the AIP model: \"Traumatic memories are left raw\" \"BLS helps the brain to process\" 2. A safe place: the embodiment of a peaceful place Active 5 senses 6-12 sets of BLS Personal keyword 3. Protective container: a strong container for temporary storage 4. BLS: eye movements Palpitation touch 5. stop signal",
-        "tools": "Safe place guide BLS training Source form",
-        "hw": "5-10 minutes safe place daily practice",
-        "note": "Preparation criterion: calm down in 30 seconds."
+        "tools": "Safe Place Guide | BLS training Source form",
+        "hw": "Daily practice of safe place 5-10 minutes",
+        "note": "Preparation criteria: calm down in 30 seconds."
       },
       {
         "n": 3,
-        "t": "Phase 3: Evaluation of the goal",
+        "t": "Phase 3: Target evaluation",
         "ph": "Objective evaluation",
         "obj": [
           "target memory",
@@ -292,8 +292,8 @@ export const THERAPY_PROTOCOLS_EN: Record<string, any> = {
           "VoC and SUD"
         ],
         "proc": "1. Selection of primary target memory 2. 7 Elements: Image: \"Worst part of the memory?\" Negative Cognition (NC): \"What negative opinion do you have about yourself?\" Example: \"I'm insecure\" | \"I'm Worthless\" Positive Cognition (PC): \"What would you like to believe instead?\" Example: \"I am safe\" | \"I'm Valuable\" VoC (1-7): \"How true is PC?\" SUD Emotions (0-10): Severity of sensory distress: Where in the body?",
-        "tools": "EMDR evaluation form SUD (0-10) | VoC (1-7)",
-        "hw": "No homework - mental preparation",
+        "tools": "EMDR Assessment Form | SUD (0-10) | VoC (1-7)",
+        "hw": "No Homework - Mental Preparation",
         "note": "NC starts with \"I\". PC should be realistic and positive."
       },
       {
@@ -302,8 +302,8 @@ export const THERAPY_PROTOCOLS_EN: Record<string, any> = {
         "ph": "processing",
         "obj": [
           "Processing with BLS",
-          "Reduce SUD to 0 or 1",
-          "Processing channels"
+          "reduction of SUD to 0 or 1",
+          "processing channels"
         ],
         "proc": "1. Network activation: \"Keep image, NC and feeling at the same time\" 2. BLS: 24-36 movements or 30-45 seconds 3. After each set: \"Deep breath...what came?\" 4. Principles: \"Just look and go\" \"Train through the window\" Everything that came is natural 5. Stuck: Speed ​​change | Palpitation \"How do you feel?\" 6. Continue until SUD ≤ 1",
         "tools": "BLS Tracker | Channel registration form SUD",
@@ -315,55 +315,55 @@ export const THERAPY_PROTOCOLS_EN: Record<string, any> = {
         "t": "Phase 5: Installation",
         "ph": "processing",
         "obj": [
-          "PC Boost",
+          "PC boost",
           "VoC to 6-7",
-          "Link PC with memory"
+          "PC link with memory"
         ],
         "proc": "1. After SUD ≤ 1: \"Is the original PC still suitable?\" 2. PC link: \"Keep image with [PC]\" → BLS 3. Measure the VoC after each set, the goal: VoC = 6 or 7 4. Stuck: \"What's in the way?\" → Back to desensitization",
         "tools": "VoC | PC registration form",
-        "hw": "Consider the real-life PC experience",
-        "note": "VoC does not go above 5? There are remaining channels."
+        "hw": "Attention to PC experience in real life",
+        "note": "VoC doesn't go above 5? There are remaining channels."
       },
       {
         "n": 6,
         "t": "Phase 6: Body scan",
         "ph": "processing",
         "obj": [
-          "Relieving residual stress",
-          "Complete processing",
+          "Removal of residual stress",
+          "Full processing",
           "ready to close"
         ],
         "proc": "1. \"Keep memory with PC\" \"Scan from head to toe\" \"Any discomfort or tension?\" 2. Positive feeling: BLS to strengthen 3. Residual stress: BLS until resolution 4. The tension is not released: the next session 5. Successful criterion: SUD = 0 | VoC = 7| clean scan",
-        "tools": "Body scan guide",
-        "hw": "Attention to bodily sensations during the week",
+        "tools": "Guide to body scanning",
+        "hw": "Paying attention to bodily sensations during the week",
         "note": "The body is often the last unresolved site of trauma."
       },
       {
         "n": 7,
-        "t": "Phase 7: Closing the meeting",
-        "ph": "to close",
+        "t": "Phase 7: Closing the session",
+        "ph": "Close",
         "obj": [
           "relaxing",
           "Management between sessions",
-          "Presence in the present"
+          "present tense"
         ],
         "proc": "1. Complete processing: \"You did a great job today\" BLS short for reinforcement 2. Unfinished session: \"The path is open. It's normal.\" → Safe place + BLS → Protective container 3. Information between sessions: \"processing may continue\" \"new memories and dreams may come\" \"write it all down\"",
-        "tools": "Guide between sessions Notebook Contact number",
-        "hw": "Notebook: anything new between sessions",
-        "note": "The client should not leave with the meeting. Being in the present is essential."
+        "tools": "Guide between meetings | Notebook Contact number",
+        "hw": "Notebook: Anything new between sessions",
+        "note": "References should not go with the meeting. Being in the present is essential."
       },
       {
         "n": 8,
         "t": "Phase 8: Re-evaluation",
-        "ph": "Re-evaluation",
+        "ph": "Reassessment",
         "obj": [
-          "Results of the previous session",
+          "Results of the previous meeting",
           "New memories",
-          "The next goal"
+          "Next target"
         ],
         "proc": "1. Review of the week: \"How was the week?\" \"What did you write down?\" 2. Pre-objective assessment: How much is SUD? What about VoC? 3. Examining new stimuli 4. Decision: A) Continue current goal B) New goal C) Return to preparation 5. PCL-5 for progress monitoring",
-        "tools": "PCL-5 IES-R | Revaluation form",
-        "hw": "Based on the assessment",
+        "tools": "PCL-5 | IES-R | Revaluation form",
+        "hw": "based on assessment",
         "note": "Processing between sessions is a positive sign."
       }
     ]
@@ -376,18 +376,18 @@ export const THERAPY_PROTOCOLS_EN: Record<string, any> = {
     "bg": "#d1fae5",
     "icon": "bi-flower1",
     "sessions": 8,
-    "dur": "8-16 weekly sessions",
+    "dur": "16-8 weekly sessions",
     "dis": "Anxiety, depression, chronic pain, addiction, OCD",
     "ov": "Third Wave CBT - Steven Hayes. The goal is to increase psychological flexibility. 6 processes: acceptance, breaking, presence, self-context, values, committed action.",
     "items": [
       {
         "n": 1,
         "t": "Introduction to ACT and assessment",
-        "ph": "Evaluation",
+        "ph": "evaluation",
         "obj": [
-          "ACT philosophy",
+          "Philosophy of ACT",
           "Flexibility assessment",
-          "Identifying pain and values",
+          "Identification of pain and values",
           "Check the control program"
         ],
         "proc": "1. Assessment: AAQ-II | VLQ\n2. Bus Passenger Metaphor: \"You are the driver. The passengers (thoughts/feelings) are trying to get your way.\"\n3. The central question: \"What is really important to you?\"\n4. Control Program Review: \"Have you ever controlled this feeling? What was the result over time?\"\n5. The seed of doubt: \"If control is the problem, not the solution?\"",
@@ -400,27 +400,27 @@ export const THERAPY_PROTOCOLS_EN: Record<string, any> = {
         "t": "The creativity of helplessness",
         "ph": "preparation",
         "obj": [
-          "The costs of war with pain",
+          "Costs of war with pain",
           "Suspicion of control",
           "Space for a new approach"
         ],
         "proc": "1. Homework Review: Costs of Struggle?\n2. Metaphor of running away from the tiger: \"The tiger is only in the mind, but your whole life is built around it.\"\n3. Swamp metaphor: \"paddling = sinking\" Solution: Lying down not fighting\n4. Costing: \"How much time, energy and relationships did it take?\"\n5. Seed of hope: \"What if there was another way?\"",
-        "tools": "ACT Metaphors Costing worksheet",
+        "tools": "Metaphors of ACT | Costing worksheet",
         "hw": "List the costs of fighting pain",
-        "note": "Creative frustration from control strategy, not from life!"
+        "note": "Creative frustration with control strategy, not with life!"
       },
       {
         "n": 3,
         "t": "Acceptance",
-        "ph": "acceptance",
+        "ph": "Acceptance",
         "obj": [
           "Acceptance vs. Avoidance",
           "ACE",
-          "Practice active acceptance"
+          "Practicing active acceptance"
         ],
         "proc": "1. Explanation of acceptance: \"Acceptance ≠ submission or agreement\" \"Acceptance = allowing the experience to be\" 2. Surfing: \"You can't stop the waves, but you can ride them\" 3. Acceptance practice (15 minutes): Summoning the unpleasant feeling of body position → Allowing naming to remain → Curiosity → Breathing 4. ACE: Accept → Choose → Engage",
-        "tools": "Admission guide ACE worksheet",
-        "hw": "Practicing acceptance for 10 minutes daily",
+        "tools": "Admission Guide | ACE worksheet",
+        "hw": "Acceptance practice 10 minutes daily",
         "note": "Acceptance is a skill, not a state. It needs practice."
       },
       {
@@ -429,67 +429,67 @@ export const THERAPY_PROTOCOLS_EN: Record<string, any> = {
         "ph": "fault",
         "obj": [
           "fusion vs faulting",
-          "Faulting techniques",
-          "Thoughts = just thoughts"
+          "faulting techniques",
+          "thoughts = just thoughts"
         ],
         "proc": "1. Fusion: \"I'm incompetent\" = thought is reality. Disruption: \"My mind says I'm incompetent\" = thought is just thought 2. Breaking techniques: a) Prefix: \"My mind is telling a story that...\" b) Sky metaphor: \"You are the sky, thoughts are cloud\" c) Making happy: Sing the negative thought with a cartoon song! t) Label: \"This is a judgment\" 3. Identify the client's sticky thoughts",
-        "tools": "Fault worksheet List of techniques",
-        "hw": "Practice breaking with 3 repeated negative thoughts",
+        "tools": "fault worksheet | List of techniques",
+        "hw": "Practice breaking with 3 repetitive negative thoughts",
         "note": "It is not the fault of changing the content. Change is the relationship with thought."
       },
       {
         "n": 5,
-        "t": "Self as context",
-        "ph": "self",
+        "t": "itself as context",
+        "ph": "himself",
         "obj": [
           "Three types of self",
-          "The observer himself",
+          "self-observer",
           "Reducing vulnerability to judgement"
         ],
         "proc": "1. Three types of self: Conceptual self: “the stories I tell about myself” Process self: “describing current experience” Contextual self: “the me who observes it all” 2. Chess board metaphor: \"You are the board, the pieces are thoughts and feelings\" 3. Exercise: \"Think about yourself 10 years ago\" \"Is the observer the same?\" 4. \"I realize that...\"",
-        "tools": "Self-Field Guide | Board metaphor",
+        "tools": "self-field guide | Board metaphor",
         "hw": "Mindfulness with \"I realize that...\"",
-        "note": "ACT's most complex concept. be patient"
+        "note": "The most complex concept of ACT. be patient"
       },
       {
         "n": 6,
         "t": "Values",
         "ph": "values",
         "obj": [
-          "Values ​​vs goals",
+          "Values vs goals",
           "Clarification of values",
-          "Link pain with value"
+          "Linking pain with value"
         ],
         "proc": "1. Values ​​= direction not destination \"free choice not law\" 2. Practice the 80th birthday ceremony: \"You are 80 years old and looking at life\" \"Would you like what they said?\" 3. Evaluation in 6 areas: relationships Work/Study Spiritual health Community Personal growth 4. Link: \"Your Pain Reveals What Really Matters\"",
         "tools": "VLQ | Evaluation worksheet Map of values",
-        "hw": "Statement of values ​​in 2 important areas",
-        "note": "Values ​​should come from the \"real me\", not the expectations of others."
+        "hw": "statement of values in 2 important areas",
+        "note": "Values should come from the \"real me\" and not the expectations of others."
       },
       {
         "n": 7,
-        "t": "Committed action",
-        "ph": "action",
+        "t": "committed act",
+        "ph": "act",
         "obj": [
           "Planning based on values",
-          "Overcome obstacles",
+          "Overcoming obstacles",
           "Action despite discomfort"
         ],
         "proc": "1. Review the statement of values\n2. Convert value into goal: \"What action in the next 4 weeks?\"\n3. ACT Matrix: Far from pain → → Close to values Inner world ↕ Outer world\n4. Obstacles: Obstructive thoughts → breaking down obstructive emotions → acceptance of low skill → learning\n5. Specific action plan",
         "tools": "ACT Matrix | Goals-value worksheet action plan",
         "hw": "A small step towards values",
-        "note": "Committed action is \"despite discomfort\"."
+        "note": "Committed action is \"despite discomfort.\""
       },
       {
         "n": 8,
         "t": "Mindfulness and hexaflex",
-        "ph": "Integration",
+        "ph": "integration",
         "obj": [
-          "Presence of the present moment",
+          "present moment presence",
           "Integration of 6 processes",
           "Psychological flexibility"
         ],
         "proc": "1. Review of committed action\n2. Mindfulness 15 minutes: paying attention to breathing without judgment\n3. Mindfulness in life: eating walking | conversation\n4. Hexaflex Review: Acknowledging Self-Presence Disruption-The Context of Action Values\n5. Continuation plan",
-        "tools": "Hexaflex Final AAQ-II | Continuation plan",
+        "tools": "Hexaflex | Final AAQ-II | Continuation plan",
         "hw": "Mindfulness 10 minutes daily Continue to work diligently",
         "note": "ACT is a way of life. Prepare references for independent continuation."
       }
@@ -509,31 +509,31 @@ export const THERAPY_PROTOCOLS_EN: Record<string, any> = {
     "items": [
       {
         "n": 1,
-        "t": "DBT therapy assessment and contract",
+        "t": "DBT assessment and treatment contract",
         "ph": "pretreatment",
         "obj": [
           "Comprehensive assessment of BPD",
-          "Bio-social model",
-          "DBT contract",
-          "Safety program"
+          "bio-social model",
+          "DBT Agreement",
+          "safety program"
         ],
         "proc": "1. Evaluation: ZAN-BPD | C-SSRS BDI-II BAI\n2. Bio-social model: \"high emotional sensitivity\" \"+ discrediting environment\" \"= emotion regulation problems\" (not your fault, not the family)\n3. Radical Validation: \"These feelings are real for you\"\n4. Structure of DBT: individual meeting + skill training + telephone consultation\n5. Daily diary card",
-        "tools": "ZAN-BPD C-SSRS DBT contract Diari card Safety program",
+        "tools": "ZAN-BPD | C-SSRS DBT contract Diari card Safety program",
         "hw": "Completing the daily diary card",
-        "note": "Validation before any intervention. A balance of change and acceptance is critical."
+        "note": "validation before any intervention. A balance of change and acceptance is critical."
       },
       {
         "n": 2,
-        "t": "Mindfulness: The Three Minds",
+        "t": "Mindfulness: three minds",
         "ph": "Mindfulness module",
         "obj": [
-          "Emotional-rational-wise mind",
-          "Finding a wise mind",
+          "emotional-rational-wise mind",
+          "Finding the Wise Mind",
           "View-Describe-Participate"
         ],
         "proc": "1. Three minds: emotional mind: ruling emotions Reality from the perspective of the feeling of the rational mind: the ruling logic Reality from the perspective of the wise mind: the combination of both Inner knowing \"somewhere in the heart that knows\" 2. Finding the Wise Mind: Deep Breathing + \"What does the wiser part of me know?\" 3. What skills: View | Description Full participation",
         "tools": "DBT Skills Handbook | Wise mind worksheet Diari card",
-        "hw": "10 minutes observation exercise Diari card",
+        "hw": "observation exercise 10 minutes Diari card",
         "note": "The knowing mind is the basis of all DBT decisions."
       },
       {
@@ -541,13 +541,13 @@ export const THERAPY_PROTOCOLS_EN: Record<string, any> = {
         "t": "Mindfulness: How-to skills",
         "ph": "Mindfulness module",
         "obj": [
-          "your injustice",
-          "momentary",
+          "Injudiciousness",
+          "Momentary",
           "Effectiveness"
         ],
         "proc": "1. Nonjudgment: \"rainy weather\" not \"bad weather\" do not judge! 2. Momentary: a task a time Full attention when the mind wanders: returning without judgment 3. Effectiveness: \"what works\" not \"what is right\" \"being fair in the wrong situation is not effective\"",
         "tools": "How to Skills Worksheet | Diari card",
-        "hw": "A moment in a daily activity",
+        "hw": "a moment in a daily activity",
         "note": "Do not judge from judgments!"
       },
       {
@@ -556,12 +556,12 @@ export const THERAPY_PROTOCOLS_EN: Record<string, any> = {
         "ph": "Distress tolerance module",
         "obj": [
           "Rapid physiological change",
-          "Crisis control",
+          "Crisis management",
           "without harming"
         ],
         "proc": "1. Goal: \"enduring the moment without making the situation worse\" 2. TIPP: T-Temperature: cold water on the face (diving reflex: 10-25% heart rate reduction) I-Intense Exercise: 20 minutes of intense exercise (burning extra adrenaline) P-Paced Breathing: inhale 4 seconds — exhale 6 seconds (parasympathetic activation) P-Progressive Relaxation: progressive muscle relaxation 3. when When excitement > 7/10",
-        "tools": "TIPP card Guide to breathing Diari card",
-        "hw": "TIPP exercise in crisis Diari card",
+        "tools": "TIPP Card | Guide to breathing Diari card",
+        "hw": "TIPP exercise in crisis | Diari card",
         "note": "TIPP is for crisis. After you calm down, go back to solving the problem."
       },
       {
@@ -574,17 +574,17 @@ export const THERAPY_PROTOCOLS_EN: Record<string, any> = {
           "Soothing box"
         ],
         "proc": "1. ACCEPTS: A-alternative activity C-helping another C-comparison with a more difficult time E-opposite excitement P-temporary distance from the problem T-alternative thought S-strong sensory feelings 2. Self-Soothe with 5 senses: Seeing | Hearing smelling Tasting touch 3. Personal Soothing Box: \"Box with 5-10 soothing objects\"",
-        "tools": "ACCEPTS card Self-Soothe Worksheet Diari card",
-        "hw": "Create a personal soothing box",
-        "note": "The box should fit the personal preferences of the client."
+        "tools": "card ACCEPTS | Self-Soothe Worksheet Diari card",
+        "hw": "Create personal relief box",
+        "note": "The box should suit the personal preferences of the reference."
       },
       {
         "n": 6,
         "t": "Emotion regulation: Understanding emotion and PLEASE",
         "ph": "Emotion regulation module",
         "obj": [
-          "The emotional model of DBT",
-          "Primary vs secondary excitement",
+          "Emotional model of DBT",
+          "primary vs secondary excitement",
           "PLEASE"
         ],
         "proc": "1. DBT emotion model: Stimulus→Evaluation→Body sensation→Action→Excitement→Consequence 2. Primary vs Secondary Emotion: Fear (Primary) → Anger from Fear (Secondary) \"What's the feeling underneath?\" 3. PLEASE: PL-treatment of physical illness E-balanced nutrition A-avoidance of substances S-enough sleep 7-8 hours E-exercise 30 minutes daily",
@@ -594,58 +594,58 @@ export const THERAPY_PROTOCOLS_EN: Record<string, any> = {
       },
       {
         "n": 7,
-        "t": "Emotion regulation: opposite action",
+        "t": "Excitement regulation: opposite action",
         "ph": "Emotion regulation module",
         "obj": [
           "Check the Facts",
-          "opposite action",
-          "Exciting surfing"
+          "Opposite action",
+          "Thrill surfing"
         ],
         "proc": "1. Check the Facts: \"Does the hype match reality?\" \"Is the intensity of excitement proportionate?\" 2. Opposite action (when excitement is not in line with reality): Anger → Fear Kindness → Sadness Confrontation → Disgust Activation → Shame Soft Touch → Sharing 3. Law: 100% contrary action! 4. Surfing: Observing Without Judgment | breathing",
-        "tools": "The opposite action worksheet Reality Checklist Diari card",
-        "hw": "Practice the opposite action in a situation",
-        "note": "A half-hearted counter-action is not effective."
+        "tools": "Opposite Action Worksheet | Reality Checklist Diari card",
+        "hw": "practice the opposite action in a situation",
+        "note": "Half-baked countermeasures are not effective."
       },
       {
         "n": 8,
-        "t": "Interpersonal effectiveness: DEAR MAN",
-        "ph": "Interpersonal module",
+        "t": "Interpersonal Effectiveness: DEAR MAN",
+        "ph": "interpersonal module",
         "obj": [
-          "Effective application",
+          "effective application",
           "DEAR MAN",
           "Role Play"
         ],
         "proc": "1. 3 interpersonal goals: goals Relationships Self respect 2. DEAR MAN: D-Description of the situation E-Expression of feelings (\"I feel...\") A-Statement of desire R-Show benefit M-Attention to the goal A-Appearance of confidence N-Negotiation 3. Role Play with real situation",
-        "tools": "DEAR MAN card Role Play form Diari card",
+        "tools": "DEAR MAN Card | Role Play form Diari card",
         "hw": "Using DEAR MAN in a real situation",
-        "note": "Role Play a real situation, not an abstract one."
+        "note": "Role Play Real situation, not abstract."
       },
       {
         "n": 9,
         "t": "Interpersonal effectiveness: GIVE and FAST",
-        "ph": "Interpersonal module",
+        "ph": "interpersonal module",
         "obj": [
           "GIVE for relationships",
           "FAST for self respect",
           "Saying \"no\" effectively"
         ],
         "proc": "1. GIVE (maintain relationship): G-be gentle I-show interest V-validate E-be comfortable 2. FAST (self-respect): F-Be fair A-Don't apologize too much S-Maintain values ​​T-Be honest 3. Saying \"No\" Effectively: Direct | Respectfully No apologies",
-        "tools": "GIVE and FAST cards Balance worksheet Diari card",
+        "tools": "GIVE and FAST card | Balance worksheet Diari card",
         "hw": "Practice GIVE in an important relationship",
-        "note": "Balance between the 3 goals is an advanced skill."
+        "note": "The balance between the 3 objectives is advanced skill."
       },
       {
         "n": 10,
-        "t": "Summary and follow-up plan",
-        "ph": "the end",
+        "t": "summary and continuation plan",
+        "ph": "end",
         "obj": [
           "Overview of 4 modules",
           "Progress evaluation",
           "Future plan"
         ],
         "proc": "1. Re-evaluation with ZAN-BPD\n2. Overview of 4 modules: mindfulness, distress tolerance, emotion regulation, interpersonal effectiveness\n3. The most effective skills for clients\n4. Continuation plan\n5. Support resources",
-        "tools": "ZAN-BPD Skills book Continuation plan",
-        "hw": "Diari card Continuous use of skills",
+        "tools": "ZAN-BPD | Skills book Continuation plan",
+        "hw": "Diari card | Continuous use of skills",
         "note": "DBT is a journey. Skills are strengthened with practice."
       }
     ]
@@ -665,36 +665,36 @@ export const THERAPY_PROTOCOLS_EN: Record<string, any> = {
       {
         "n": 1,
         "t": "PTSD training and CPT introduction",
-        "ph": "educational",
+        "ph": "Educational",
         "obj": [
           "Assessment with the PCL-5",
-          "The PTSD model",
+          "PTSD model",
           "Introduction of CPT",
-          "Impact statement"
+          "Statement of Impact"
         ],
         "proc": "1. Assessment with the PCL-5\n2. PTSD training: \"The mind tries to process the incident but is stuck\" 4 groups of symptoms: Intrusive | Avoid | Cognitive revision arousal\n3. Stuck point model: \"Distorted beliefs = Stuck points\"\n4. CPT: \"We challenge the bottlenecks\"\n5. Assignment of impact statement: \"Write why the incident happened and what impact it had.\"",
-        "tools": "PCL-5 CPT booklet Impact statement form",
-        "hw": "Write an impact statement (at least one page).",
-        "note": "Avoid trauma details in this meeting. Focus on introducing CPT."
+        "tools": "PCL-5 | CPT booklet Impact statement form",
+        "hw": "Writing impact statement (at least one page)",
+        "note": "Avoid details of trauma in this session. Focus on introducing CPT."
       },
       {
         "n": 2,
-        "t": "Statement of impact and sticking points",
-        "ph": "educational",
+        "t": "impact statement and sticking points",
+        "ph": "Educational",
         "obj": [
-          "Review the impact statement",
+          "Impact statement review",
           "Identification of bottlenecks",
           "ABC form"
         ],
         "proc": "1. Read the impact statement\n2. Listening for sticking points: \"I wish...\" \"I should...\" \"That's because...\"\n3. The first list of sticking points\n4. Thought-Feeling Relationship: \"Feelings come from the meaning we give to the event\"\n5. Form ABC: A (Accident) | B (belief) | C (consequence)",
-        "tools": "Form ABC List of hotspots CPT booklet",
+        "tools": "Form ABC | List of hotspots CPT booklet",
         "hw": "Completion of 2 ABC forms about bottlenecks",
         "note": "Listen with empathy. First time writing about it."
       },
       {
         "n": 3,
-        "t": "Challenging questions",
-        "ph": "Cognitive intervention",
+        "t": "Challenge questions",
+        "ph": "cognitive intervention",
         "obj": [
           "12 challenging questions",
           "Challenge with stuck points",
@@ -703,35 +703,35 @@ export const THERAPY_PROTOCOLS_EN: Record<string, any> = {
         "proc": "1. Checking the ABC form\n2. 12 challenging questions: \"What evidence do I have?\" \"What evidence do I have against?\" \"Is it truth or feeling?\" \"Always/ever used?\" \"I saw all the possibilities?\" \"What was I saying to my friend?\" \"What is the use of this thought?\"\n3. Practice with the main anchor point\n4. Beliefs challenge form",
         "tools": "12 challenging questions Beliefs challenge form CPT booklet",
         "hw": "Challenge form for 2 points",
-        "note": "Socratic question: the goal is discovery, not persuasion."
+        "note": "Socratic questioning: the goal is discovery, not persuasion."
       },
       {
         "n": 4,
-        "t": "Distorted thought patterns",
-        "ph": "Cognitive intervention",
+        "t": "Distorted thinking patterns",
+        "ph": "cognitive intervention",
         "obj": [
           "11 PTSD thinking patterns",
-          "Identification of distortions",
+          "detection of distortions",
           "Challenge with patterns"
         ],
         "proc": "1. 11 Patterns in PTSD: Confirmation of Accusation Blame labeling Criticism of oneself Unsubstantiated overgeneralization The emotional effect of all or none of the mental images Intellectual \"I wish\" 2. Identifying reference patterns\n3. Challenge with form",
-        "tools": "Worksheet 11 thinking patterns Challenge form CPT booklet",
+        "tools": "worksheet 11 thinking pattern | Challenge form CPT booklet",
         "hw": "Challenge form for 3 thoughts related to trauma",
         "note": "These patterns are a natural response to trauma."
       },
       {
         "n": 5,
-        "t": "Assimilation",
+        "t": "accounting (Assimilation)",
         "ph": "Trauma processing",
         "obj": [
           "Accountability vs blame",
           "Realistic control",
-          "Fault points"
+          "fault points"
         ],
         "proc": "1. Distinguish between two concepts: \"Accountability = proportional responsibility\" \"Fault = full responsibility\" 2. Accountability questions: \"Did I know this was going to happen?\" \"What would I have done with the information I had?\" \"Could I have prevented it?\" 3. Sticking points: \"If I had prevented...\"",
-        "tools": "Accounting form Challenge form CPT booklet",
+        "tools": "accounting form Challenge form CPT booklet",
         "hw": "Challenge form with fault points",
-        "note": "This meeting is exciting. Have enough empathy and patience."
+        "note": "This is an emotional meeting. Have enough empathy and patience."
       },
       {
         "n": 6,
@@ -745,7 +745,7 @@ export const THERAPY_PROTOCOLS_EN: Record<string, any> = {
         "proc": "1. Safety Spectrum: Before: \"The world is quite safe\" After: \"The world is quite dangerous\" Goal: \"Relatively safe with real risks\" 2. Self safety vs others 3. Safety-oriented avoidance: \"Long-term avoidance reduces safety\" 4. Realistic safety program",
         "tools": "CPT Safety Worksheet | Challenge form",
         "hw": "Challenge form with safety beliefs",
-        "note": "The probability of risk is realistic, not zero or 100%."
+        "note": "The risk probability is realistic, not zero or 100%."
       },
       {
         "n": 7,
@@ -763,12 +763,12 @@ export const THERAPY_PROTOCOLS_EN: Record<string, any> = {
       },
       {
         "n": 8,
-        "t": "power and control",
+        "t": "power and control (Power)",
         "ph": "Main topics",
         "obj": [
-          "Power beliefs",
-          "Real control vs illusion",
-          "Restore agency"
+          "Power Beliefs",
+          "Real vs Illusory Control",
+          "Restoration of agency"
         ],
         "proc": "1. Spectrum of control: Before: \"I control everything\" After: \"I have no control\" Goal: \"I control some things\" 2. Real vs excessive control 3. Reclaiming agency: \"What choices do I have now?\" 4. Decision making after trauma",
         "tools": "CPT Power Worksheet | Challenge form",
@@ -777,16 +777,16 @@ export const THERAPY_PROTOCOLS_EN: Record<string, any> = {
       },
       {
         "n": 9,
-        "t": "Esteem",
+        "t": "Valuing oneself (Esteem)",
         "ph": "Main topics",
         "obj": [
-          "Self-worth beliefs",
+          "self-worth beliefs",
           "Shame vs. Guilt",
           "Reconstruction of self-concept"
         ],
         "proc": "1. Damaged beliefs: \"I'm dirty\" \"I deserved it\" \"I'm worthless\" 2. Shame vs. Guilt: Shame: \"I am a bad thing\" Guilt: \"I did something bad\" 3. Inherent value: \"Human value does not change with an accident\"",
         "tools": "CPT Self Value Worksheet | Challenge form",
-        "hw": "Challenge form with your self-worth beliefs",
+        "hw": "Challenge form with self-worth beliefs",
         "note": "Shame is the most difficult emotion in PTSD. Work with patience and empathy."
       },
       {
@@ -795,41 +795,41 @@ export const THERAPY_PROTOCOLS_EN: Record<string, any> = {
         "ph": "Main topics",
         "obj": [
           "The impact of trauma on relationships",
-          "Intimacy beliefs",
-          "Rebuilding communication capacity"
+          "Intimacy Beliefs",
+          "Reconstruction of communication capacity"
         ],
         "proc": "1. Damaged beliefs: \"I can't get close to anyone\" \"Everyone wants to abuse\" \"It's safer to be alone\" 2. The effect of isolation on recovery 3. The need to belong - natural and human 4. Gradual reconstruction: from low to high intimacy",
         "tools": "CPT Intimacy Worksheet | Challenge form",
         "hw": "Challenge form with intimacy beliefs",
-        "note": "PTSD from assault requires more attention."
+        "note": "More attention is needed for PTSD due to assault."
       },
       {
         "n": 11,
-        "t": "New impact statement",
+        "t": "New Impact Statement",
         "ph": "Progress evaluation",
         "obj": [
-          "New impact statement",
-          "Compare with the initial statement",
-          "Progress review"
+          "New Impact Statement",
+          "Comparison with initial statement",
+          "Review progress"
         ],
         "proc": "1. Assessment with the PCL-5\n2. Writing a new impact statement: \"Now why do you think the incident happened and what is the impact?\"\n3. Comparing two statements: \"What difference do you see?\" \"What has changed?\"\n4. Browse resolved bottlenecks\n5. Remaining sticking points",
-        "tools": "PCL-5 Impact statement form CPT booklet",
+        "tools": "PCL-5 | Impact statement form CPT booklet",
         "hw": "Challenge form for remaining deadlocks",
-        "note": "The client sees his change. It is a powerful experience."
+        "note": "references change itself. It is a powerful experience."
       },
       {
         "n": 12,
         "t": "End of CPT treatment",
         "ph": "end of treatment",
         "obj": [
-          "Final assessment",
+          "Final evaluation",
           "Acquired skills",
           "Future plan"
         ],
         "proc": "1. Final PCL-5 + comparison with initial\n2. Travel review: \"Where have you been? Where are you?\" \"What skills did you learn?\"\n3. Remaining sticking points: \"Program to continue\"\n4. Warning signs\n5. Goodbye: \"I want to say what I saw in you...\"",
         "tools": "Final PCL-5 | Continuation plan Support resources",
-        "hw": "Relapse prevention program",
-        "note": "At the end of the CPT there should be a sense of empowerment and accomplishment."
+        "hw": "relapse prevention program",
+        "note": "The end of the CPT should have a sense of empowerment and accomplishment."
       }
     ]
   }
