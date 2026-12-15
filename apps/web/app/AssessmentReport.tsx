@@ -252,7 +252,7 @@ export default function AssessmentReport({ schema, result, meta = {}, form, age,
           [t('سن', 'Age'), meta.age],
           [t('جنسیت', 'Gender'), meta.gender],
           [t('پایه / تحصیلات', 'Grade / Edu'), meta.grade],
-          [t('پاسخ‌دهنده', 'Respondent'), meta.respondent_name || meta.respondentName],
+          [t('پاسخ‌دهنده', 'Respondent'), en ? ({ خودش: 'Self', 'مادر': 'Mother', 'پدر': 'Father', 'معلم': 'Teacher', 'مراقب (مربی)': 'Caregiver (Coach)' } as Record<string, string>)[String(meta.respondent_name || meta.respondentName || '').trim()] || (meta.respondent_name || meta.respondentName) : (meta.respondent_name || meta.respondentName)],
         ].map(([label, value]) => (
           <div key={label as string}>
             <dt>{label}</dt>

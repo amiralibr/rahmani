@@ -422,8 +422,8 @@ export default function Assessments({ en = false }: { en?: boolean }) {
       if (pageIdx !== 0) setPageIdx(0);
       setMessage(
         t(
-          'لطفاً نام آزمودنی / مراجع و نام پاسخ‌دهنده را در ابتدای صفحه اول وارد کنید.',
-          'Please enter the participant name and respondent name at the top of the first page.'
+          'لطفاً نام آزمودنی / مراجع و نوع پاسخ‌دهنده / ارزیاب را در ابتدای صفحه اول انتخاب کنید.',
+          'Please enter the participant name and select the respondent / assessor at the top of the first page.'
         )
       );
       setTimeout(() => {
@@ -798,12 +798,19 @@ export default function Assessments({ en = false }: { en?: boolean }) {
                     <input value={meta.grade || ''} onChange={(e) => setMeta({ ...meta, grade: e.target.value })} />
                   </label>
                   <label>
-                    {t('نام پاسخ‌دهنده / ارزیاب *', 'Respondent / Assessor name *')}
-                    <input
+                    {t('پاسخ‌دهنده / ارزیاب *', 'Respondent / Assessor *')}
+                    <select
                       value={meta.respondent_name || ''}
                       onChange={(e) => setMeta({ ...meta, respondent_name: e.target.value })}
                       required
-                    />
+                    >
+                      <option value="">{t('انتخاب کنید…', 'Select…')}</option>
+                      <option value="خودش">{t('خودش', 'Self')}</option>
+                      <option value="مادر">{t('مادر', 'Mother')}</option>
+                      <option value="پدر">{t('پدر', 'Father')}</option>
+                      <option value="معلم">{t('معلم', 'Teacher')}</option>
+                      <option value="مراقب (مربی)">{t('مراقب (مربی)', 'Caregiver (Coach)')}</option>
+                    </select>
                   </label>
                   <label>
                     {t('ایمیل جهت ارسال فایل PDF گزارش (اختیاری)', 'Email to receive PDF report (optional)')}
