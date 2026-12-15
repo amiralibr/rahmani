@@ -50,7 +50,7 @@ export default function SocialLinks({
     {
       key: 'telegram',
       label: t('تلگرام', 'Telegram'),
-      href: safeHttps(settings?.telegram, 'https://t.me/moshaveraniran1'),
+      href: safeHttps(settings?.telegram, 'https://t.me/moshaveranirandrrahmani'),
       icon: (
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M21.4 4.3c.3-1.1-.7-2-1.8-1.5L3.1 9.4c-1.1.4-1.1 2 .1 2.4l4.1 1.3 1.6 5c.3 1 1.6 1.2 2.3.5l2.3-2.3 4.3 3.2c.9.7 2.2.2 2.4-.9l2.2-14.3zM9.4 12.6l8.3-5.2-6.5 6.8-.3 2.8-1.5-4.4z" />

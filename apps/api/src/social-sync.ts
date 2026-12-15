@@ -177,7 +177,7 @@ export class SocialSync1795046400056 implements MigrationInterface {
     await q.query(`CREATE INDEX IF NOT EXISTS idx_social_ingest_created ON social_ingest_logs(created_at DESC)`);
     await q.query(`
       INSERT INTO site_settings(key, value) VALUES
-        ('telegram', 'https://t.me/moshaveraniran1'),
+        ('telegram', 'https://t.me/moshaveranirandrrahmani'),
         ('instagram', 'https://instagram.com/dr.rahmani.psychologist')
       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
     `);
@@ -226,8 +226,8 @@ export class SocialSyncPublicController {
     const post = body?.channel_post || body?.edited_channel_post || body?.post || body;
     const messageId = post?.message_id ?? body?.message_id;
     const chat = post?.chat || {};
-    const chatId = chat?.id ?? body?.chat_id ?? 'moshaveraniran1';
-    const username = String(chat?.username || body?.channel_username || 'moshaveraniran1').replace(/^@/, '');
+    const chatId = chat?.id ?? body?.chat_id ?? 'moshaveranirandrrahmani';
+    const username = String(chat?.username || body?.channel_username || 'moshaveranirandrrahmani').replace(/^@/, '');
     const externalId = `tg:${chatId}:${messageId || randomBytes(4).toString('hex')}`;
     const sourceUrl = messageId ? `https://t.me/${username}/${messageId}` : `https://t.me/${username}`;
 
@@ -461,7 +461,7 @@ export class SocialSyncManagerController {
     return {
       ocr_ready: ocrReady,
       webhook_secret_set: Boolean((process.env.SOCIAL_SYNC_SECRET || '').trim()),
-      telegram_channel: 'https://t.me/moshaveraniran1',
+      telegram_channel: 'https://t.me/moshaveranirandrrahmani',
       instagram_page: 'https://instagram.com/dr.rahmani.psychologist',
       webhook_endpoint: '/api/v1/social/webhook/telegram',
       items: logs,
@@ -485,7 +485,7 @@ export class SocialSyncManagerController {
         (platform === 'instagram'
           ? 'https://instagram.com/dr.rahmani.psychologist'
           : platform === 'telegram'
-            ? 'https://t.me/moshaveraniran1'
+            ? 'https://t.me/moshaveranirandrrahmani'
             : ''),
       300,
     );
@@ -518,7 +518,7 @@ export class SocialSyncManagerController {
       category: 2,
       image: `/api/v1/social/media/${saved.key}`,
       source_platform: platform,
-      source_handle: platform === 'instagram' ? '@dr.rahmani.psychologist' : '@moshaveraniran1',
+      source_handle: platform === 'instagram' ? '@dr.rahmani.psychologist' : '@moshaveranirandrrahmani',
       source_url: sourceUrl,
       ocr_text: extracted.cleanOcr.slice(0, 3000),
       synced_at: new Date().toISOString(),

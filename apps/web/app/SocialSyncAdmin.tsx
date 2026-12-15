@@ -99,8 +99,8 @@ export default function SocialSyncAdmin({
           <h3>{t('اتصال تلگرام، اینستاگرام و خواندن خودکار پوسترها (OCR فارسی)', 'Telegram, Instagram & Poster OCR Auto-Publisher')}</h3>
           <p>
             {t(
-              'پست‌های کانال تلگرام (@moshaveraniran1) خودکار از مسیر Cloudflare Worker منتشر می‌شوند؛ همچنین هر پوستر اینستاگرام (@dr.rahmani.psychologist) یا همایش را اینجا بارگذاری کنید تا متنش با OCR خوانده، دوزبانه و در اخبار سایت منتشر شود.',
-              'Telegram channel posts (@moshaveraniran1) sync via Cloudflare Worker; upload any Instagram (@dr.rahmani.psychologist) or event poster here for automatic Persian OCR, translation, and SEO publishing.',
+              'پست‌های کانال تلگرام (@moshaveranirandrrahmani) خودکار از مسیر Cloudflare Worker منتشر می‌شوند؛ همچنین هر پوستر اینستاگرام (@dr.rahmani.psychologist) یا همایش را اینجا بارگذاری کنید تا متنش با OCR خوانده، دوزبانه و در اخبار سایت منتشر شود.',
+              'Telegram channel posts (@moshaveranirandrrahmani) sync via Cloudflare Worker; upload any Instagram (@dr.rahmani.psychologist) or event poster here for automatic Persian OCR, translation, and SEO publishing.',
             )}
           </p>
         </div>
@@ -118,7 +118,7 @@ export default function SocialSyncAdmin({
             {t('وب‌هوک تلگرام:', 'Telegram Webhook:')} {info.webhook_secret_set ? t('آماده اتصال', 'Ready') : t('نیازمند کلید', 'Missing secret')}
           </span>
           <a className="outline" href={info.telegram_channel} target="_blank" rel="noopener noreferrer" dir="ltr">
-            @moshaveraniran1
+            @moshaveranirandrrahmani
           </a>
           <a className="outline" href={info.instagram_page} target="_blank" rel="noopener noreferrer" dir="ltr">
             @dr.rahmani.psychologist
@@ -137,7 +137,7 @@ export default function SocialSyncAdmin({
             {t('منبع انتشار', 'Source platform')}
             <select value={platform} onChange={(e) => setPlatform(e.target.value as any)}>
               <option value="instagram">{t('اینستاگرام (@dr.rahmani.psychologist)', 'Instagram (@dr.rahmani.psychologist)')}</option>
-              <option value="telegram">{t('تلگرام (@moshaveraniran1)', 'Telegram (@moshaveraniran1)')}</option>
+              <option value="telegram">{t('تلگرام (@moshaveranirandrrahmani)', 'Telegram (@moshaveranirandrrahmani)')}</option>
               <option value="poster">{t('پوستر همایش / کارگاه', 'Event Poster')}</option>
             </select>
           </label>
