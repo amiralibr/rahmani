@@ -24,6 +24,35 @@ export default function TherapyProtocolsDesk({ en, busy, run, request }: Props) 
   const [filterProto, setFilterProto] = useState<string>('ALL');
   const [savedMsg, setSavedMsg] = useState<string>('');
   const [loaded, setLoaded] = useState<boolean>(false);
+  const [aiBusy, setAiBusy] = useState<boolean>(false);
+  const [aiProto, setAiProto] = useState<{
+    session_summary: string;
+    homework_ideas: string[];
+    next_session_checklist: string[];
+    clinical_cautions: string;
+    ai_powered: boolean;
+  } | null>(null);
+
+  async function runProtocolAssist() {
+    setAiBusy(true);
+    try {
+      const d = await request('/api/v1/ai/protocol-assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          protocol_key: activeKey,
+          session_number: sessionNum,
+          status,
+          homework_status: homeworkStatus,
+          notes,
+          lang: en ? 'en' : 'fa',
+        }),
+      });
+      setAiProto(d);
+    } finally {
+      setAiBusy(false);
+    }
+  }
 
   async function loadAll() {
     const [cat, lg] = await Promise.all([
@@ -276,6 +305,50 @@ export default function TherapyProtocolsDesk({ en, busy, run, request }: Props) 
               {t('ذخیره گزارش جلسه در پرونده', 'Save protocol log')}
             </button>
           </form>
+
+          <div className="ai-proto-box">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <div>
+                <strong>{t('دستیار هوشمند پروتکل درمانی (بدون ارسال نام مراجع)', 'Smart Protocol Assistant (De-identified)')}</strong>
+                <p style={{ margin: '2px 0 0', fontSize: 12, opacity: 0.85 }}>
+                  {t('پیشنهاد خلاصه جلسه، تکلیف خانگی و چک‌لیست جلسه بعد بر اساس رویکرد انتخاب‌شده', 'Generates session summary, homework ideas, and next-session checklist')}
+                </p>
+              </div>
+              <button type="button" className="outline" disabled={aiBusy || busy} onClick={() => void runProtocolAssist()}>
+                {aiBusy ? t('در حال آماده‌سازی…', 'Generating…') : t('دریافت پیشنهاد هوشمند جلسه', 'Get Session Assistant')}
+              </button>
+            </div>
+            {aiProto && (
+              <div style={{ marginTop: 10, fontSize: 13 }}>
+                <p style={{ margin: '4px 0 8px' }}><strong>{t('خلاصه ساختاری:', 'Summary:')}</strong> {aiProto.session_summary}</p>
+                <strong>{t('پیشنهاد تکلیف خانگی:', 'Homework ideas:')}</strong>
+                <ul style={{ margin: '4px 0 8px', paddingInlineStart: 18 }}>
+                  {aiProto.homework_ideas.map((h, i) => (
+                    <li key={i}>
+                      {h}{' '}
+                      <button
+                        type="button"
+                        className="outline"
+                        style={{ fontSize: 11, padding: '1px 7px', marginInlineStart: 6 }}
+                        onClick={() => setHomeworkStatus(h)}
+                      >
+                        {t('درج در تکلیف', 'Use')}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <strong>{t('چک‌لیست جلسه بعد:', 'Next-session checklist:')}</strong>
+                <ul style={{ margin: '4px 0 8px', paddingInlineStart: 18 }}>
+                  {aiProto.next_session_checklist.map((c, i) => <li key={i}>{c}</li>)}
+                </ul>
+                {aiProto.clinical_cautions && (
+                  <p style={{ margin: 0, color: '#8a4b08' }}>
+                    <strong>{t('نکته بالینی:', 'Clinical note:')}</strong> {aiProto.clinical_cautions}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
 
           <div style={{ marginTop: 14 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>

@@ -14,6 +14,120 @@ type Props = {
   paymentId?: string;
 };
 
+
+function AiAssessmentInsightCard({
+  schema,
+  result,
+  subs,
+  en,
+}: {
+  schema: any;
+  result: any;
+  subs: any[];
+  en: boolean;
+}) {
+  const t = (fa: string, eng: string) => (en ? eng : fa);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [data, setData] = useState<{
+    summary: string;
+    priorities: string[];
+    strengths: string[];
+    next_steps: string[];
+    links: { label: string; href: string }[];
+    ai_powered: boolean;
+  } | null>(null);
+
+  async function runAnalysis() {
+    setBusy(true);
+    setErr('');
+    try {
+      const subscales = (subs || []).map((s: any) => {
+        const entry = result?.subscales?.[s.key] ?? result?.scores?.[s.key];
+        const score = typeof entry === 'object' ? Number(entry?.score ?? 0) : Number(entry ?? 0);
+        const max = Number(s.max || s.maxScore || entry?.max || 100);
+        const level = typeof entry === 'object' ? String(entry?.level_label || entry?.level || '') : '';
+        return { name: en ? s.name_en || s.name : s.name, score, max, level };
+      });
+      const r = await fetch('/api/v1/ai/assessment-insight', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          test_slug: schema?.slug || '',
+          test_title: en ? schema?.title_en || schema?.title : schema?.title || '',
+          overall_label: String(result?.overall?.label_en && en ? result.overall.label_en : result?.overall?.label || ''),
+          subscales,
+          lang: en ? 'en' : 'fa',
+        }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.message || 'Error');
+      setData(d);
+    } catch {
+      setErr(t('دریافت تحلیل هوشمند ممکن نشد؛ دوباره تلاش کنید.', 'Could not generate AI insight; please retry.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="ai-insight-card">
+      <div className="ai-insight-head">
+        <div>
+          <h3>{t('جمع‌بندی هوشمند چندمتغیره و پیشنهاد مسیر', 'Multivariate Smart Summary & Next Steps')}</h3>
+          <p>
+            {t(
+              'بررسی هم‌زمان الگوی همهٔ خرده‌مقیاس‌ها بدون ارسال هیچ اطلاعات هویتی؛ همراه با پیشنهاد گام بعدی.',
+              'Cross-subscale profile synthesis (zero PII sent) with recommended next steps.',
+            )}
+          </p>
+        </div>
+        <button type="button" className="solid" disabled={busy} onClick={() => void runAnalysis()}>
+          {busy
+            ? t('در حال تحلیل نیمرخ…', 'Analyzing profile…')
+            : data
+              ? t('به‌روزرسانی تحلیل', 'Refresh analysis')
+              : t('دریافت تحلیل هوشمند', 'Generate Smart Analysis')}
+        </button>
+      </div>
+      {err && <p className="wbn-alert err">{err}</p>}
+      {data && (
+        <div className="ai-insight-body">
+          <p><strong>{data.summary}</strong></p>
+          {data.priorities.length > 0 && (
+            <div>
+              <h4>{t('اولویت‌های پیگیری', 'Key Priorities')}</h4>
+              <ul>{data.priorities.map((x, i) => <li key={i}>{x}</li>)}</ul>
+            </div>
+          )}
+          {data.strengths.length > 0 && (
+            <div>
+              <h4>{t('نقاط مرجع و مقایسه', 'Baseline & Reference Areas')}</h4>
+              <ul>{data.strengths.map((x, i) => <li key={i}>{x}</li>)}</ul>
+            </div>
+          )}
+          {data.next_steps.length > 0 && (
+            <div>
+              <h4>{t('گام‌های پیشنهادی', 'Recommended Next Steps')}</h4>
+              <ul>{data.next_steps.map((x, i) => <li key={i}>{x}</li>)}</ul>
+            </div>
+          )}
+          {data.links.length > 0 && (
+            <div className="ai-links" style={{ marginTop: 10 }}>
+              {data.links.map((l) => (
+                <a key={l.href} href={l.href} className="ai-link-chip">
+                  <span>{l.label}</span>
+                  <span aria-hidden="true">{en ? '→' : '←'}</span>
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function RadarChart({
   schema,
   scores,
@@ -402,6 +516,8 @@ export default function AssessmentReport({ schema, result, meta = {}, form, age,
           )
         )}
       </section>
+
+      <AiAssessmentInsightCard schema={schema} result={result} subs={subs} en={Boolean(en)} />
 
       <aside className="assessment-disclaimer">
         <strong>{t('یادآوری مهم', 'Important note')}</strong>

@@ -60,6 +60,8 @@ async function main(){
   app.use('/api/v1/manager/webinars',json({limit:'64kb'}));
   app.use('/api/v1/social/webhook',json({limit:'12mb'}));
   app.use('/api/v1/manager/social-sync',json({limit:'64kb'}));
+  app.use('/api/v1/ai',json({limit:'32kb'}));
+  app.use('/api/v1/ai',rateLimit({windowMs:15*60*1000,limit:45,standardHeaders:'draft-7',legacyHeaders:false}));
   app.use('/api/v1/specialists/applications',rateLimit({windowMs:60*60*1000,limit:5,standardHeaders:'draft-7',legacyHeaders:false}));
   app.useBodyParser('json',{limit:'4kb'});
   app.use(['/api/v1/client/register','/api/v1/client/register/otp','/api/v1/client/email/otp','/api/v1/client/email/verify','/api/v1/client/email/login/request','/api/v1/client/email/login/verify','/api/v1/client/email/recovery/request','/api/v1/client/email/recovery/reset','/api/v1/client/login','/api/v1/client/recovery','/api/v1/client/otp/request','/api/v1/client/login/otp','/api/v1/client/recovery/otp'],rateLimit({windowMs:15*60*1000,limit:25,standardHeaders:'draft-7',legacyHeaders:false}));

@@ -322,6 +322,121 @@ export class SocialSyncPublicController {
 
     return { ok: true, cms_entry_id: cmsId, slug, image: meta.image || null, ocr_length: cleanOcr.length };
   }
+
+  @Post('webhook/instagram')
+  @Header('Cache-Control', 'no-store')
+  async instagramWebhook(
+    @Headers('x-social-sync-secret') secretHeader: string | undefined,
+    @Body() body: Record<string, any>,
+  ) {
+    if (!verifySecret(secretHeader)) {
+      throw new ForbiddenException('Invalid social sync secret');
+    }
+
+    const mediaId = String(body?.external_id || body?.id || '').trim();
+    const externalId = mediaId ? `ig:${mediaId}` : `ig:${randomBytes(6).toString('hex')}`;
+    const handle = String(body?.username || 'dr.rahmani.psychologist').replace(/^@/, '');
+    const sourceUrl = stripMarkup(
+      body?.permalink || body?.source_url || `https://instagram.com/${handle}`,
+      400,
+    );
+    const captionRaw = stripMarkup(body?.caption ?? body?.text ?? '', 15000);
+    const aiExtracted =
+      body?.ai_extracted && typeof body.ai_extracted === 'object' ? body.ai_extracted : undefined;
+    const publishStatus = body?.status === 'draft' ? 'draft' : 'published';
+
+    const [existing] = await this.db.query(
+      `SELECT id, cms_entry_id FROM social_ingest_logs WHERE platform = 'instagram' AND external_id = $1`,
+      [externalId],
+    );
+    if (existing) {
+      return { ok: true, duplicate: true, cms_entry_id: existing.cms_entry_id };
+    }
+
+    let imageKey = '';
+    let ocrText = '';
+    const imgB64 = typeof body?.image_base64 === 'string' ? body.image_base64.trim() : '';
+    if (imgB64) {
+      const cleanedB64 = imgB64.replace(/^data:image\/[a-z+]+;base64,/i, '');
+      const buf = Buffer.from(cleanedB64, 'base64');
+      if (buf.length > 0 && buf.length <= MAX_POSTER_BYTES) {
+        const saved = await savePosterBuffer(buf, String(body?.image_name || 'instagram.jpg'));
+        imageKey = saved.key;
+        if (!aiExtracted?.body_fa) {
+          ocrText = await runLocalOcr(saved.fullPath);
+        }
+      }
+    }
+
+    if (!captionRaw && !ocrText && !aiExtracted?.title_fa && !imageKey) {
+      return { ok: true, skipped: true, reason: 'empty_post' };
+    }
+
+    const { titleFa, summaryFa, bodyFa, cleanOcr } = extractTitleAndSummary(
+      captionRaw,
+      ocrText,
+      aiExtracted,
+    );
+    const pair = await autoFillObjectPairs(
+      {
+        title_fa: titleFa,
+        title_en: stripMarkup(aiExtracted?.title_en, 200),
+        summary_fa: summaryFa,
+        summary_en: stripMarkup(aiExtracted?.summary_en, 1800),
+        body_fa: bodyFa,
+        body_en: stripMarkup(aiExtracted?.body_en, 45000),
+      },
+      [
+        ['title_fa', 'title_en', 200],
+        ['summary_fa', 'summary_en', 1800],
+        ['body_fa', 'body_en', 45000],
+      ],
+      false,
+    );
+
+    const slug = `${slugifyFromText(pair.title_en || pair.title_fa, 'insta')}-${randomBytes(3).toString('hex')}`;
+    const cmsId = randomUUID();
+    const meta: Record<string, unknown> = {
+      category: 2,
+      source_platform: 'instagram',
+      source_handle: `@${handle}`,
+      source_url: sourceUrl,
+      synced_at: new Date().toISOString(),
+    };
+    if (imageKey) meta.image = `/api/v1/social/media/${imageKey}`;
+    if (cleanOcr) meta.ocr_text = cleanOcr.slice(0, 3000);
+    if (aiExtracted?.event_date) meta.event_date = stripMarkup(aiExtracted.event_date, 80);
+
+    await this.db.query(
+      `INSERT INTO cms_entries(
+        id, kind, slug, status, sort_order, category,
+        title_fa, title_en, summary_fa, summary_en, body_fa, body_en, metadata_json
+      ) VALUES($1,'article',$2,$3,-10,'2',$4,$5,$6,$7,$8,$9,$10::jsonb)`,
+      [
+        cmsId,
+        slug,
+        publishStatus,
+        pair.title_fa || titleFa,
+        pair.title_en || pair.title_fa || titleFa,
+        pair.summary_fa || summaryFa,
+        pair.summary_en || pair.summary_fa || summaryFa,
+        pair.body_fa || bodyFa,
+        pair.body_en || pair.body_fa || bodyFa,
+        JSON.stringify(meta),
+      ],
+    );
+    clearCmsCache();
+
+    await this.db.query(
+      `INSERT INTO social_ingest_logs(
+        platform, external_id, source_url, caption_raw, ocr_text, image_key, cms_entry_id, status, ai_used
+      ) VALUES('instagram',$1,$2,$3,$4,$5,$6,$7,$8)`,
+      [externalId, sourceUrl, captionRaw, cleanOcr, imageKey, cmsId, publishStatus, Boolean(aiExtracted)],
+    );
+
+    return { ok: true, cms_entry_id: cmsId, slug, image: meta.image || null, ocr_length: cleanOcr.length };
+  }
+
 }
 
 @Controller('api/v1/manager/social-sync')
