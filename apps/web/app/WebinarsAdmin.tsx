@@ -1,4 +1,6 @@
 'use client';
+
+import { JalaliDateInput } from './JalaliCalendar';
 import { useEffect, useState } from 'react';
 
 type WebinarRow = {
@@ -12,6 +14,7 @@ type WebinarRow = {
   speaker_en: string;
   organization_name: string;
   starts_at: string;
+  allow_guest?: boolean;
   duration_minutes: number;
   capacity: number;
   fee_irr: number;
@@ -88,9 +91,10 @@ export default function WebinarsAdmin({
   const [orgName, setOrgName] = useState('');
   const [descFa, setDescFa] = useState('');
   const [startsAt, setStartsAt] = useState(() => {
-    const d = new Date(Date.now() + 2 * 86400_000);
+    const d = new Date(Date.now() + 2 * 86400_000 + 210 * 60_000);
     return d.toISOString().slice(0, 16);
   });
+  const [allowGuest, setAllowGuest] = useState(false);
   const [duration, setDuration] = useState(90);
   const [capacity, setCapacity] = useState(45);
   const [feeIrr, setFeeIrr] = useState(0);
@@ -122,20 +126,33 @@ export default function WebinarsAdmin({
           speaker_fa: speakerFa,
           organization_name: orgName,
           description_fa: descFa,
-          starts_at: new Date(startsAt).toISOString(),
+          starts_at: (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(startsAt) ? new Date(`${startsAt}:00+03:30`) : new Date(startsAt)).toISOString(),
           duration_minutes: Number(duration),
           capacity: Number(capacity),
           fee_irr: Number(feeIrr),
           access_code: accessCode,
           allow_certificates: true,
           mute_on_entry: true,
+          allow_guest: allowGuest,
         }),
       });
       setTitleFa('');
       setDescFa('');
       setOrgName('');
       setAccessCode('');
+      setAllowGuest(false);
       await loadAll();
+    });
+  }
+
+  async function toggleGuest(w: WebinarRow) {
+    await run(async () => {
+      await request(`/api/v1/manager/webinars/${w.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ allow_guest: !w.allow_guest }),
+      });
+      await loadAll();
+      if (activeId === w.id) await loadDetails(w.id);
     });
   }
 
@@ -216,8 +233,8 @@ export default function WebinarsAdmin({
             <input value={orgName} onChange={(e) => setOrgName(e.target.value)} maxLength={120} />
           </label>
           <label>
-            {t('تاریخ و ساعت شروع (میلادی/مرورگر)', 'Start date & time')}
-            <input type="datetime-local" required dir="ltr" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
+            {t('تاریخ و ساعت شروع (تقویم شمسی)', 'Start date & time')}
+            <JalaliDateInput en={en} mode="datetime" required value={startsAt} onChange={setStartsAt} />
           </label>
           <label>
             {t('مدت جلسه (دقیقه)', 'Duration (min)')}
@@ -234,6 +251,20 @@ export default function WebinarsAdmin({
           <label>
             {t('کد اختصاصی مدرسه/سازمان (اختیاری)', 'School access code (optional)')}
             <input dir="ltr" placeholder="SCHOOL1405" value={accessCode} onChange={(e) => setAccessCode(e.target.value)} maxLength={32} />
+          </label>
+          <label style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={allowGuest}
+              onChange={(e) => setAllowGuest(e.target.checked)}
+              style={{ width: 'auto' }}
+            />
+            <span>
+              {t(
+                'اجازهٔ ورود میهمان (اختیاری — بدون نیاز به ثبت‌نام و کد ورود)',
+                'Allow optional guest entry (no registration required)',
+              )}
+            </span>
           </label>
           <label style={{ gridColumn: '1 / -1' }}>
             {t('توضیحات و سرفصل‌های وبینار', 'Description & syllabus')}
@@ -288,6 +319,15 @@ export default function WebinarsAdmin({
                       <button type="button" className="solid" disabled={busy} onClick={() => void launchHostRoom(w.id)}>
                         {t('ورود مدرس (شروع)', 'Enter as Host')}
                       </button>
+                    <button
+                      type="button"
+                      className="outline"
+                      disabled={busy}
+                      onClick={() => void toggleGuest(w)}
+                      title={t('تغییر وضعیت ورود میهمان', 'Toggle guest entry')}
+                    >
+                      {w.allow_guest ? t('میهمان: فعال', 'Guest: ON') : t('میهمان: غیرفعال', 'Guest: OFF')}
+                    </button>
                       <button type="button" className="outline" disabled={busy} onClick={() => void run(() => loadDetails(w.id))}>
                         {t('مدیریت و فایل‌ها', 'Manage & Files')}
                       </button>

@@ -251,7 +251,7 @@ export class WebinarsPublicController {
         w.id, w.slug, w.title_fa, w.title_en, w.description_fa, w.description_en,
         w.speaker_fa, w.speaker_en, w.organization_name, w.starts_at, w.duration_minutes,
         w.capacity, w.fee_irr, (w.access_code <> '') AS has_access_code,
-        w.status, w.allow_certificates, w.mute_on_entry,
+        w.status, w.allow_certificates, w.mute_on_entry, w.allow_guest,
         (SELECT count(*)::int FROM webinar_registrations r WHERE r.webinar_id = w.id) AS registered_count,
         (SELECT count(*)::int FROM webinar_materials m WHERE m.webinar_id = w.id) AS materials_count
       FROM webinars w
@@ -272,7 +272,7 @@ export class WebinarsPublicController {
         w.id, w.slug, w.title_fa, w.title_en, w.description_fa, w.description_en,
         w.speaker_fa, w.speaker_en, w.organization_name, w.starts_at, w.duration_minutes,
         w.capacity, w.fee_irr, (w.access_code <> '') AS has_access_code,
-        w.status, w.allow_certificates, w.mute_on_entry,
+        w.status, w.allow_certificates, w.mute_on_entry, w.allow_guest,
         (SELECT count(*)::int FROM webinar_registrations r WHERE r.webinar_id = w.id) AS registered_count
       FROM webinars w
       WHERE w.slug = $1 AND w.status <> 'cancelled'
@@ -438,6 +438,54 @@ export class WebinarsPublicController {
         full_name: reg.full_name,
         attended: true,
         certificate_code: reg.certificate_code,
+      },
+    };
+  }
+
+  @Post(':slug/guest-enter')
+  @Header('Cache-Control', 'no-store')
+  async guestEnter(@Param('slug') slug: string, @Body() b: Record<string, unknown>) {
+    const [w] = await this.db.query(
+      `SELECT * FROM webinars WHERE slug = $1 AND status <> 'cancelled'`,
+      [slug],
+    );
+    if (!w) throw new NotFoundException('وبینار یافت نشد');
+    if (!w.allow_guest) {
+      throw new ForbiddenException('ورود میهمان برای این وبینار فعال نیست؛ لطفاً ابتدا ثبت‌نام کنید');
+    }
+    if (w.status === 'completed') {
+      throw new BadRequestException('این وبینار به پایان رسیده است');
+    }
+
+    const displayName = cleanStr(b.full_name, 80) || 'میهمان وبینار';
+    const guestTag = `GUEST-${randomBytes(4).toString('hex').toUpperCase()}`;
+    const certCode = `GST-${randomBytes(3).toString('hex').toUpperCase()}`;
+
+    const [reg] = await this.db.query(
+      `INSERT INTO webinar_registrations(
+        webinar_id, full_name, phone, email, organization, join_code, payment_status,
+        attended, joined_at, join_count, certificate_code
+      ) VALUES($1,$2,$3,'',$4,'GUEST','free',true,now(),1,$5)
+      RETURNING id, full_name`,
+      [w.id, displayName, guestTag, 'ورود میهمان', certCode],
+    );
+
+    const link = signWebinarRoomUrl(
+      w.meeting_room,
+      'participant',
+      reg.id,
+      displayName,
+      Boolean(w.mute_on_entry),
+    );
+    return {
+      ...link,
+      room: w.meeting_room,
+      status: w.status,
+      guest: true,
+      participant: {
+        full_name: displayName,
+        attended: true,
+        certificate_code: '',
       },
     };
   }
@@ -612,6 +660,7 @@ export class WebinarsManagerController {
     const accessCode = cleanStr(b.access_code, 32).toUpperCase();
     const allowCert = b.allow_certificates !== false;
     const muteOnEntry = b.mute_on_entry !== false;
+    const allowGuest = Boolean(b.allow_guest);
 
     const baseSlug = slugifyFromText(cleanStr(b.slug, 80) || input.title_en || input.title_fa, 'webinar');
     const slug = `${baseSlug}-${randomBytes(3).toString('hex')}`;
@@ -621,8 +670,8 @@ export class WebinarsManagerController {
       `INSERT INTO webinars(
         slug, title_fa, title_en, description_fa, description_en,
         speaker_fa, speaker_en, organization_name, starts_at, duration_minutes,
-        capacity, fee_irr, access_code, meeting_room, allow_certificates, mute_on_entry
-      ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+        capacity, fee_irr, access_code, meeting_room, allow_certificates, mute_on_entry, allow_guest
+      ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
       RETURNING *`,
       [
         slug,
@@ -641,6 +690,7 @@ export class WebinarsManagerController {
         room,
         allowCert,
         muteOnEntry,
+        allowGuest,
       ],
     );
     return { webinar: created };
@@ -684,7 +734,7 @@ export class WebinarsManagerController {
         title_fa = $2, title_en = $3, description_fa = $4, description_en = $5,
         speaker_fa = $6, speaker_en = $7, organization_name = $8, starts_at = $9,
         duration_minutes = $10, capacity = $11, fee_irr = $12, access_code = $13,
-        status = $14, allow_certificates = $15, mute_on_entry = $16, updated_at = now()
+        status = $14, allow_certificates = $15, mute_on_entry = $16, allow_guest = $17, updated_at = now()
        WHERE id = $1 RETURNING *`,
       [
         id,
@@ -703,6 +753,7 @@ export class WebinarsManagerController {
         status,
         b.allow_certificates !== undefined ? Boolean(b.allow_certificates) : cur.allow_certificates,
         b.mute_on_entry !== undefined ? Boolean(b.mute_on_entry) : cur.mute_on_entry,
+        b.allow_guest !== undefined ? Boolean(b.allow_guest) : Boolean(cur.allow_guest),
       ],
     );
     return { webinar: saved };
@@ -902,4 +953,11 @@ export class WebinarsManagerController {
     if (!rows.length) throw new NotFoundException('پرسش یافت نشد');
     return { question: rows[0] };
   }
+}
+
+export class WebinarsGuest1795046400057 implements MigrationInterface {
+  async up(q: QueryRunner) {
+    await q.query(`ALTER TABLE webinars ADD COLUMN IF NOT EXISTS allow_guest boolean NOT NULL DEFAULT false`);
+  }
+  async down() {}
 }

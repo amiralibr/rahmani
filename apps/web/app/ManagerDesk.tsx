@@ -1,5 +1,6 @@
 'use client';
 import WebinarsAdmin from './WebinarsAdmin';
+import AdminGuideDesk from './AdminGuideDesk';
 import SocialSyncAdmin from './SocialSyncAdmin';
 import {useState, useEffect, type ReactNode} from 'react';
 import AssessmentsAdmin from './AssessmentsAdmin';import {SupportQueue,AcademyManager} from './SupportAcademyDesk';
@@ -289,7 +290,7 @@ function ClientDirectoryManager({en,busy,run,request}:{en:boolean;busy:boolean;r
  </details>;
 }
 
-type MgrTab='overview'|'operations'|'clients'|'cms'|'academy'|'webinars'|'assessments'|'finance'|'all';
+type MgrTab='overview'|'operations'|'clients'|'cms'|'academy'|'webinars'|'assessments'|'finance'|'guide'|'all';
 
 export default function ManagerDesk({en,role,refundApprover,busy,run,request,operationsSlot}:{en:boolean;role:string;refundApprover:boolean;busy:boolean;run:(f:()=>Promise<void>)=>Promise<void>;request:(path:string,opts?:RequestInit)=>Promise<any>;operationsSlot?:ReactNode}){
  const t=(a:string,b:string)=>en?b:a;
@@ -310,6 +311,7 @@ export default function ManagerDesk({en,role,refundApprover,busy,run,request,ope
   ['academy',t('آکادمی و گواهی‌ها','Academy & Certs')],
   ['webinars',t('وبینارها و کارگاه‌ها','Webinars')],
   ['assessments',t('آزمون‌های روان‌شناختی','Assessments')],
+  ['guide',t('راهنمای پنل','Admin Guide')],
   ['finance',t('امور مالی','Finance')],
   ['all',t('همه بخش‌ها','All')],
  ];
@@ -357,6 +359,9 @@ export default function ManagerDesk({en,role,refundApprover,busy,run,request,ope
    <AcademyEnhancedStaff en={en} busy={busy} run={run} request={request}/>
   </div>
 
+  <div className="sp-section-stack" hidden={!show('guide')} style={show('guide')?undefined:{display:"none"}}>
+   <AdminGuideDesk en={en} onNavigate={(tb)=>setSectionTab(tb as MgrTab)}/>
+  </div>
   <div className="sp-section-stack" hidden={!show('webinars')} style={show('webinars')?undefined:{display:"none"}}>
    <WebinarsAdmin en={en} request={request} run={run} busy={busy}/>
   </div>

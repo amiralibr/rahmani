@@ -21,6 +21,7 @@ type WebinarItem = {
   status: 'scheduled' | 'live' | 'completed' | 'cancelled';
   allow_certificates: boolean;
   mute_on_entry: boolean;
+  allow_guest?: boolean;
   registered_count: number;
   materials_count?: number;
 };
@@ -58,11 +59,10 @@ type CertData = {
 
 function fmtDate(iso: string, en: boolean) {
   try {
-    return new Date(iso).toLocaleString(en ? 'en-GB' : 'fa-IR-u-ca-persian-nu-arabext', {
-      timeZone: 'Asia/Tehran',
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    });
+    return new Date(iso).toLocaleString(
+      en ? 'en-GB' : 'fa-IR-u-ca-persian-nu-arabext',
+      { timeZone: 'Asia/Tehran', dateStyle: 'long', timeStyle: 'short' },
+    );
   } catch {
     return iso;
   }
@@ -250,6 +250,31 @@ export default function Webinars({ en = false }: { en?: boolean }) {
     }
   }
 
+  const [guestName, setGuestName] = useState('');
+  const [guestBusy, setGuestBusy] = useState(false);
+  const [guestErr, setGuestErr] = useState('');
+
+  async function enterAsGuest(e: React.FormEvent) {
+    e.preventDefault();
+    if (!detail) return;
+    setGuestBusy(true);
+    setGuestErr('');
+    try {
+      const r = await fetch(`/api/v1/webinars/${encodeURIComponent(detail.webinar.slug)}/guest-enter`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ full_name: guestName.trim() }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.message || t('ورود میهمان ممکن نشد', 'Could not enter as guest'));
+      setRoomUrl(d.url);
+    } catch (err: any) {
+      setGuestErr(err?.message || t('خطا در ورود میهمان', 'Guest room access error'));
+    } finally {
+      setGuestBusy(false);
+    }
+  }
+
   async function enterWebinar(e: React.FormEvent) {
     e.preventDefault();
     if (!detail) return;
@@ -383,7 +408,7 @@ export default function Webinars({ en = false }: { en?: boolean }) {
                       {w.organization_name ? ` · ${w.organization_name}` : ''}
                     </p>
                     <p className="wbn-meta">
-                      {fmtDate(w.starts_at, en)} · {w.duration_minutes} {t('دقیقه', 'min')}
+                      {fmtDate(w.starts_at, en)} · {w.duration_minutes} {t('دقیقه', 'min')}{w.allow_guest ? ` · ${t('ورود میهمان فعال', 'Guest entry')}` : ''}
                     </p>
                     <small className="wbn-seats">
                       {t(`ظرفیت باقیمانده: ${rem} از ${w.capacity} نفر`, `Seats left: ${rem}/${w.capacity}`)}
@@ -547,7 +572,40 @@ export default function Webinars({ en = false }: { en?: boolean }) {
                           </div>
                         </div>
                       )}
-                    </article>
+                    
+                      {detail.webinar.allow_guest && detail.webinar.status !== 'completed' && (
+                        <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px dashed #c8dae6' }}>
+                          <h4 style={{ margin: '0 0 6px', fontSize: 15, color: '#0d3a5c' }}>
+                            {t('ورود سریع به‌عنوان میهمان (اختیاری)', 'Quick Guest Entry (Optional)')}
+                          </h4>
+                          <p className="wbn-hint" style={{ marginBottom: 10 }}>
+                            {t(
+                              'برای این وبینار ورود میهمان فعال است؛ بدون ثبت‌نام می‌توانید مستقیم وارد اتاق شوید (صدور گواهی حضور فقط برای ثبت‌نام‌کنندگان است).',
+                              'Guest entry is enabled for this webinar. You can join directly without registering (certificates require registration).',
+                            )}
+                          </p>
+                          <form className="wbn-form" onSubmit={enterAsGuest}>
+                            <label>
+                              {t('نام نمایشی در اتاق (اختیاری)', 'Display name (optional)')}
+                              <input
+                                value={guestName}
+                                onChange={(e) => setGuestName(e.target.value)}
+                                placeholder={t('مثلاً: سارا محمدی (خالی = میهمان)', 'e.g. Sara Mohammadi (blank = Guest)')}
+                                maxLength={80}
+                              />
+                            </label>
+                            <button type="submit" className="outline" disabled={guestBusy}>
+                              {guestBusy ? t('در حال اتصال…', 'Connecting…') : t('ورود به وبینار به‌عنوان میهمان', 'Join Webinar as Guest')}
+                            </button>
+                          </form>
+                          {guestErr && (
+                            <p className="wbn-alert err" role="status">
+                              {guestErr}
+                            </p>
+                          )}
+                        </div>
+                      )}
+</article>
                   </div>
 
                   {roomUrl && embedRoom && (
