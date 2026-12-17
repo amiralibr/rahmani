@@ -304,7 +304,7 @@ export class WebinarsPublicController {
         w.id, w.slug, w.title_fa, w.title_en, w.description_fa, w.description_en,
         w.speaker_fa, w.speaker_en, w.organization_name, w.starts_at, w.duration_minutes,
         w.capacity, w.fee_irr, (w.access_code <> '') AS has_access_code,
-        w.status, w.allow_certificates, w.mute_on_entry, w.allow_guest,
+        w.status, w.allow_certificates, w.mute_on_entry, (w.allow_guest AND w.fee_irr = 0) AS allow_guest,
         (SELECT count(*)::int FROM webinar_registrations r WHERE r.webinar_id = w.id) AS registered_count,
         (SELECT count(*)::int FROM webinar_materials m WHERE m.webinar_id = w.id) AS materials_count
       FROM webinars w
@@ -325,7 +325,7 @@ export class WebinarsPublicController {
         w.id, w.slug, w.title_fa, w.title_en, w.description_fa, w.description_en,
         w.speaker_fa, w.speaker_en, w.organization_name, w.starts_at, w.duration_minutes,
         w.capacity, w.fee_irr, (w.access_code <> '') AS has_access_code,
-        w.status, w.allow_certificates, w.mute_on_entry, w.allow_guest,
+        w.status, w.allow_certificates, w.mute_on_entry, (w.allow_guest AND w.fee_irr = 0) AS allow_guest,
         (SELECT count(*)::int FROM webinar_registrations r WHERE r.webinar_id = w.id) AS registered_count
       FROM webinars w
       WHERE w.slug = $1 AND w.status <> 'cancelled'
@@ -503,6 +503,9 @@ export class WebinarsPublicController {
       [slug],
     );
     if (!w) throw new NotFoundException('وبینار یافت نشد');
+    if (Number(w.fee_irr || 0) > 0) {
+      throw new ForbiddenException('ورود میهمان برای وبینارهای پولی مجاز نیست؛ لطفاً ابتدا ثبت‌نام و پرداخت را تکمیل کنید');
+    }
     if (!w.allow_guest) {
       throw new ForbiddenException('ورود میهمان برای این وبینار فعال نیست؛ لطفاً ابتدا ثبت‌نام کنید');
     }
@@ -713,7 +716,7 @@ export class WebinarsManagerController {
     const accessCode = cleanStr(b.access_code, 32).toUpperCase();
     const allowCert = b.allow_certificates !== false;
     const muteOnEntry = b.mute_on_entry !== false;
-    const allowGuest = Boolean(b.allow_guest);
+    const allowGuest = feeIrr > 0 ? false : Boolean(b.allow_guest);
 
     const baseSlug = slugifyFromText(cleanStr(b.slug, 80) || input.title_en || input.title_fa, 'webinar');
     const slug = `${baseSlug}-${randomBytes(3).toString('hex')}`;
@@ -782,6 +785,12 @@ export class WebinarsManagerController {
         : new Date(cur.starts_at);
     if (Number.isNaN(startsAt.getTime())) throw new BadRequestException('تاریخ نامعتبر است');
 
+    const nextFeeIrr = b.fee_irr !== undefined ? Math.max(0, Math.round(Number(b.fee_irr) || 0)) : Number(cur.fee_irr || 0);
+    if (nextFeeIrr > 0 && b.allow_guest === true) {
+      throw new BadRequestException('ورود میهمان فقط برای وبینارهای رایگان قابل فعال‌سازی است');
+    }
+    const nextAllowGuest = nextFeeIrr > 0 ? false : (b.allow_guest !== undefined ? Boolean(b.allow_guest) : Boolean(cur.allow_guest));
+
     const [saved] = await this.db.query(
       `UPDATE webinars SET
         title_fa = $2, title_en = $3, description_fa = $4, description_en = $5,
@@ -801,12 +810,12 @@ export class WebinarsManagerController {
         startsAt.toISOString(),
         b.duration_minutes !== undefined ? Math.max(15, Math.min(480, Number(b.duration_minutes) || 90)) : cur.duration_minutes,
         b.capacity !== undefined ? Math.max(2, Math.min(500, Number(b.capacity) || 45)) : cur.capacity,
-        b.fee_irr !== undefined ? Math.max(0, Math.round(Number(b.fee_irr) || 0)) : cur.fee_irr,
+        nextFeeIrr,
         b.access_code !== undefined ? cleanStr(b.access_code, 32).toUpperCase() : cur.access_code,
         status,
         b.allow_certificates !== undefined ? Boolean(b.allow_certificates) : cur.allow_certificates,
         b.mute_on_entry !== undefined ? Boolean(b.mute_on_entry) : cur.mute_on_entry,
-        b.allow_guest !== undefined ? Boolean(b.allow_guest) : Boolean(cur.allow_guest),
+        nextAllowGuest,
       ],
     );
     return { webinar: saved };

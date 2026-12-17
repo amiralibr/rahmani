@@ -133,7 +133,7 @@ export default function WebinarsAdmin({
           access_code: accessCode,
           allow_certificates: true,
           mute_on_entry: true,
-          allow_guest: allowGuest,
+          allow_guest: Number(feeIrr) > 0 ? false : allowGuest,
         }),
       });
       setTitleFa('');
@@ -146,6 +146,7 @@ export default function WebinarsAdmin({
   }
 
   async function toggleGuest(w: WebinarRow) {
+    if (w.fee_irr > 0) return;
     await run(async () => {
       await request(`/api/v1/manager/webinars/${w.id}`, {
         method: 'PATCH',
@@ -246,7 +247,7 @@ export default function WebinarsAdmin({
           </label>
           <label>
             {t('هزینه ثبت‌نام (ریال — صفر = رایگان)', 'Fee (IRR — 0 for free)')}
-            <input type="number" min={0} step={100000} dir="ltr" value={feeIrr} onChange={(e) => setFeeIrr(Number(e.target.value))} />
+            <input type="number" min={0} step={100000} dir="ltr" value={feeIrr} onChange={(e) => { const v = Number(e.target.value); setFeeIrr(v); if (v > 0) setAllowGuest(false); }} />
           </label>
           <label>
             {t('کد اختصاصی مدرسه/سازمان (اختیاری)', 'School access code (optional)')}
@@ -255,15 +256,21 @@ export default function WebinarsAdmin({
           <label style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
             <input
               type="checkbox"
-              checked={allowGuest}
+              checked={feeIrr > 0 ? false : allowGuest}
+              disabled={feeIrr > 0}
               onChange={(e) => setAllowGuest(e.target.checked)}
               style={{ width: 'auto' }}
             />
-            <span>
-              {t(
-                'اجازهٔ ورود میهمان (اختیاری — بدون نیاز به ثبت‌نام و کد ورود)',
-                'Allow optional guest entry (no registration required)',
-              )}
+            <span style={feeIrr > 0 ? { opacity: 0.6 } : undefined}>
+              {feeIrr > 0
+                ? t(
+                    'ورود میهمان برای وبینارهای پولی به‌صورت خودکار غیرفعال است',
+                    'Guest entry is automatically disabled for paid webinars',
+                  )
+                : t(
+                    'اجازهٔ ورود میهمان (اختیاری — فقط برای وبینارهای رایگان)',
+                    'Allow optional guest entry (free webinars only)',
+                  )}
             </span>
           </label>
           <label style={{ gridColumn: '1 / -1' }}>
@@ -322,18 +329,26 @@ export default function WebinarsAdmin({
                     <button
                       type="button"
                       className="outline"
-                      disabled={busy}
+                      disabled={busy || w.fee_irr > 0}
                       onClick={() => void toggleGuest(w)}
-                      title={t('با فعال کردن این گزینه، کاربران بدون ثبت‌نام فقط با نوشتن نام وارد وبینار می‌شوند', 'Toggle direct guest entry without registration')}
+                      title={
+                        w.fee_irr > 0
+                          ? t('ورود میهمان فقط برای وبینارهای رایگان فعال می‌شود', 'Guest entry is only available for free webinars')
+                          : t('با فعال کردن این گزینه، کاربران بدون ثبت‌نام فقط با نوشتن نام وارد وبینار می‌شوند', 'Toggle direct guest entry without registration')
+                      }
                       style={
-                        w.allow_guest
-                          ? { background: '#e5f7ed', borderColor: '#1e824c', color: '#145a34', fontWeight: 700 }
-                          : { background: '#fff8ec', borderColor: '#d9a441', color: '#7a5209', fontWeight: 600 }
+                        w.fee_irr > 0
+                          ? { background: '#f1f3f5', borderColor: '#cbd5e1', color: '#64748b', cursor: 'not-allowed' }
+                          : w.allow_guest
+                            ? { background: '#e5f7ed', borderColor: '#1e824c', color: '#145a34', fontWeight: 700 }
+                            : { background: '#fff8ec', borderColor: '#d9a441', color: '#7a5209', fontWeight: 600 }
                       }
                     >
-                      {w.allow_guest
-                        ? t('ورود میهمان: فعال ✓', 'Guest Entry: ON ✓')
-                        : t('فعال‌سازی ورود میهمان', 'Enable Guest Entry')}
+                      {w.fee_irr > 0
+                        ? t('وبینار پولی (بدون میهمان)', 'Paid (No Guest)')
+                        : w.allow_guest
+                          ? t('ورود میهمان: فعال ✓', 'Guest Entry: ON ✓')
+                          : t('فعال‌سازی ورود میهمان', 'Enable Guest Entry')}
                     </button>
                     <button
                       type="button"

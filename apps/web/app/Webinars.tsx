@@ -409,7 +409,7 @@ export default function Webinars({ en = false }: { en?: boolean }) {
                       {w.organization_name ? ` · ${w.organization_name}` : ''}
                     </p>
                     <p className="wbn-meta">
-                      {fmtDate(w.starts_at, en)} · {w.duration_minutes} {t('دقیقه', 'min')}{w.allow_guest ? ` · ${t('ورود میهمان فعال', 'Guest entry')}` : ''}
+                      {fmtDate(w.starts_at, en)} · {w.duration_minutes} {t('دقیقه', 'min')}{w.allow_guest && w.fee_irr === 0 ? ` · ${t('ورود میهمان فعال', 'Guest entry')}` : ''}
                     </p>
                     <small className="wbn-seats">
                       {t(`ظرفیت باقیمانده: ${rem} از ${w.capacity} نفر`, `Seats left: ${rem}/${w.capacity}`)}
@@ -574,7 +574,7 @@ export default function Webinars({ en = false }: { en?: boolean }) {
                         </div>
                       )}
                     
-                      {detail.webinar.allow_guest && detail.webinar.status !== 'completed' && (
+                      {detail.webinar.allow_guest && detail.webinar.fee_irr === 0 && detail.webinar.status !== 'completed' && (
                         <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px dashed #c8dae6' }}>
                           <h4 style={{ margin: '0 0 6px', fontSize: 15, color: '#0d3a5c' }}>
                             {t('ورود سریع به‌عنوان میهمان (اختیاری)', 'Quick Guest Entry (Optional)')}
