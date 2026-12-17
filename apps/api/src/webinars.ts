@@ -304,13 +304,24 @@ export class WebinarsPublicController {
         w.id, w.slug, w.title_fa, w.title_en, w.description_fa, w.description_en,
         w.speaker_fa, w.speaker_en, w.organization_name, w.starts_at, w.duration_minutes,
         w.capacity, w.fee_irr, (w.access_code <> '') AS has_access_code,
-        w.status, w.allow_certificates, w.mute_on_entry, (w.allow_guest AND w.fee_irr = 0) AS allow_guest,
+        CASE
+          WHEN w.status = 'cancelled' THEN 'cancelled'
+          WHEN w.status = 'completed' OR now() > w.starts_at + make_interval(mins => GREATEST(w.duration_minutes, 15) + 30) THEN 'completed'
+          WHEN now() < w.starts_at THEN 'scheduled'
+          WHEN now() >= w.starts_at AND now() <= w.starts_at + make_interval(mins => GREATEST(w.duration_minutes, 15)) THEN 'live'
+          WHEN w.status = 'live' THEN 'live'
+          ELSE 'scheduled'
+        END AS status, w.allow_certificates, w.mute_on_entry, (w.allow_guest AND w.fee_irr = 0) AS allow_guest,
         (SELECT count(*)::int FROM webinar_registrations r WHERE r.webinar_id = w.id) AS registered_count,
         (SELECT count(*)::int FROM webinar_materials m WHERE m.webinar_id = w.id) AS materials_count
       FROM webinars w
       WHERE w.status <> 'cancelled'
       ORDER BY
-        CASE w.status WHEN 'live' THEN 0 WHEN 'scheduled' THEN 1 ELSE 2 END,
+        CASE
+          WHEN w.status <> 'completed' AND now() >= w.starts_at AND now() <= w.starts_at + make_interval(mins => GREATEST(w.duration_minutes, 15) + 30) THEN 0
+          WHEN w.status <> 'completed' AND now() < w.starts_at THEN 1
+          ELSE 2
+        END,
         w.starts_at ASC
     `);
     return { items: rows };
@@ -325,7 +336,14 @@ export class WebinarsPublicController {
         w.id, w.slug, w.title_fa, w.title_en, w.description_fa, w.description_en,
         w.speaker_fa, w.speaker_en, w.organization_name, w.starts_at, w.duration_minutes,
         w.capacity, w.fee_irr, (w.access_code <> '') AS has_access_code,
-        w.status, w.allow_certificates, w.mute_on_entry, (w.allow_guest AND w.fee_irr = 0) AS allow_guest,
+        CASE
+          WHEN w.status = 'cancelled' THEN 'cancelled'
+          WHEN w.status = 'completed' OR now() > w.starts_at + make_interval(mins => GREATEST(w.duration_minutes, 15) + 30) THEN 'completed'
+          WHEN now() < w.starts_at THEN 'scheduled'
+          WHEN now() >= w.starts_at AND now() <= w.starts_at + make_interval(mins => GREATEST(w.duration_minutes, 15)) THEN 'live'
+          WHEN w.status = 'live' THEN 'live'
+          ELSE 'scheduled'
+        END AS status, w.allow_certificates, w.mute_on_entry, (w.allow_guest AND w.fee_irr = 0) AS allow_guest,
         (SELECT count(*)::int FROM webinar_registrations r WHERE r.webinar_id = w.id) AS registered_count
       FROM webinars w
       WHERE w.slug = $1 AND w.status <> 'cancelled'

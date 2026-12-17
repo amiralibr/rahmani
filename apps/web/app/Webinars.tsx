@@ -75,6 +75,18 @@ function fmtSize(bytes: number, en: boolean) {
   return `${Math.max(1, Math.round(bytes / 1024))} ${en ? 'KB' : 'کیلوبایت'}`;
 }
 
+function effectiveStatus(w: WebinarItem): WebinarItem['status'] {
+  if (w.status === 'cancelled' || w.status === 'completed') return w.status;
+  const start = new Date(w.starts_at).getTime();
+  if (!Number.isFinite(start)) return w.status;
+  const now = Date.now();
+  const durMs = Math.max(15, Number(w.duration_minutes) || 90) * 60_000;
+  if (now < start) return 'scheduled';
+  if (now <= start + durMs) return 'live';
+  if (w.status === 'live' && now <= start + durMs + 30 * 60_000) return 'live';
+  return 'completed';
+}
+
 export default function Webinars({ en = false }: { en?: boolean }) {
   const t = (fa: string, eng: string) => (en ? eng : fa);
   const [items, setItems] = useState<WebinarItem[]>([]);
@@ -396,7 +408,7 @@ export default function Webinars({ en = false }: { en?: boolean }) {
                     onClick={() => setSelectedSlug(w.slug)}
                   >
                     <div className="wbn-card-top">
-                      {statusBadge(w.status)}
+                      {statusBadge(effectiveStatus(w))}
                       <span className="wbn-fee">
                         {w.fee_irr > 0
                           ? `${Number(w.fee_irr).toLocaleString(en ? 'en-GB' : 'fa-IR-u-ca-persian-nu-arabext')} ${t('ریال', 'IRR')}`
@@ -427,7 +439,7 @@ export default function Webinars({ en = false }: { en?: boolean }) {
                   <article className="wbn-panel">
                     <div className="wbn-panel-head">
                       <div>
-                        {statusBadge(detail.webinar.status)}
+                        {statusBadge(effectiveStatus(detail.webinar))}
                         <h2>{en ? detail.webinar.title_en || detail.webinar.title_fa : detail.webinar.title_fa}</h2>
                         <p className="wbn-speaker">
                           <strong>{t('مدرس / ارائه‌دهنده:', 'Speaker:')}</strong>{' '}
@@ -497,7 +509,7 @@ export default function Webinars({ en = false }: { en?: boolean }) {
                             />
                           </label>
                         )}
-                        <button type="submit" className="solid" disabled={regBusy || detail.webinar.status === 'completed'}>
+                        <button type="submit" className="solid" disabled={regBusy || effectiveStatus(detail.webinar) === 'completed'}>
                           {regBusy ? t('در حال ثبت…', 'Registering…') : t('ثبت‌نام و دریافت کد ورود', 'Register & get join code')}
                         </button>
                       </form>
@@ -574,7 +586,7 @@ export default function Webinars({ en = false }: { en?: boolean }) {
                         </div>
                       )}
                     
-                      {detail.webinar.allow_guest && detail.webinar.fee_irr === 0 && detail.webinar.status !== 'completed' && (
+                      {detail.webinar.allow_guest && detail.webinar.fee_irr === 0 && effectiveStatus(detail.webinar) !== 'completed' && (
                         <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px dashed #c8dae6' }}>
                           <h4 style={{ margin: '0 0 6px', fontSize: 15, color: '#0d3a5c' }}>
                             {t('ورود سریع به‌عنوان میهمان (اختیاری)', 'Quick Guest Entry (Optional)')}
