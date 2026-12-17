@@ -15,6 +15,418 @@ export class AssessmentEnhancements1795046400052 implements MigrationInterface {
  }
 }
 
+
+function stripHtmlNoiseForAi(rawHtml: string): string {
+  let s = String(rawHtml || '');
+  s = s.replace(/<!--[\s\S]*?-->/g, ' ');
+  s = s.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ');
+  s = s.replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi, ' ');
+  s = s.replace(/data:[a-z0-9+/.-]+;base64,[a-z0-9+/=\s]+/gi, '[IMG]');
+  s = s.replace(/<(meta|link)\b[^>]*>/gi, ' ');
+  s = s.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  if (s.length > 55000) {
+    const scripts = Array.from(s.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))
+      .map((m) => m[1])
+      .join('\n')
+      .slice(0, 34000);
+    const bodyOnly = s
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .slice(0, 20000);
+    s = `=== VISIBLE TEXT ===\n${bodyOnly}\n\n=== SCRIPT DATA ===\n${scripts}`;
+  }
+  return s;
+}
+
+function cleanSafeText(v: unknown, maxLen = 1000): string {
+  return String(v ?? '')
+    .replace(/<\s*\/?\s*[a-z!][^>]*>/gi, ' ')
+    .replace(/javascript\s*:/gi, '')
+    .replace(/[<>]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function stripForbiddenKeysDeep(v: any): any {
+  if (typeof v === 'string') return cleanSafeText(v, 3000);
+  if (Array.isArray(v)) return v.map((x) => stripForbiddenKeysDeep(x));
+  if (v && typeof v === 'object') {
+    const out: Record<string, any> = {};
+    for (const [k, val] of Object.entries(v)) {
+      if (/^(html|script|javascript|markup)$/i.test(k)) continue;
+      out[k] = stripForbiddenKeysDeep(val);
+    }
+    return out;
+  }
+  return v;
+}
+
+function extractJsonObject(raw: string): any {
+  const cleaned = String(raw || '')
+    .replace(/```json\s*/gi, '')
+    .replace(/```\s*/g, '')
+    .trim();
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+  if (start === -1 || end === -1 || end <= start) {
+    throw new Error('No JSON object found in AI output');
+  }
+  return JSON.parse(cleaned.slice(start, end + 1));
+}
+
+async function callAiHtmlExtractor(cleanedHtml: string, filename: string): Promise<any> {
+  const proxyUrl = (process.env.AI_PROXY_URL || '').trim();
+  const secret = (process.env.SOCIAL_SYNC_SECRET || '').trim();
+  if (!proxyUrl || !secret) {
+    throw new BadRequestException('AI extraction service is not configured on this server.');
+  }
+
+  const systemPrompt = `You are a clinical psychometrics & bilingual (Persian + English) assessment converter for Aramesh Badsaba Psychology Institute.
+Given a standalone HTML psychological assessment file (including its visible text and inline JavaScript question/scoring data), extract the COMPLETE assessment into ONE valid JSON object with BOTH Persian (fa) and natural clinical English (en) fields.
+
+STRICT OUTPUT JSON FORMAT (no markdown, no code fences, no HTML tags anywhere inside string values):
+{
+  "title_fa": "عنوان کامل آزمون به فارسی",
+  "title_en": "Complete English title of the assessment",
+  "description_fa": "توضیح کوتاه فارسی درباره هدف آزمون",
+  "description_en": "Concise English description of the assessment",
+  "instructions_fa": "دستورالعمل اجرای آزمون به فارسی",
+  "instructions_en": "Execution instructions in English",
+  "category": "clinical",
+  "ageLabel_fa": "مناسب برای ...",
+  "ageLabel_en": "Suitable for ...",
+  "durationMin": 10,
+  "forms": ["self"],
+  "ageGroups": ["all"],
+  "subscales": [
+    {
+      "key": "general",
+      "name": "نام فارسی خرده‌مقیاس",
+      "name_fa": "نام فارسی خرده‌مقیاس",
+      "name_en": "English Subscale Name",
+      "direction": "direct",
+      "maxScore": 40,
+      "levels": [
+        { "key": "low", "label": "پایین / مطلوب", "label_fa": "پایین / مطلوب", "label_en": "Low / Optimal", "max": 13, "color": "#2f855a" },
+        { "key": "moderate", "label": "متوسط / نیاز به توجه", "label_fa": "متوسط / نیاز به توجه", "label_en": "Moderate / Needs Attention", "max": 26, "color": "#d69e2e" },
+        { "key": "high", "label": "بالا / نیاز به پیگیری", "label_fa": "بالا / نیاز به پیگیری", "label_en": "High / Needs Follow-up", "max": 40, "color": "#c53030" }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "q1",
+      "form": "self",
+      "ageGroup": "all",
+      "subscale": "general",
+      "text_fa": "متن کامل سؤال به فارسی",
+      "text_en": "Full question text in English",
+      "options": [
+        { "value": 0, "label": "هرگز", "label_fa": "هرگز", "label_en": "Never" },
+        { "value": 1, "label": "گاهی", "label_fa": "گاهی", "label_en": "Sometimes" },
+        { "value": 2, "label": "اغلب", "label_fa": "اغلب", "label_en": "Often" },
+        { "value": 3, "label": "همیشه", "label_fa": "همیشه", "label_en": "Always" }
+      ]
+    }
+  ],
+  "recommendations": [
+    {
+      "subscale": "general",
+      "op": ">=",
+      "threshold": 20,
+      "color": "#c53030",
+      "items": ["توصیه فارسی ۱"],
+      "items_fa": ["توصیه فارسی ۱"],
+      "items_en": ["English recommendation 1"]
+    }
+  ],
+  "defaultRecommendations": ["نتیجه کلی مطلوب است."],
+  "defaultRecommendations_en": ["Overall result is within the optimal range."]
+}
+
+RULES:
+1. Extract EVERY single question found in the HTML/JS (do NOT skip or summarize questions).
+2. Every question MUST have BOTH text_fa and text_en, and every option MUST have integer value (0..100), label, label_fa, and label_en (2 to 7 options per question).
+3. If the HTML has reverse-scored items, adjust that question's option values directly (e.g., 3,2,1,0 instead of 0,1,2,3) so direct summation matches the original scoring key.
+4. Every subscale key used in questions MUST exist in subscales. Every subscale MUST have accurate maxScore (integer 1..1000), direction ("direct" or "reverse"), and levels sorted by ascending max up to maxScore with both label_fa and label_en.
+5. NEVER include HTML tags (<...>) or javascript: in any value.
+6. category must be one of: clinical, academic, child, personality, family.`;
+
+  const userPrompt = `Filename: ${cleanSafeText(filename || 'assessment.html', 120)}\n\nHTML SOURCE TO CONVERT:\n${cleanedHtml}`;
+
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 55000);
+  try {
+    const r = await fetch(proxyUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-social-sync-secret': secret,
+      },
+      body: JSON.stringify({
+        system: systemPrompt,
+        prompt: userPrompt,
+        expect_json: true,
+      }),
+      signal: ac.signal,
+    });
+    const rawText = await r.text();
+    if (!r.ok) {
+      throw new Error(`AI proxy HTTP ${r.status}: ${rawText.slice(0, 200)}`);
+    }
+    let parsedResp: any;
+    try {
+      parsedResp = JSON.parse(rawText);
+    } catch {
+      parsedResp = rawText;
+    }
+    const content =
+      typeof parsedResp === 'string'
+        ? parsedResp
+        : parsedResp?.text ||
+          parsedResp?.reply ||
+          parsedResp?.output ||
+          parsedResp?.content ||
+          parsedResp?.result ||
+          parsedResp?.candidates?.[0]?.content?.parts
+            ?.map((p: any) => p?.text || '')
+            .join('') ||
+          rawText;
+    return extractJsonObject(String(content));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function buildValidatedBilingualPayload(extracted: any, filename: string) {
+  const clean = stripForbiddenKeysDeep(extracted || {});
+  const baseName = cleanSafeText(filename.replace(/\.html?$/i, ''), 120) || 'آزمون جدید';
+
+  const formsRaw = Array.isArray(clean.forms) ? clean.forms : [];
+  const forms: string[] = Array.from(
+    new Set(
+      formsRaw
+        .map((x: any) => cleanSafeText(typeof x === 'string' ? x : x?.key, 40).toLowerCase().replace(/[^a-z0-9_-]/g, ''))
+        .filter(Boolean),
+    ),
+  );
+  if (!forms.length) forms.push('self');
+
+  const ageRaw = Array.isArray(clean.ageGroups) ? clean.ageGroups : [];
+  const ageGroups: string[] = Array.from(
+    new Set(
+      ageRaw
+        .map((x: any) => cleanSafeText(typeof x === 'string' ? x : x?.key, 40).replace(/[^a-zA-Z0-9_-]/g, ''))
+        .filter(Boolean),
+    ),
+  );
+  if (!ageGroups.length) ageGroups.push('all');
+
+  const rawSubs = Array.isArray(clean.subscales) ? clean.subscales : [];
+  const subMap = new Map<string, any>();
+  for (let i = 0; i < rawSubs.length; i++) {
+    const s = rawSubs[i] || {};
+    let key = cleanSafeText(s.key || `sub_${i + 1}`, 40)
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, '_')
+      .replace(/^_+|_+$/g, '');
+    if (!key) key = `sub_${i + 1}`;
+    if (subMap.has(key)) key = `${key}_${i + 1}`;
+    const nameFa = cleanSafeText(s.name_fa || s.name || s.name_en || key, 120);
+    const nameEn = cleanSafeText(s.name_en || '', 120);
+    subMap.set(key, {
+      key,
+      name: nameFa,
+      name_fa: nameFa,
+      ...(nameEn ? { name_en: nameEn } : {}),
+      direction: s.direction === 'reverse' ? 'reverse' : 'direct',
+      maxScore: Number.isFinite(Number(s.maxScore ?? s.max)) ? Math.round(Number(s.maxScore ?? s.max)) : 0,
+      levels: Array.isArray(s.levels) ? s.levels : [],
+    });
+  }
+  if (!subMap.size) {
+    subMap.set('general', {
+      key: 'general',
+      name: 'نمره کل',
+      name_fa: 'نمره کل',
+      name_en: 'Total Score',
+      direction: 'direct',
+      maxScore: 0,
+      levels: [],
+    });
+  }
+  const firstSubKey = Array.from(subMap.keys())[0];
+
+  const defaultOpts = [
+    { value: 0, label: 'هرگز', label_fa: 'هرگز', label_en: 'Never' },
+    { value: 1, label: 'گاهی', label_fa: 'گاهی', label_en: 'Sometimes' },
+    { value: 2, label: 'اغلب', label_fa: 'اغلب', label_en: 'Often' },
+    { value: 3, label: 'همیشه', label_fa: 'همیشه', label_en: 'Always' },
+  ];
+
+  const rawQs = Array.isArray(clean.questions) ? clean.questions : [];
+  const seenIds = new Set<string>();
+  const questions: any[] = [];
+
+  for (let i = 0; i < rawQs.length && questions.length < 600; i++) {
+    const q = rawQs[i] || {};
+    const textFa = cleanSafeText(q.text_fa || q.text || q.t || '', 600);
+    const textEn = cleanSafeText(q.text_en || '', 600);
+    if (!textFa && !textEn) continue;
+
+    let qid = cleanSafeText(q.id || `q_${i + 1}`, 60).replace(/[^a-zA-Z0-9_-]/g, '_');
+    if (!qid || seenIds.has(qid)) qid = `q_${i + 1}`;
+    while (seenIds.has(qid)) qid = `${qid}_x`;
+    seenIds.add(qid);
+
+    const qFormRaw = cleanSafeText(q.form || forms[0], 40).toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    const form = forms.includes(qFormRaw) ? qFormRaw : forms[0];
+
+    const qAgeRaw = cleanSafeText(q.ageGroup || ageGroups[0], 40).replace(/[^a-zA-Z0-9_-]/g, '');
+    const ageGroup = ageGroups.includes(qAgeRaw) ? qAgeRaw : ageGroups[0];
+
+    const qSubRaw = cleanSafeText(q.subscale || firstSubKey, 40)
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, '_')
+      .replace(/^_+|_+$/g, '');
+    const subscale = subMap.has(qSubRaw) ? qSubRaw : firstSubKey;
+
+    const rawOpts = Array.isArray(q.options) && q.options.length >= 2 ? q.options : defaultOpts;
+    const options = rawOpts.slice(0, 7).map((o: any, idx: number) => {
+      const valNum = Number.isFinite(Number(o?.value)) ? Math.round(Number(o.value)) : idx;
+      const value = Math.max(0, Math.min(100, valNum));
+      const labelFa = cleanSafeText(o?.label_fa || o?.label || o?.label_en || String(value), 120);
+      const labelEn = cleanSafeText(o?.label_en || '', 120);
+      return {
+        value,
+        label: labelFa,
+        label_fa: labelFa,
+        ...(labelEn ? { label_en: labelEn } : {}),
+      };
+    });
+
+    questions.push({
+      id: qid,
+      form,
+      ageGroup,
+      subscale,
+      text_fa: textFa || textEn,
+      ...(textEn ? { text_en: textEn } : {}),
+      options,
+    });
+  }
+
+  if (!questions.length) {
+    throw new BadRequestException('No valid questions could be extracted from the uploaded HTML file.');
+  }
+
+  // Recompute / clamp subscale maxScore & levels cleanly
+  const subscales = Array.from(subMap.values()).map((sub: any) => {
+    const subQs = questions.filter((q) => q.subscale === sub.key && q.form === forms[0] && q.ageGroup === ageGroups[0]);
+    const calcMax = subQs.reduce((acc, q) => acc + Math.max(...q.options.map((o: any) => o.value)), 0);
+    const maxScore = Math.max(
+      1,
+      Math.min(1000, sub.maxScore >= 1 && sub.maxScore <= 1000 ? sub.maxScore : calcMax || 10),
+    );
+    let levels = (sub.levels || [])
+      .filter((l: any) => l && Number.isFinite(Number(l.max)))
+      .map((l: any, idx: number) => {
+        const labelFa = cleanSafeText(l.label_fa || l.label || l.key || `سطح ${idx + 1}`, 80);
+        const labelEn = cleanSafeText(l.label_en || '', 80);
+        return {
+          key: cleanSafeText(l.key || `lvl_${idx + 1}`, 40),
+          label: labelFa,
+          label_fa: labelFa,
+          ...(labelEn ? { label_en: labelEn } : {}),
+          max: Math.max(0, Math.min(1000, Math.round(Number(l.max)))),
+          color: cleanSafeText(l.color || (idx === 0 ? '#2f855a' : idx === 1 ? '#d69e2e' : '#c53030'), 24),
+        };
+      })
+      .sort((a: any, b: any) => a.max - b.max);
+
+    if (!levels.length) {
+      const t1 = Math.max(1, Math.round(maxScore * 0.33));
+      const t2 = Math.max(t1 + 1, Math.round(maxScore * 0.66));
+      levels = [
+        { key: 'low', label: 'سطح پایین / مطلوب', label_fa: 'سطح پایین / مطلوب', label_en: 'Low / Optimal', max: t1, color: '#2f855a' },
+        { key: 'moderate', label: 'سطح متوسط / نیاز به توجه', label_fa: 'سطح متوسط / نیاز به توجه', label_en: 'Moderate / Needs Attention', max: t2, color: '#d69e2e' },
+        { key: 'high', label: 'سطح بالا / نیاز به پیگیری', label_fa: 'سطح بالا / نیاز به پیگیری', label_en: 'High / Needs Follow-up', max: maxScore, color: '#c53030' },
+      ];
+    } else if (levels[levels.length - 1].max < maxScore) {
+      levels[levels.length - 1].max = maxScore;
+    }
+
+    return {
+      ...sub,
+      maxScore,
+      levels,
+    };
+  });
+
+  const validCats = new Set(['clinical', 'academic', 'child', 'personality', 'family']);
+  const category = validCats.has(clean.category) ? clean.category : 'clinical';
+  const durationMin = Math.max(2, Math.min(90, Math.round(Number(clean.durationMin) || Math.ceil(questions.length * 0.35))));
+
+  const recommendations = Array.isArray(clean.recommendations)
+    ? clean.recommendations
+        .filter((r: any) => r && subMap.has(String(r.subscale || '').toLowerCase()))
+        .map((r: any) => {
+          const itemsFa = Array.isArray(r.items_fa || r.items)
+            ? (r.items_fa || r.items).map((x: any) => cleanSafeText(x, 400)).filter(Boolean)
+            : [];
+          const itemsEn = Array.isArray(r.items_en)
+            ? r.items_en.map((x: any) => cleanSafeText(x, 400)).filter(Boolean)
+            : [];
+          return {
+            subscale: String(r.subscale).toLowerCase(),
+            op: r.op === '<=' ? '<=' : '>=',
+            threshold: Number.isFinite(Number(r.threshold)) ? Math.round(Number(r.threshold)) : 1,
+            color: cleanSafeText(r.color || '#c53030', 24),
+            items: itemsFa.length ? itemsFa : itemsEn,
+            items_fa: itemsFa.length ? itemsFa : itemsEn,
+            ...(itemsEn.length ? { items_en: itemsEn } : {}),
+          };
+        })
+        .filter((r: any) => r.items.length > 0)
+    : [];
+
+  const defaultRecommendations = Array.isArray(clean.defaultRecommendations)
+    ? clean.defaultRecommendations.map((x: any) => cleanSafeText(x, 400)).filter(Boolean)
+    : ['نتایج کلی در محدوده مطلوب است. در صورت نیاز می‌توانید جلسه مشاوره تخصصی رزرو کنید.'];
+
+  const defaultRecommendationsEn = Array.isArray(clean.defaultRecommendations_en)
+    ? clean.defaultRecommendations_en.map((x: any) => cleanSafeText(x, 400)).filter(Boolean)
+    : ['Overall results are within the expected range. You may book a specialist session for deeper interpretation.'];
+
+  const schemaJson = {
+    category,
+    ageLabel_fa: cleanSafeText(clean.ageLabel_fa || 'عمومی', 80),
+    ageLabel_en: cleanSafeText(clean.ageLabel_en || 'General', 80),
+    durationMin,
+    icon: 'bi-clipboard2-pulse',
+    accent: '#1B5E8A',
+    forms,
+    ageGroups,
+    subscales,
+    questions,
+    recommendations,
+    defaultRecommendations,
+    defaultRecommendations_en: defaultRecommendationsEn,
+  };
+
+  return {
+    title_fa: cleanSafeText(clean.title_fa || baseName, 200),
+    title_en: cleanSafeText(clean.title_en || '', 200),
+    description_fa: cleanSafeText(clean.description_fa || '', 2000),
+    description_en: cleanSafeText(clean.description_en || '', 2000),
+    instructions_fa: cleanSafeText(clean.instructions_fa || '', 3000),
+    instructions_en: cleanSafeText(clean.instructions_en || '', 3000),
+    schema_json: schemaJson,
+  };
+}
+
 @Controller('api/v1/manager/assessments') @UseGuards(ManagerGuard) export class AssessmentAdminController{
  constructor(@Inject(DataSource) private db:DataSource){}
 
@@ -38,6 +450,43 @@ export class AssessmentEnhancements1795046400052 implements MigrationInterface {
   const rows=await this.db.query('UPDATE psych_tests SET schema_json=$2::jsonb,updated_at=now() WHERE id=$1 RETURNING id,slug',[id,JSON.stringify(schema)]);
   if(!rows.length)throw new NotFoundException();
   return {ok:true,id:rows[0].id,slug:rows[0].slug,questionCount:(schema.questions||[]).length};
+ }
+
+ @Post('tests/parse-html') async parseHtml(@Body() body:any){
+  const html=typeof body?.html==='string'?body.html:'';
+  const filename=typeof body?.filename==='string'?body.filename:'assessment.html';
+  if(!html.trim()||html.length<80)throw new BadRequestException('فایل HTML معتبر نیست یا خالی است.');
+  if(html.length>2_000_000)throw new BadRequestException('حداکثر حجم مجاز فایل HTML برابر ۲ مگابایت است.');
+  const cleaned=stripHtmlNoiseForAi(html);
+  let extracted:any;
+  try{
+   extracted=await callAiHtmlExtractor(cleaned,filename);
+  }catch(err:any){
+   throw new BadRequestException(`استخراج هوشمند فایل HTML انجام نشد: ${String(err?.message||err).slice(0,180)}`);
+  }
+  const built=buildValidatedBilingualPayload(extracted,filename);
+  const meta=await autoFillObjectPairs(built,[['title_fa','title_en',200],['description_fa','description_en',2000],['instructions_fa','instructions_en',3000]],false);
+  const translatedSchema=await autoTranslateSchemaBilingual(built.schema_json);
+  const schema=validateAssessmentSchema(translatedSchema);
+  const slug=slugifyFromText(meta.title_en||meta.title_fa,'test');
+  return {
+   ok:true,
+   slug,
+   title_fa:meta.title_fa,
+   title_en:meta.title_en,
+   description_fa:meta.description_fa||'',
+   description_en:meta.description_en||'',
+   instructions_fa:meta.instructions_fa||'',
+   instructions_en:meta.instructions_en||'',
+   version_label:'1.0',
+   schema_json:schema,
+   stats:{
+    questions:(schema.questions||[]).length,
+    subscales:(schema.subscales||[]).length,
+    forms:(schema.forms||[]).length,
+    bilingual:true,
+   },
+  };
  }
 
  @Post('tests/import') async importJson(@Body() rawBody:any,@Req() req:any){

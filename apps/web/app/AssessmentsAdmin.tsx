@@ -97,7 +97,14 @@ export default function AssessmentsAdmin({
   const [to, setTo] = useState('');
   const [selected, setSelected] = useState<any>(null);
   const [downloading, setDownloading] = useState('');
+  const [impTitleFa, setImpTitleFa] = useState('');
   const [impTitleEn, setImpTitleEn] = useState('');
+  const [impDescFa, setImpDescFa] = useState('');
+  const [impDescEn, setImpDescEn] = useState('');
+  const [impInstFa, setImpInstFa] = useState('');
+  const [impInstEn, setImpInstEn] = useState('');
+  const [htmlBusy, setHtmlBusy] = useState(false);
+  const [htmlInfo, setHtmlInfo] = useState('');
   const [impSlug, setImpSlug] = useState('');
   const [impSlugManual, setImpSlugManual] = useState(false);
 
@@ -232,6 +239,43 @@ export default function AssessmentsAdmin({
     });
   }
 
+  async function parseHtmlFile(file: File) {
+    setErr('');
+    setNotice('');
+    setHtmlInfo('');
+    if (file.size > 1_800_000) {
+      setErr(t('حداکثر حجم فایل HTML برای استخراج هوشمند ۱.۸ مگابایت است.', 'HTML file limit is 1.8 MB.'));
+      return;
+    }
+    setHtmlBusy(true);
+    try {
+      const html = await file.text();
+      const res = await request(api + '/tests/parse-html', {
+        method: 'POST',
+        body: JSON.stringify({ html, filename: file.name }),
+      });
+      setImpTitleFa(res.title_fa || '');
+      setImpTitleEn(res.title_en || '');
+      setImpSlug(res.slug || toSlug(res.title_en || ''));
+      setImpSlugManual(false);
+      setImpDescFa(res.description_fa || '');
+      setImpDescEn(res.description_en || '');
+      setImpInstFa(res.instructions_fa || '');
+      setImpInstEn(res.instructions_en || '');
+      setRaw(JSON.stringify(res.schema_json, null, 2));
+      setHtmlInfo(
+        t(
+          `فایل HTML با موفقیت استخراج و دوزبانه (فارسی + انگلیسی) شد: ${res.stats?.questions || 0} سؤال در ${res.stats?.subscales || 0} خرده‌مقیاس. پس از بررسی عنوان و وضعیت (پیش‌نویس/منتشرشده)، دکمه «اعتبارسنجی و ذخیره آزمون» را بزنید تا گزارش فردی و گروهی (PDF و Excel) برای آن فعال شود.`,
+          `HTML extracted & translated (FA + EN): ${res.stats?.questions || 0} questions across ${res.stats?.subscales || 0} subscales. Review fields and click "Validate and save" to enable individual & group PDF/Excel reporting.`,
+        ),
+      );
+    } catch (x: any) {
+      setErr(x?.message || t('استخراج فایل HTML ناموفق بود.', 'HTML extraction failed.'));
+    } finally {
+      setHtmlBusy(false);
+    }
+  }
+
   async function importJson(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setErr('');
@@ -248,13 +292,13 @@ export default function AssessmentsAdmin({
         method: 'POST',
         body: JSON.stringify({
           slug: impSlug.trim() || toSlug(impTitleEn),
-          title_fa: String(fd.get('title_fa')),
+          title_fa: impTitleFa.trim() || String(fd.get('title_fa')),
           title_en: impTitleEn.trim(),
-          description_fa: String(fd.get('description_fa')),
-          description_en: String(fd.get('description_en')),
+          description_fa: impDescFa || String(fd.get('description_fa') || ''),
+          description_en: impDescEn || String(fd.get('description_en') || ''),
           version_label: String(fd.get('version_label') || '1.0'),
-          instructions_fa: String(fd.get('instructions_fa') || ''),
-          instructions_en: String(fd.get('instructions_en') || ''),
+          instructions_fa: impInstFa || String(fd.get('instructions_fa') || ''),
+          instructions_en: impInstEn || String(fd.get('instructions_en') || ''),
           is_paid: fd.get('is_paid') === 'on',
           price_irr: Number(fd.get('price_irr') || 0),
           course_slug: String(fd.get('course_slug') || '') || null,
@@ -265,7 +309,13 @@ export default function AssessmentsAdmin({
       await loadTests();
       e.currentTarget.reset();
       setRaw('');
+      setImpTitleFa('');
       setImpTitleEn('');
+      setImpDescFa('');
+      setImpDescEn('');
+      setImpInstFa('');
+      setImpInstEn('');
+      setHtmlInfo('');
       setImpSlug('');
       setImpSlugManual(false);
       setNotice(t('آزمون ذخیره شد.', 'Assessment saved.'));
@@ -603,12 +653,45 @@ export default function AssessmentsAdmin({
           ))}
 
           <details className="desk-item">
-            <summary>{t('+ افزودن آزمون جدید از فایل استاندارد JSON', '+ Import new assessment from JSON file')}</summary>
+            <summary>{t('+ افزودن آزمون جدید (فایل HTML یا JSON استاندارد)', '+ Import new assessment (HTML or standard JSON)')}</summary>
+            <div style={{ margin: '12px 0 18px', padding: '14px 16px', borderRadius: 12, border: '1px solid #b9d7cc', background: '#f2faf7' }}>
+              <strong style={{ display: 'block', marginBottom: 6, color: '#173f36' }}>
+                {t('بارگذاری مستقیم فایل HTML آزمون (تبدیل هوشمند و دوزبانه‌سازی خودکار فارسی و انگلیسی)', 'Direct HTML Assessment Upload (Smart Bilingual FA + EN Conversion)')}
+              </strong>
+              <p style={{ margin: '0 0 10px', fontSize: 13, lineHeight: 1.75, color: '#39554e' }}>
+                {t(
+                  'اگر آزمون را با فرمت HTML ساخته‌اید، فایل .html را اینجا انتخاب کنید. سامانه به‌صورت خودکار سؤالات، گزینه‌ها، خرده‌مقیاس‌ها و کلید نمره‌دهی را استخراج و به هر دو زبان فارسی و انگلیسی تبدیل می‌کند تا خروجی فردی (PDF/ایمیل) و گروهی (PDF و Excel مدارس) روی آن فعال شود.',
+                  'Upload a standalone .html test file. The system extracts questions, options, subscales, and scoring logic into both Persian and English so individual PDF and group PDF/Excel exports work automatically.',
+                )}
+              </p>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <input
+                  type="file"
+                  accept=".html,.htm,text/html"
+                  disabled={htmlBusy || busy}
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = '';
+                    if (f) await parseHtmlFile(f);
+                  }}
+                />
+                {htmlBusy && (
+                  <span style={{ fontSize: 13, fontWeight: 600, color: '#1b5e8a' }}>
+                    {t('در حال تحلیل فایل HTML و ترجمه فارسی/انگلیسی… لطفاً چند لحظه صبر کنید.', 'Extracting HTML & translating FA/EN… please wait.')}
+                  </span>
+                )}
+              </label>
+              {htmlInfo && (
+                <p role="status" style={{ margin: '10px 0 0', padding: '10px 12px', borderRadius: 8, background: '#e6f6ee', color: '#155738', fontSize: 13, lineHeight: 1.7 }}>
+                  {htmlInfo}
+                </p>
+              )}
+            </div>
             <form onSubmit={importJson}>
               <div className="mgr-grid-2">
                 <label>
                   {t('عنوان فارسی', 'Persian title')}
-                  <input name="title_fa" required maxLength={200} />
+                  <input name="title_fa" required maxLength={200} value={impTitleFa} onChange={(e) => setImpTitleFa(e.target.value)} />
                 </label>
                 <label>
                   {t('عنوان انگلیسی', 'English title')}
@@ -655,19 +738,19 @@ export default function AssessmentsAdmin({
                 </label>
                 <label>
                   {t('توضیح فارسی', 'Persian description')}
-                  <textarea name="description_fa" maxLength={2000} />
+                  <textarea name="description_fa" maxLength={2000} value={impDescFa} onChange={(e) => setImpDescFa(e.target.value)} />
                 </label>
                 <label>
                   {t('توضیح انگلیسی', 'English description')}
-                  <textarea name="description_en" dir="ltr" maxLength={2000} />
+                  <textarea name="description_en" dir="ltr" maxLength={2000} value={impDescEn} onChange={(e) => setImpDescEn(e.target.value)} />
                 </label>
                 <label>
                   {t('دستورالعمل اجرا (فارسی)', 'Execution instructions (FA)')}
-                  <textarea name="instructions_fa" rows={2} maxLength={3000} />
+                  <textarea name="instructions_fa" rows={2} maxLength={3000} value={impInstFa} onChange={(e) => setImpInstFa(e.target.value)} />
                 </label>
                 <label>
                   {t('دستورالعمل اجرا (انگلیسی)', 'Execution instructions (EN)')}
-                  <textarea name="instructions_en" dir="ltr" rows={2} maxLength={3000} />
+                  <textarea name="instructions_en" dir="ltr" rows={2} maxLength={3000} value={impInstEn} onChange={(e) => setImpInstEn(e.target.value)} />
                 </label>
                 <label className="mgr-check-row">
                   <input type="checkbox" name="is_paid" />
