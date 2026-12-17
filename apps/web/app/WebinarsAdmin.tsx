@@ -317,16 +317,37 @@ export default function WebinarsAdmin({
                   <td>
                     <div className="actions">
                       <button type="button" className="solid" disabled={busy} onClick={() => void launchHostRoom(w.id)}>
-                        {t('ورود مدرس (شروع)', 'Enter as Host')}
+                        {t('ورود برگزارکننده (شروع و ضبط)', 'Enter as Host (Record)')}
                       </button>
                     <button
                       type="button"
                       className="outline"
                       disabled={busy}
                       onClick={() => void toggleGuest(w)}
-                      title={t('تغییر وضعیت ورود میهمان', 'Toggle guest entry')}
+                      title={t('با فعال کردن این گزینه، کاربران بدون ثبت‌نام فقط با نوشتن نام وارد وبینار می‌شوند', 'Toggle direct guest entry without registration')}
+                      style={
+                        w.allow_guest
+                          ? { background: '#e5f7ed', borderColor: '#1e824c', color: '#145a34', fontWeight: 700 }
+                          : { background: '#fff8ec', borderColor: '#d9a441', color: '#7a5209', fontWeight: 600 }
+                      }
                     >
-                      {w.allow_guest ? t('میهمان: فعال', 'Guest: ON') : t('میهمان: غیرفعال', 'Guest: OFF')}
+                      {w.allow_guest
+                        ? t('ورود میهمان: فعال ✓', 'Guest Entry: ON ✓')
+                        : t('فعال‌سازی ورود میهمان', 'Enable Guest Entry')}
+                    </button>
+                    <button
+                      type="button"
+                      className="outline"
+                      disabled={busy}
+                      onClick={() => {
+                        const url = `${window.location.origin}/webinars/?slug=${encodeURIComponent(w.slug)}`;
+                        void navigator.clipboard?.writeText(url);
+                        window.alert(t(`لینک مستقیم وبینار کپی شد:
+${url}`, `Webinar link copied:
+${url}`));
+                      }}
+                    >
+                      {t('کپی لینک وبینار', 'Copy Link')}
                     </button>
                       <button type="button" className="outline" disabled={busy} onClick={() => void run(() => loadDetails(w.id))}>
                         {t('مدیریت و فایل‌ها', 'Manage & Files')}

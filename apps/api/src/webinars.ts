@@ -115,13 +115,65 @@ function signWebinarRoomUrl(
   const secret = (process.env.JITSI_JWT_SECRET || '').trim();
   const appId = (process.env.JITSI_APP_ID || '').trim();
   const isMod = role === 'host';
+
+  const hostToolbar = [
+    'microphone',
+    'camera',
+    'desktop',
+    'chat',
+    'raisehand',
+    'participants-pane',
+    'tileview',
+    'fullscreen',
+    'recording',
+    'mute-everyone',
+    'mute-video-everyone',
+    'security',
+    'settings',
+    'hangup',
+  ];
+  const participantToolbar = [
+    'microphone',
+    'camera',
+    'chat',
+    'raisehand',
+    'tileview',
+    'fullscreen',
+    'settings',
+    'hangup',
+  ];
+
   const hashParts = [
     `userInfo.displayName=${encodeURIComponent(JSON.stringify(displayName || (isMod ? 'Host' : 'Participant')))}`,
     'config.prejoinPageEnabled=true',
+    'config.disableInviteFunctions=true',
+    'config.hideAddRoomButton=true',
+    `config.toolbarButtons=${encodeURIComponent(JSON.stringify(isMod ? hostToolbar : participantToolbar))}`,
   ];
-  if (!isMod && muteOnEntry) {
-    hashParts.push('config.startWithAudioMuted=true', 'config.startWithVideoMuted=true');
+
+  if (isMod) {
+    hashParts.push(
+      'config.localRecording.disable=false',
+      'config.localRecording.notifyAllParticipants=true',
+      'config.localRecording.disableSelfRecording=false',
+    );
+  } else {
+    hashParts.push(
+      'config.localRecording.disable=true',
+      'config.localRecording.disableSelfRecording=true',
+      'config.disableRemoteMute=true',
+      'config.disableProfile=true',
+      'config.remoteVideoMenu.disableKick=true',
+      'config.remoteVideoMenu.disableGrantModerator=true',
+      'config.participantsPane.hideModeratorSettingsTab=true',
+      'config.participantsPane.hideMoreActionsButton=true',
+      'config.participantsPane.hideMuteAllButton=true',
+    );
+    if (muteOnEntry) {
+      hashParts.push('config.startWithAudioMuted=true', 'config.startWithVideoMuted=true');
+    }
   }
+
   const hash = `#${hashParts.join('&')}`;
   if (!secret || !appId) {
     return { url: `${base}/${room}${hash}`, authenticated_room: false };
@@ -146,6 +198,7 @@ function signWebinarRoomUrl(
       features: {
         recording: isMod,
         livestreaming: false,
+        'screen-sharing': isMod,
       },
     },
   };

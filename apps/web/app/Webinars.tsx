@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import SiteHeader from './SiteHeader';
 import Foot from './Foot';
+import './webinars.css';
 
 type WebinarItem = {
   id: string;
