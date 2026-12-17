@@ -40,8 +40,8 @@ async function main(){
   app.use('/api/v1/reception/sessions/finance/statement',json({limit:'24kb'}));
   app.use('/api/v1/journal/submissions',json({limit:'64kb'}));
   app.use('/api/v1/manager/cms',json({limit:'256kb'}));
-  app.use('/api/v1/manager/assessments/tests/import',json({limit:'2mb'}));
- app.use('/api/v1/manager/assessments/tests/parse-html',json({limit:'2mb'}));
+  app.use('/api/v1/manager/assessments/tests/import',json({limit:'4mb'}));
+ app.use('/api/v1/manager/assessments/tests/parse-html',json({limit:'4mb'}));
   app.use('/api/v1/assessments',json({limit:'64kb'}));
   app.use('/api/v1/clinical/records',json({limit:'64kb'}));
   app.use('/api/v1/staff/academy',json({limit:'64kb'}));

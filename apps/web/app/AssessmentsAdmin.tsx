@@ -105,6 +105,8 @@ export default function AssessmentsAdmin({
   const [impInstEn, setImpInstEn] = useState('');
   const [htmlBusy, setHtmlBusy] = useState(false);
   const [htmlInfo, setHtmlInfo] = useState('');
+  const [htmlErr, setHtmlErr] = useState('');
+  const [htmlFileName, setHtmlFileName] = useState('');
   const [impSlug, setImpSlug] = useState('');
   const [impSlugManual, setImpSlugManual] = useState(false);
 
@@ -243,8 +245,12 @@ export default function AssessmentsAdmin({
     setErr('');
     setNotice('');
     setHtmlInfo('');
-    if (file.size > 1_800_000) {
-      setErr(t('حداکثر حجم فایل HTML برای استخراج هوشمند ۱.۸ مگابایت است.', 'HTML file limit is 1.8 MB.'));
+    setHtmlErr('');
+    setHtmlFileName(file.name);
+    if (file.size > 3_600_000) {
+      const msg = t('حداکثر حجم فایل HTML برای استخراج هوشمند ۳.۶ مگابایت است.', 'HTML file limit is 3.6 MB.');
+      setHtmlErr(msg);
+      setErr(msg);
       return;
     }
     setHtmlBusy(true);
@@ -270,7 +276,9 @@ export default function AssessmentsAdmin({
         ),
       );
     } catch (x: any) {
-      setErr(x?.message || t('استخراج فایل HTML ناموفق بود.', 'HTML extraction failed.'));
+      const msg = x?.message || t('استخراج فایل HTML ناموفق بود.', 'HTML extraction failed.');
+      setHtmlErr(msg);
+      setErr(msg);
     } finally {
       setHtmlBusy(false);
     }
@@ -316,6 +324,8 @@ export default function AssessmentsAdmin({
       setImpInstFa('');
       setImpInstEn('');
       setHtmlInfo('');
+      setHtmlErr('');
+      setHtmlFileName('');
       setImpSlug('');
       setImpSlugManual(false);
       setNotice(t('آزمون ذخیره شد.', 'Assessment saved.'));
@@ -681,6 +691,16 @@ export default function AssessmentsAdmin({
                   </span>
                 )}
               </label>
+              {htmlFileName && (
+                <p style={{ margin: '8px 0 0', fontSize: 12.5, color: '#173f36', fontWeight: 600 }}>
+                  {t('فایل انتخاب‌شده:', 'Selected file:')} <span dir="ltr">{htmlFileName}</span>
+                </p>
+              )}
+              {htmlErr && (
+                <p role="alert" style={{ margin: '10px 0 0', padding: '10px 12px', borderRadius: 8, background: '#fdeeee', border: '1px solid #f2b4b4', color: '#8f1f1f', fontSize: 13, lineHeight: 1.7 }}>
+                  {htmlErr}
+                </p>
+              )}
               {htmlInfo && (
                 <p role="status" style={{ margin: '10px 0 0', padding: '10px 12px', borderRadius: 8, background: '#e6f6ee', color: '#155738', fontSize: 13, lineHeight: 1.7 }}>
                   {htmlInfo}

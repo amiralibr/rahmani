@@ -1,4 +1,4 @@
-import {BadRequestException,ConflictException,Body,Controller,Get,Header,Inject,Injectable,NotFoundException,Param,ParseUUIDPipe,Delete,Patch,Query,Req,UseGuards,CanActivate,ExecutionContext,ForbiddenException} from '@nestjs/common';
+import {BadRequestException,ConflictException,Body,Controller,Get,Header,Inject,Injectable,NotFoundException,Param,ParseUUIDPipe,Delete,Patch,Query,Req,UseGuards,CanActivate,ExecutionContext,ForbiddenException, UnauthorizedException} from '@nestjs/common';
 import {DataSource} from 'typeorm';
 import {assertAuditable} from './audit-log';
 import {digest} from './staff';
@@ -12,9 +12,10 @@ import {digest} from './staff';
 @Injectable() export class ManagerGuard implements CanActivate{
  constructor(@Inject(DataSource) private db:DataSource){}
  async canActivate(ctx:ExecutionContext){const req=ctx.switchToHttp().getRequest();const header=req.headers.authorization;
-  if(typeof header!=='string'||!/^Bearer [a-f0-9]{64}$/.test(header))throw new ForbiddenException();
+  if(typeof header!=='string'||!/^Bearer [a-f0-9]{64}$/.test(header))throw new UnauthorizedException('نشست شما منقضی شده است؛ لطفاً دوباره وارد پنل شوید.');
   const [staff]=await this.db.query('SELECT a.id,a.role FROM staff_accounts a JOIN staff_sessions s ON s.staff_id=a.id WHERE a.active AND s.expires_at>now() AND s.token_hash=$1',[digest(header.slice(7))]);
-  if(!staff||!['manager','super_admin'].includes(staff.role))throw new ForbiddenException();req.staff=staff;return true;}
+  if(!staff)throw new UnauthorizedException('نشست شما منقضی شده است؛ لطفاً دوباره وارد پنل شوید.');
+  if(!['manager','super_admin'].includes(staff.role))throw new ForbiddenException();req.staff=staff;return true;}
 }
 // Read-only professional workspace. Contains schedule and aggregate earnings only; no clinical data.
 @Controller('api/v1/specialist') @UseGuards(SpecialistGuard) export class SpecialistController{constructor(@Inject(DataSource) private db:DataSource){}
