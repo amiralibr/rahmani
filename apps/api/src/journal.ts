@@ -1,5 +1,6 @@
 import {fireEmail,ADMIN_EMAIL,PUB_ORIGIN} from './notifications';
-import {BadRequestException,ConflictException,Body,Controller,Get,Header,Inject,NotFoundException,Param,Patch,Post,Query,Req,UseGuards} from '@nestjs/common';
+import {BadRequestException,ConflictException,Body,Controller,Delete,Get,Header,Inject,NotFoundException,Param,ParseUUIDPipe,Patch,Post,Query,Req,UseGuards} from '@nestjs/common';
+import {assertAuditable} from './audit-log';
 import {IsIn,IsEmail,Length,Matches} from 'class-validator';
 import {randomUUID} from 'node:crypto';
 import {DataSource,MigrationInterface,QueryRunner} from 'typeorm';
@@ -50,5 +51,40 @@ class Decision { @IsIn(['accepted','rejected']) status!:'accepted'|'rejected' }
    ctaLabel:en?'Open Journal':'مشاهده مجله'
   });
   return {ok:true};
+ }
+
+ @Patch('submissions/:id/edit') @UseGuards(ManagerGuard) @Header('Cache-Control','no-store') async edit(@Param('id',ParseUUIDPipe) id:string,@Body() b:any,@Req() req:{staff:{id:string}}){
+  await assertAuditable(this.db,'journal.submission.edit');
+  if(!b||typeof b!=='object'||Array.isArray(b))throw new BadRequestException('Invalid payload');
+  const clean=(v:any,min:number,max:number,label:string)=>{
+   if(typeof v!=='string')throw new BadRequestException(`${label} must be text`);
+   const s=v.trim();
+   if(s.length<min||s.length>max)throw new BadRequestException(`${label} length must be ${min}-${max}`);
+   if(/<\s*\/?\s*[a-z!][^>]*>|javascript\s*:/i.test(s))throw new BadRequestException(`${label} contains forbidden markup`);
+   return s;
+  };
+  const sets:string[]=[]; const vals:any[]=[id];
+  const push=(col:string,val:any)=>{vals.push(val);sets.push(`${col}=$${vals.length}`);};
+  if(b.title!==undefined)push('title',clean(b.title,3,200,'title'));
+  if(b.author!==undefined)push('author',clean(b.author,2,80,'author'));
+  if(b.abstract!==undefined)push('abstract',clean(b.abstract,10,500,'abstract'));
+  if(b.body!==undefined)push('body',clean(b.body,100,20000,'body'));
+  if(b.locale!==undefined){if(!['fa','en'].includes(b.locale))throw new BadRequestException('Invalid locale');push('locale',b.locale);}
+  if(b.status!==undefined){
+   if(!['pending','accepted','rejected'].includes(b.status))throw new BadRequestException('Invalid status');
+   push('status',b.status);
+   push('decided_by',req.staff.id);
+   sets.push(`decided_at=${b.status==='pending'?'NULL':'now()'}`);
+  }
+  if(!sets.length)throw new BadRequestException('No fields to update');
+  const rows=await this.db.query(`UPDATE journal_submissions SET ${sets.join(',')} WHERE id=$1 RETURNING id,title,author,email,abstract,body,locale,status,submitted_at,decided_at`,vals);
+  if(!rows.length)throw new NotFoundException();
+  return rows[0];
+ }
+ @Delete('submissions/:id') @UseGuards(ManagerGuard) @Header('Cache-Control','no-store') async remove(@Param('id',ParseUUIDPipe) id:string){
+  await assertAuditable(this.db,'journal.submission.delete');
+  const rows=await this.db.query('DELETE FROM journal_submissions WHERE id=$1 RETURNING id',[id]);
+  if(!rows.length)throw new NotFoundException();
+  return {deleted:true,id:rows[0].id};
  }
 }

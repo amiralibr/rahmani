@@ -94,12 +94,13 @@ function CmsManager({en,busy,run,request}:{en:boolean;busy:boolean;run:(f:()=>Pr
    <p><bdi>{r.slug}</bdi> · {statusLabel(r.status)} · {t('ترتیب: ','Order: ')}{r.sort_order}</p>
    <div className="actions">
     <button type="button" className="outline" disabled={busy} onClick={()=>void run(async()=>{await request('/api/v1/manager/cms/'+r.id,{method:'PATCH',body:JSON.stringify({status:r.status==='published'?'draft':'published'})});await load()})}>{r.status==='published'?t('به پیش‌نویس','Make draft'):t('انتشار','Publish')}</button>
-    <button type="button" className="outline" onClick={()=>setEntry({...r,metadata_json:JSON.stringify(r.metadata_json,null,2)})}>{t('ویرایش','Edit')}</button>
-    <button type="button" className="outline" disabled={busy||r.status==='archived'} onClick={()=>{if(confirm(t('بایگانی شود؟','Archive this entry?')))void run(async()=>{await request('/api/v1/manager/cms/'+r.id,{method:'DELETE'});await load()})}}>{t('بایگانی','Archive')}</button>
+    <button type="button" className="outline" onClick={()=>{setEntry({...r,metadata_json:JSON.stringify(r.metadata_json,null,2)});setTimeout(()=>document.getElementById('cms-editor-form')?.scrollIntoView({behavior:'smooth',block:'start'}),60)}}>{t('ویرایش','Edit')}</button>
+    <button type="button" className="outline" disabled={busy||r.status==='archived'} onClick={()=>{if(confirm(t('بایگانی شود؟ (قابل بازگردانی است)','Archive this entry? (Reversible)')))void run(async()=>{await request('/api/v1/manager/cms/'+r.id,{method:'DELETE'});await load()})}}>{t('بایگانی','Archive')}</button>
+    <button type="button" className="outline" style={{borderColor:'#b91c1c',color:'#b91c1c'}} disabled={busy} onClick={()=>{if(confirm(t('این محتوا برای همیشه حذف شود؟ این عمل قابل بازگشت نیست.','Permanently delete this entry? This cannot be undone.')))void run(async()=>{await request('/api/v1/manager/cms/'+r.id+'?hard=1',{method:'DELETE'});if(entry?.id===r.id)setEntry(null);await load()})}}>{t('حذف دائم','Delete permanently')}</button>
    </div>
   </article>)}
 
-  {entry&&<form onSubmit={save} className="desk-item">
+  {entry&&<form id="cms-editor-form" onSubmit={save} className="desk-item">
    <h3>{entry.id?t('ویرایش محتوا','Edit content'):t('ثبت محتوای تازه','Create new content')}</h3>
    <div className="actions">
     <button type="button" className="outline" onClick={()=>{const auto=slugifyEn(entry.title_en||'');if(auto)setEntry({...entry,slug:auto})}}>{t('تولید خودکار شناسه از عنوان انگلیسی','Auto-generate slug from English title')}</button>
@@ -292,14 +293,107 @@ function ClientDirectoryManager({en,busy,run,request}:{en:boolean;busy:boolean;r
 
 type MgrTab='overview'|'operations'|'clients'|'cms'|'academy'|'webinars'|'assessments'|'finance'|'guide'|'all';
 
+function JournalManager({en,busy,run,request}:{en:boolean;busy:boolean;run:(f:()=>Promise<void>)=>Promise<void>;request:(path:string,opts?:RequestInit)=>Promise<any>}){
+ const t=(a:string,b:string)=>en?b:a;
+ const [jStatus,setJStatus]=useState<'pending'|'accepted'|'rejected'>('pending');
+ const [subs,setSubs]=useState<Sub[]>([]);
+ const [read,setRead]=useState<Record<string,string>>({});
+ const [editing,setEditing]=useState<any>(null);
+ const [err,setErr]=useState('');
+ const [loading,setLoading]=useState(false);
+
+ async function loadSubs(st:'pending'|'accepted'|'rejected'=jStatus){
+  setLoading(true);setErr('');
+  try{const j=await request('/api/v1/journal/submissions?status='+st);setSubs(j.items||[]);}
+  catch(e:any){setErr(e?.message||t('بارگذاری فهرست ناموفق بود.','Failed to load submissions.'))}
+  finally{setLoading(false)}
+ }
+ async function openBody(id:string){
+  if(read[id])return;
+  const v=await request('/api/v1/journal/submissions/'+id);
+  setRead(r=>({...r,[id]:v.body}));
+ }
+ async function startEdit(id:string){
+  setErr('');
+  const v=await request('/api/v1/journal/submissions/'+id);
+  setEditing({id:v.id,title:v.title,author:v.author,abstract:v.abstract,body:v.body,status:v.status});
+  setTimeout(()=>document.getElementById('journal-editor-form')?.scrollIntoView({behavior:'smooth',block:'start'}),60);
+ }
+ async function saveEdit(e:{preventDefault:()=>void}){
+  e.preventDefault();if(!editing)return;setErr('');
+  await run(async()=>{
+   try{
+    await request('/api/v1/journal/submissions/'+editing.id+'/edit',{
+     method:'PATCH',
+     body:JSON.stringify({title:editing.title,author:editing.author,abstract:editing.abstract,body:editing.body,status:editing.status}),
+    });
+    setRead(r=>{const n={...r};delete n[editing.id];return n});
+    setEditing(null);
+    await loadSubs(jStatus);
+   }catch(x:any){setErr(x?.message||t('ذخیره ویرایش ناموفق بود.','Failed to save edits.'))}
+  });
+ }
+
+ return <details className="desk-item" onToggle={e=>{if(e.currentTarget.open)void run(()=>loadSubs(jStatus))}}>
+  <summary>{t('مدیریت و بازبینی مقالات ارسالی مجله','Journal submissions (review, edit & delete)')}</summary>
+  <p>{t('مقالات در انتظار بررسی، منتشرشده در مجله و ردشده را می‌توانید بخوانید، ویرایش کنید، از انتشار خارج کنید یا برای همیشه حذف کنید.','Review, edit, unpublish, or permanently delete pending, published, and rejected journal submissions.')}</p>
+  <div className="actions">
+   {(['pending','accepted','rejected'] as const).map(st=>(
+    <button key={st} type="button" className={jStatus===st?'solid':'outline'} disabled={loading} onClick={()=>{setJStatus(st);setEditing(null);void run(()=>loadSubs(st))}}>
+     {st==='pending'?t('در انتظار بررسی','Pending'):st==='accepted'?t('منتشرشده در مجله','Published'):t('ردشده','Rejected')}
+    </button>
+   ))}
+   <button type="button" className="outline" disabled={loading} onClick={()=>void run(()=>loadSubs(jStatus))}>{t('بازخوانی','Refresh')}</button>
+  </div>
+  {loading&&<p role="status">{t('در حال بارگذاری…','Loading…')}</p>}
+  {err&&<p role="alert">{err}</p>}
+  {subs.map(s=><article key={s.id} className="desk-item">
+   <strong>{s.title}</strong>
+   <p><bdi>{s.author}</bdi> · <bdi>{s.email}</bdi> · {s.locale==='en'?'EN':'FA'}</p>
+   <p>{s.abstract}</p>
+   {read[s.id]&&<div style={{margin:'8px 0',padding:'10px 12px',background:'#f6f8fa',borderRadius:8}}>{read[s.id].split(/\n+/).map((p,i)=><p key={i}>{p}</p>)}</div>}
+   <div className="actions">
+    <button type="button" className="outline" disabled={busy} onClick={()=>void run(()=>openBody(s.id))}>{read[s.id]?t('متن کامل دیده شد','Full text loaded'):t('خواندن متن کامل','Read full text')}</button>
+    <button type="button" className="outline" disabled={busy} onClick={()=>void run(()=>startEdit(s.id))}>{t('ویرایش','Edit')}</button>
+    {jStatus==='pending'&&<>
+     <button type="button" className="solid" disabled={busy} onClick={()=>{if(window.confirm(t('این مقاله منتشر شود؟','Publish this article?')))void run(async()=>{await request('/api/v1/journal/submissions/'+s.id,{method:'PATCH',body:JSON.stringify({status:'accepted'})});await loadSubs('pending')})}}>{t('پذیرش و انتشار','Accept and publish')}</button>
+     <button type="button" className="outline" disabled={busy} onClick={()=>{if(window.confirm(t('این مقاله رد شود؟','Reject this article?')))void run(async()=>{await request('/api/v1/journal/submissions/'+s.id,{method:'PATCH',body:JSON.stringify({status:'rejected'})});await loadSubs('pending')})}}>{t('رد کردن','Reject')}</button>
+    </>}
+    {jStatus==='accepted'&&<button type="button" className="outline" disabled={busy} onClick={()=>{if(window.confirm(t('این مقاله از صفحهٔ مجله برداشته شود؟','Unpublish this article from the journal?')))void run(async()=>{await request('/api/v1/journal/submissions/'+s.id+'/edit',{method:'PATCH',body:JSON.stringify({status:'pending'})});await loadSubs('accepted')})}}>{t('لغو انتشار','Unpublish')}</button>}
+    {jStatus==='rejected'&&<button type="button" className="solid" disabled={busy} onClick={()=>{if(window.confirm(t('این مقاله منتشر شود؟','Publish this article?')))void run(async()=>{await request('/api/v1/journal/submissions/'+s.id+'/edit',{method:'PATCH',body:JSON.stringify({status:'accepted'})});await loadSubs('rejected')})}}>{t('انتشار مجدد','Publish')}</button>}
+    <button type="button" className="outline" style={{borderColor:'#b91c1c',color:'#b91c1c'}} disabled={busy} onClick={()=>{if(window.confirm(t('این مقاله برای همیشه حذف شود؟ این عمل قابل بازگشت نیست.','Permanently delete this submission? This cannot be undone.')))void run(async()=>{await request('/api/v1/journal/submissions/'+s.id,{method:'DELETE'});if(editing?.id===s.id)setEditing(null);await loadSubs(jStatus)})}}>{t('حذف دائم','Delete permanently')}</button>
+   </div>
+  </article>)}
+  {!loading&&!subs.length&&<p>{t('مقاله‌ای در این بخش نیست.','No submissions in this tab.')}</p>}
+
+  {editing&&<form id="journal-editor-form" onSubmit={saveEdit} className="desk-item">
+   <h3>{t('ویرایش مقاله ارسالی','Edit journal submission')}</h3>
+   <label>{t('عنوان مقاله','Article title')}<input value={editing.title} onChange={e=>setEditing({...editing,title:e.target.value})} required minLength={3} maxLength={200}/></label>
+   <label>{t('نام نویسنده','Author')}<input value={editing.author} onChange={e=>setEditing({...editing,author:e.target.value})} required minLength={2} maxLength={80}/></label>
+   <label>{t('چکیده (۱۰ تا ۵۰۰ کاراکتر)','Abstract (10-500 chars)')}<textarea rows={3} value={editing.abstract} onChange={e=>setEditing({...editing,abstract:e.target.value})} required minLength={10} maxLength={500}/></label>
+   <label>{t('متن کامل مقاله (حداقل ۱۰۰ کاراکتر)','Full article body (min 100 chars)')}<textarea rows={8} value={editing.body} onChange={e=>setEditing({...editing,body:e.target.value})} required minLength={100} maxLength={20000}/></label>
+   <label>{t('وضعیت انتشار','Status')}
+    <select value={editing.status} onChange={e=>setEditing({...editing,status:e.target.value})}>
+     <option value="pending">{t('در انتظار بررسی','Pending')}</option>
+     <option value="accepted">{t('منتشرشده در مجله','Published')}</option>
+     <option value="rejected">{t('ردشده','Rejected')}</option>
+    </select>
+   </label>
+   <div className="actions">
+    <button disabled={busy} className="solid">{t('ذخیره تغییرات','Save changes')}</button>
+    <button type="button" className="outline" onClick={()=>setEditing(null)}>{t('لغو','Cancel')}</button>
+   </div>
+  </form>}
+ </details>;
+}
+
 export default function ManagerDesk({en,role,refundApprover,busy,run,request,operationsSlot}:{en:boolean;role:string;refundApprover:boolean;busy:boolean;run:(f:()=>Promise<void>)=>Promise<void>;request:(path:string,opts?:RequestInit)=>Promise<any>;operationsSlot?:ReactNode}){
  const t=(a:string,b:string)=>en?b:a;
  const [sectionTab,setSectionTab]=useState<MgrTab>('overview');
- const [data,setData]=useState<Overview|null>(null),[staff,setStaff]=useState<Staff[]>([]),[subs,setSubs]=useState<Sub[]>([]),[read,setRead]=useState<Record<string,string>>({});const [settings,setSettings]=useState<Record<string,string>>({});
+ const [data,setData]=useState<Overview|null>(null),[staff,setStaff]=useState<Staff[]>([]);const [settings,setSettings]=useState<Record<string,string>>({});
  const api='/api/v1/manager';
- async function load(){setData(await request(api+'/overview'));setStaff(await request(api+'/staff'));const j=await request('/api/v1/journal/submissions?status=pending');setSubs(j.items);setSettings(await request('/api/v1/site/settings'))}
+ async function load(){setData(await request(api+'/overview'));setStaff(await request(api+'/staff'));setSettings(await request('/api/v1/site/settings'))}
  useEffect(()=>{void run(load)},[]);
- async function openBody(id:string){if(read[id])return;const v=await request('/api/v1/journal/submissions/'+id);setRead(r=>({...r,[id]:v.body}))}
  const roleName=(r:string)=>({reception:t('پذیرش','Reception'),viewer:t('فقط مشاهده','Viewer'),specialist:t('متخصص','Specialist'),manager:t('مدیریت','Manager'),super_admin:t('مدیر ارشد','Super Admin'),senior_supervisor:t('ناظر ارشد','Senior Supervisor')}[r]||r);
  const show=(group:MgrTab)=>sectionTab==='all'||sectionTab===group;
 
@@ -349,7 +443,7 @@ export default function ManagerDesk({en,role,refundApprover,busy,run,request,ope
   <div className="sp-section-stack" hidden={!show('cms')} style={show('cms')?undefined:{display:"none"}}>
    <SocialSyncAdmin en={en} request={request} run={run} busy={busy}/>
    <CmsManager en={en} request={request} run={run} busy={busy}/>
-   <details className="desk-item" onToggle={e=>{if(e.currentTarget.open)void run(load)}}><summary>{t('بازبینی مقالات ارسالی مجله','Journal review queue')}</summary><p>{t('انتشار فقط پس از تأیید شما؛ ایمیل نویسنده عمومی نمی‌شود.','Nothing is published before your decision; author email is never public.')}</p>{subs.map(s=><article key={s.id} className="desk-item"><strong>{s.title}</strong><p><bdi>{s.author}</bdi> · <bdi>{s.email}</bdi></p><p>{s.abstract}</p><button type="button" className="outline" disabled={busy} onClick={()=>void run(async()=>{await openBody(s.id)})}>{read[s.id]?t('متن کامل دیده شد','Full text loaded'):t('خواندن متن کامل','Read full text')}</button>{read[s.id]&&read[s.id].split(/\n+/).map((p,i)=><p key={i}>{p}</p>)}<div className="actions"><button type="button" className="solid" disabled={busy} onClick={()=>{if(window.confirm(t('این مقاله منتشر شود؟','Publish this article?')))void run(async()=>{await request('/api/v1/journal/submissions/'+s.id,{method:'PATCH',body:JSON.stringify({status:'accepted'})});await load()})}}>{t('پذیرش و انتشار','Accept and publish')}</button><button type="button" className="outline" disabled={busy} onClick={()=>{if(window.confirm(t('این مقاله رد شود؟','Reject this article?')))void run(async()=>{await request('/api/v1/journal/submissions/'+s.id,{method:'PATCH',body:JSON.stringify({status:'rejected'})});await load()})}}>{t('رد کردن','Reject')}</button></div></article>)}{!subs.length&&!busy&&<p>{t('متنی در انتظار بررسی نیست.','No pending submissions.')}</p>}</details>
+   <JournalManager en={en} busy={busy} run={run} request={request}/>
   </div>
 
   <div className="sp-section-stack" hidden={!show('academy')} style={show('academy')?undefined:{display:"none"}}>
