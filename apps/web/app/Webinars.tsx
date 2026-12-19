@@ -139,6 +139,25 @@ export default function Webinars({ en = false }: { en?: boolean }) {
         setRegAccessCode(urlCode);
         setEnterCode(urlCode);
       }
+      const urlPaid = sp?.get('paid') || '';
+      const urlRef = sp?.get('ref') || '';
+      if (urlPaid === '1') {
+        setPayBanner({
+          ok: true,
+          text: t(
+            `پرداخت آنلاین شما با موفقیت تأیید شد!${urlRef ? ` (شماره پیگیری بانکی: ${urlRef})` : ''} — شماره موبایل و کد ورود شما در کادر «ورود به اتاق آنلاین» آماده است.`,
+            `Online payment confirmed!${urlRef ? ` (Reference: ${urlRef})` : ''} — Your mobile and join code are ready in the Enter Room box.`,
+          ),
+        });
+      } else if (urlPaid === '0') {
+        setPayBanner({
+          ok: false,
+          text: t(
+            'پرداخت آنلاین تکمیل نشد یا لغو شد. می‌توانید دوباره روی «پرداخت آنلاین با زرین‌پال» بزنید یا با پذیرش (۰۹۰۲۲۷۷۰۶۶۲) هماهنگ کنید.',
+            'Online payment was cancelled or could not be verified. You may retry with Zarinpal or contact reception.',
+          ),
+        });
+      }
       if (urlSlug && list.some((x) => x.slug === urlSlug)) {
         setSelectedSlug(urlSlug);
       } else if (list.length && !selectedSlug) {
@@ -161,6 +180,7 @@ export default function Webinars({ en = false }: { en?: boolean }) {
     setEmbedRoom(false);
     setCert(null);
     setRegMsg(null);
+    setPendingPay(null);
     setEnterErr('');
     try {
       const r = await fetch(`/api/v1/webinars/${encodeURIComponent(slug)}`, { cache: 'no-store' });
@@ -248,24 +268,79 @@ export default function Webinars({ en = false }: { en?: boolean }) {
           JSON.stringify({ phone: reg.phone, code: reg.join_code, name: reg.full_name }),
         );
       }
-      setRegMsg({
-        ok: true,
-        text:
-          reg.payment_status === 'pending'
-            ? t(
-                `ثبت‌نام اولیه انجام شد. کد ورود شما: ${reg.join_code}. پس از تأیید هزینه توسط پذیرش (۰۹۰۲۲۷۷۰۶۶۲)، دکمه ورود به اتاق فعال می‌شود.`,
-                `Pre-registration complete. Your join code: ${reg.join_code}. Room access unlocks after reception confirms payment.`,
-              )
-            : t(
-                `ثبت‌نام شما با موفقیت تأیید شد! کد ورود شما: ${reg.join_code} — اکنون می‌توانید وارد اتاق وبینار شوید و فایل‌ها را دریافت کنید.`,
-                `Registration confirmed! Your join code is ${reg.join_code} — you can now enter the webinar room and download materials.`,
-              ),
-      });
+      if (reg.payment_status === 'pending') {
+        setPendingPay({ phone: reg.phone, code: reg.join_code });
+        setRegMsg({
+          ok: true,
+          text: t(
+            `ثبت‌نام اولیه انجام شد (کد ورود: ${reg.join_code}). در حال انتقال به درگاه پرداخت زرین‌پال…`,
+            `Pre-registration saved (code: ${reg.join_code}). Redirecting to Zarinpal payment gateway…`,
+          ),
+        });
+        try {
+          const redirected = await startWebinarCheckout(detail.webinar.slug, reg.phone, reg.join_code);
+          if (redirected) return;
+        } catch {
+          setRegMsg({
+            ok: true,
+            text: t(
+              `ثبت‌نام اولیه ذخیره شد (کد ورود شما: ${reg.join_code}). برای پرداخت آنلاین روی دکمه «پرداخت آنلاین با زرین‌پال» زیر بزنید یا برای تأیید دستی با پذیرش (۰۹۰۲۲۷۷۰۶۶۲) هماهنگ کنید.`,
+              `Pre-registration saved (join code: ${reg.join_code}). Click "Pay Online with Zarinpal" below or contact reception for manual confirmation.`,
+            ),
+          });
+        }
+      } else {
+        setPendingPay(null);
+        setRegMsg({
+          ok: true,
+          text: t(
+            `ثبت‌نام شما با موفقیت تأیید شد! کد ورود شما: ${reg.join_code} — اکنون می‌توانید وارد اتاق وبینار شوید و فایل‌ها را دریافت کنید.`,
+            `Registration confirmed! Your join code is ${reg.join_code} — you can now enter the webinar room and download materials.`,
+          ),
+        });
+      }
       void loadDetail(detail.webinar.slug);
     } catch (err: any) {
       setRegMsg({ ok: false, text: err?.message || t('خطا در ثبت‌نام', 'Error') });
     } finally {
       setRegBusy(false);
+    }
+  }
+
+  const [payBanner, setPayBanner] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pendingPay, setPendingPay] = useState<{ phone: string; code: string } | null>(null);
+  const [payBusy, setPayBusy] = useState(false);
+
+  async function startWebinarCheckout(slug: string, phone: string, joinCode: string): Promise<boolean> {
+    setPayBusy(true);
+    try {
+      const r = await fetch(`/api/v1/webinars/${encodeURIComponent(slug)}/checkout`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone, join_code: joinCode }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        throw new Error(d.message || t('اتصال به درگاه زرین‌پال ممکن نشد', 'Could not connect to Zarinpal gateway'));
+      }
+      if (d.already_paid) {
+        setPendingPay(null);
+        setRegMsg({
+          ok: true,
+          text: t(
+            `شهریه این ثبت‌نام قبلاً تأیید شده است. کد ورود شما: ${joinCode} — اکنون می‌توانید وارد اتاق وبینار شوید.`,
+            `This registration is already paid. Your join code is ${joinCode} — you can enter the room now.`,
+          ),
+        });
+        return true;
+      }
+      if (d.url) {
+        window.location.href = d.url;
+        return true;
+      }
+      return false;
+    } finally {
+      setPayBusy(false);
     }
   }
 
@@ -533,6 +608,12 @@ export default function Webinars({ en = false }: { en?: boolean }) {
                     )}
                   </article>
 
+                  {payBanner && (
+                    <p className={payBanner.ok ? 'wbn-alert ok' : 'wbn-alert err'} role="status" style={{ marginBottom: 14 }}>
+                      {payBanner.text}
+                    </p>
+                  )}
+
                   {detail.webinar.fee_irr === 0 && effectiveStatus(detail.webinar) !== 'completed' && (
                     <article
                       className="wbn-panel"
@@ -657,14 +738,37 @@ export default function Webinars({ en = false }: { en?: boolean }) {
                             />
                           </label>
                         )}
-                        <button type="submit" className="solid" disabled={regBusy || effectiveStatus(detail.webinar) === 'completed'}>
-                          {regBusy ? t('در حال ثبت…', 'Registering…') : t('ثبت‌نام و دریافت کد ورود', 'Register & get join code')}
+                        <button type="submit" className="solid" disabled={regBusy || payBusy || effectiveStatus(detail.webinar) === 'completed'}>
+                          {regBusy || payBusy
+                            ? t('در حال پردازش…', 'Processing…')
+                            : detail.webinar.fee_irr > 0 && !regAccessCode.trim()
+                              ? t('ثبت‌نام و پرداخت آنلاین (زرین‌پال)', 'Register & Pay Online (Zarinpal)')
+                              : t('ثبت‌نام و دریافت کد ورود', 'Register & get join code')}
                         </button>
                       </form>
                       {regMsg && (
                         <p className={regMsg.ok ? 'wbn-alert ok' : 'wbn-alert err'} role="status">
                           {regMsg.text}
                         </p>
+                      )}
+                      {pendingPay && detail.webinar.fee_irr > 0 && (
+                        <div className="wbn-btn-row" style={{ marginTop: 10 }}>
+                          <button
+                            type="button"
+                            className="solid"
+                            disabled={payBusy}
+                            onClick={() =>
+                              void startWebinarCheckout(detail.webinar.slug, pendingPay.phone, pendingPay.code).catch((err: any) =>
+                                setRegMsg({
+                                  ok: false,
+                                  text: err?.message || t('اتصال به درگاه زرین‌پال برقرار نشد؛ لطفاً دقایقی دیگر تلاش کنید یا با پذیرش هماهنگ کنید.', 'Could not connect to Zarinpal gateway.'),
+                                }),
+                              )
+                            }
+                          >
+                            {payBusy ? t('در حال انتقال به زرین‌پال…', 'Redirecting to Zarinpal…') : t('پرداخت آنلاین با زرین‌پال', 'Pay Online with Zarinpal')}
+                          </button>
+                        </div>
                       )}
                     </article>
 

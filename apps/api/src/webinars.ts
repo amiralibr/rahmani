@@ -28,6 +28,7 @@ import { extname, resolve, sep } from 'node:path';
 import { DataSource, MigrationInterface, QueryRunner } from 'typeorm';
 import { autoFillObjectPairs, slugifyFromText } from './auto-translate';
 import { EnvNotificationProvider } from './notifications';
+import { gateway, paymentEnabled, startPay } from './payments';
 import { ManagerGuard } from './panels';
 
 type UploadedMaterial = {
@@ -327,6 +328,55 @@ export class WebinarsPublicController {
     return { items: rows };
   }
 
+  @Get('payment-return')
+  async paymentReturn(
+    @Query('Authority') authority: string,
+    @Query('Status') status: string,
+    @Res() res: Response,
+  ) {
+    let target = '/webinars/?paid=0';
+    const auth = typeof authority === 'string' ? authority.trim() : '';
+    if (auth && /^A[A-Za-z0-9]{35}$/.test(auth)) {
+      const [row] = await this.db.query(
+        `SELECT r.id, r.payment_status, r.payment_ref, w.slug, w.fee_irr
+         FROM webinar_registrations r
+         JOIN webinars w ON w.id = r.webinar_id
+         WHERE r.payment_authority = $1`,
+        [auth],
+      );
+      if (row) {
+        const slugEnc = encodeURIComponent(row.slug);
+        if (row.payment_status === 'paid') {
+          target = `/webinars/?slug=${slugEnc}&paid=1${row.payment_ref ? `&ref=${encodeURIComponent(row.payment_ref)}` : ''}`;
+        } else if (status === 'OK') {
+          try {
+            const v = await gateway('verify', { amount: Number(row.fee_irr), authority: auth });
+            if (
+              [100, 101].includes(v.code) &&
+              /^\d{1,24}$/.test(String(v.ref_id)) &&
+              String(v.ref_id) !== '0'
+            ) {
+              await this.db.query(
+                `UPDATE webinar_registrations
+                 SET payment_status = 'paid', payment_ref = $2, paid_at = now()
+                 WHERE id = $1 AND payment_status = 'pending'`,
+                [row.id, String(v.ref_id)],
+              );
+              target = `/webinars/?slug=${slugEnc}&paid=1&ref=${encodeURIComponent(String(v.ref_id))}`;
+            } else {
+              target = `/webinars/?slug=${slugEnc}&paid=0`;
+            }
+          } catch {
+            target = `/webinars/?slug=${slugEnc}&paid=0`;
+          }
+        } else {
+          target = `/webinars/?slug=${slugEnc}&paid=0`;
+        }
+      }
+    }
+    res.redirect(303, target);
+  }
+
   @Get(':slug')
   @Header('Cache-Control', 'no-store')
   async detailPublic(@Param('slug') slug: string) {
@@ -454,6 +504,70 @@ export class WebinarsPublicController {
     }
 
     return { already_registered: false, registration: created };
+  }
+
+  @Post(':slug/checkout')
+  @Header('Cache-Control', 'no-store')
+  async startWebinarPayment(@Param('slug') slug: string, @Body() b: Record<string, unknown>) {
+    const phone = normalizePhone(b.phone);
+    const joinCode = toLatinDigits(cleanStr(b.join_code, 32)).toUpperCase();
+    if (!phone || !joinCode) {
+      throw new BadRequestException('شماره موبایل و کد ثبت‌نام الزامی است');
+    }
+
+    const [w] = await this.db.query(
+      `SELECT * FROM webinars WHERE slug = $1 AND status <> 'cancelled'`,
+      [slug],
+    );
+    if (!w) throw new NotFoundException('وبینار یافت نشد');
+    if (w.status === 'completed') {
+      throw new BadRequestException('این وبینار به پایان رسیده است');
+    }
+    const fee = Number(w.fee_irr || 0);
+    if (fee <= 0) {
+      throw new BadRequestException('این وبینار رایگان است و نیازی به پرداخت ندارد');
+    }
+
+    const [reg] = await this.db.query(
+      `SELECT * FROM webinar_registrations WHERE webinar_id = $1 AND phone = $2`,
+      [w.id, phone],
+    );
+    if (!reg) throw new NotFoundException('ثبت‌نامی با این شماره برای این وبینار یافت نشد');
+    if (String(reg.join_code || '').toUpperCase() !== joinCode) {
+      throw new ForbiddenException('کد ثبت‌نام نادرست است');
+    }
+    if (reg.payment_status !== 'pending') {
+      return {
+        already_paid: true,
+        payment_status: reg.payment_status,
+      };
+    }
+
+    if (!paymentEnabled()) {
+      throw new BadRequestException('درگاه پرداخت آنلاین در حال حاضر غیرفعال است؛ لطفاً با پذیرش تماس بگیرید');
+    }
+
+    const origin = (process.env.PUBLIC_ORIGIN || 'https://saba-aramesh.ir').replace(/\/+$/, '');
+    const data = await gateway('request', {
+      amount: fee,
+      currency: 'IRR',
+      description: `ثبت‌نام وبینار: ${w.title_fa}`.slice(0, 200),
+      callback_url: `${origin}/api/v1/webinars/payment-return`,
+    });
+    if (data.code !== 100 || typeof data.authority !== 'string' || !/^A[A-Za-z0-9]{35}$/.test(data.authority)) {
+      throw new BadRequestException('درگاه پرداخت درخواست را تأیید نکرد؛ لطفاً دقایقی دیگر تلاش کنید یا با پذیرش هماهنگ کنید');
+    }
+
+    await this.db.query(
+      `UPDATE webinar_registrations SET payment_authority = $2 WHERE id = $1`,
+      [reg.id, data.authority],
+    );
+
+    return {
+      ok: true,
+      authority: data.authority,
+      url: startPay + data.authority,
+    };
   }
 
   @Post(':slug/enter')
@@ -1152,4 +1266,19 @@ export class WebinarsGuest1795046400057 implements MigrationInterface {
     await q.query(`ALTER TABLE webinars ADD COLUMN IF NOT EXISTS allow_guest boolean NOT NULL DEFAULT false`);
   }
   async down() {}
+}
+
+export class WebinarsPayment1795046400058 implements MigrationInterface {
+  async up(q: QueryRunner) {
+    await q.query(`ALTER TABLE webinar_registrations ADD COLUMN IF NOT EXISTS payment_authority text`);
+    await q.query(`ALTER TABLE webinar_registrations ADD COLUMN IF NOT EXISTS payment_ref text`);
+    await q.query(`ALTER TABLE webinar_registrations ADD COLUMN IF NOT EXISTS paid_at timestamptz`);
+    await q.query(`CREATE UNIQUE INDEX IF NOT EXISTS idx_webinar_reg_authority ON webinar_registrations(payment_authority) WHERE payment_authority IS NOT NULL`);
+  }
+  async down(q: QueryRunner) {
+    await q.query(`DROP INDEX IF EXISTS idx_webinar_reg_authority`);
+    await q.query(`ALTER TABLE webinar_registrations DROP COLUMN IF EXISTS paid_at`);
+    await q.query(`ALTER TABLE webinar_registrations DROP COLUMN IF EXISTS payment_ref`);
+    await q.query(`ALTER TABLE webinar_registrations DROP COLUMN IF EXISTS payment_authority`);
+  }
 }
