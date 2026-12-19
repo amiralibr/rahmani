@@ -500,6 +500,132 @@ function MatrixPatternQuestion({
   );
 }
 
+function RavenCellSvg({ cell }: { cell: [number, number, number] | null }) {
+  if (!cell) {
+    return (
+      <svg viewBox="0 0 64 64" style={{ display: 'block', width: '100%', height: '100%' }}>
+        <text x="32" y="44" fontSize="34" fontWeight="800" textAnchor="middle" fill="#0f6b6b">؟</text>
+      </svg>
+    );
+  }
+  const [s, n, f] = cell;
+  const fl = ['#ffffff', '#9aa6c0', '#222233'][f] || '#ffffff';
+  const xs = n === 0 ? [32] : n === 1 ? [20, 44] : [14, 32, 50];
+  const r = n === 0 ? 14 : 9;
+  return (
+    <svg viewBox="0 0 64 64" style={{ display: 'block', width: '100%', height: '100%' }}>
+      {xs.map((x, idx) =>
+        s === 0 ? (
+          <circle key={idx} cx={x} cy={32} r={r} fill={fl} stroke="#222233" strokeWidth="2" />
+        ) : s === 1 ? (
+          <rect key={idx} x={x - r} y={32 - r} width={2 * r} height={2 * r} fill={fl} stroke="#222233" strokeWidth="2" />
+        ) : (
+          <polygon
+            key={idx}
+            points={`${x},${32 - r} ${x + r},${32 + r} ${x - r},${32 + r}`}
+            fill={fl}
+            stroke="#222233"
+            strokeWidth="2"
+          />
+        ),
+      )}
+    </svg>
+  );
+}
+
+function RavenMatrixQuestion({
+  q,
+  value,
+  onChange,
+  en,
+}: {
+  q: any;
+  value: number | undefined;
+  onChange: (v: number) => void;
+  en: boolean;
+}) {
+  const t = (fa: string, eng: string) => (en ? eng : fa);
+  const cells: Array<[number, number, number] | null> = Array.isArray(q.cells) ? q.cells : [];
+  const opts: any[] = Array.isArray(q.options) ? q.options : [];
+  return (
+    <div style={{ marginTop: 10 }}>
+      <div
+        aria-label={t('ماتریس ۳ در ۳ استدلال تصویری', '3x3 visual reasoning matrix')}
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(3, 66px)',
+          gap: 4,
+          direction: 'ltr',
+          margin: '8px auto 14px',
+          width: 'max-content',
+          padding: 8,
+          background: '#f5f9fa',
+          borderRadius: 12,
+          border: '1px solid #cfe0e5',
+        }}
+      >
+        {cells.map((cell, idx) => (
+          <div
+            key={idx}
+            style={{
+              width: 66,
+              height: 66,
+              border: cell ? '1px solid #8899aa' : '2px dashed #0f6b6b',
+              borderRadius: 6,
+              background: cell ? '#ffffff' : '#e8f3f3',
+              overflow: 'hidden',
+            }}
+          >
+            <RavenCellSvg cell={cell} />
+          </div>
+        ))}
+      </div>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(74px, 1fr))',
+          gap: 8,
+          direction: 'ltr',
+          maxWidth: 500,
+          margin: '0 auto',
+        }}
+      >
+        {opts.map((o: any, idx: number) => {
+          const val = Number(o.value);
+          const selected = value !== undefined && Number(value) === val;
+          return (
+            <button
+              key={val}
+              type="button"
+              onClick={() => onChange(val)}
+              aria-pressed={selected}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 4,
+                padding: 6,
+                borderRadius: 10,
+                border: selected ? '2.5px solid #0f6b6b' : '1.5px solid #c5d4dc',
+                background: selected ? '#e6f4f4' : '#ffffff',
+                cursor: 'pointer',
+                boxShadow: selected ? '0 0 0 3px rgba(15,107,107,0.16)' : 'none',
+              }}
+            >
+              <div style={{ width: 56, height: 56 }}>
+                <RavenCellSvg cell={o.cell || null} />
+              </div>
+              <span style={{ fontSize: 12, fontWeight: 700, color: selected ? '#0f6b6b' : '#355060' }}>
+                {idx + 1}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function SpeedSymbolGame({
   q,
   value,
@@ -1460,6 +1586,13 @@ export default function Assessments({ en = false }: { en?: boolean }) {
                               />
                             ) : q.qType === 'matrix' ? (
                               <MatrixPatternQuestion
+                                q={q}
+                                value={answers[q.id]}
+                                onChange={(v) => setAnswers((prev) => ({ ...prev, [q.id]: v }))}
+                                en={en}
+                              />
+                            ) : q.qType === 'raven_matrix' ? (
+                              <RavenMatrixQuestion
                                 q={q}
                                 value={answers[q.id]}
                                 onChange={(v) => setAnswers((prev) => ({ ...prev, [q.id]: v }))}

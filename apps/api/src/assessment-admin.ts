@@ -436,6 +436,7 @@ function buildValidatedBilingualPayload(extracted: any, filename: string) {
     : ['Overall results are within the expected range. You may book a specialist session for deeper interpretation.'];
 
   const schemaJson = {
+    scoringMode: 'default',
     category,
     ageLabel_fa: cleanSafeText(clean.ageLabel_fa || 'عمومی', 80),
     ageLabel_en: cleanSafeText(clean.ageLabel_en || 'General', 80),

@@ -435,12 +435,244 @@ export function scoreUniversalAssessment(
     };
   }
 
-  // Fallback generic sum
+  // 10) Konkur Comprehensive Battery (Raven Visual Matrices + Holland RIASEC + CDDQ)
+  if (mode === 'konkur_battery') {
+    const avg = (arr: number[]) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
+    const lv = (p: number) => (p < 35 ? 'کم' : p < 60 ? 'متوسط' : 'زیاد');
+
+    const rvQs = qs.filter((q: any) => q.subscale === 'raven');
+    const rv = rvQs.filter((q: any) => Number(answers[q.id]) === Number(q.correctValue)).length;
+    const rvMax = rvQs.length || 10;
+
+    const HK = ['R', 'I', 'A', 'S', 'E', 'C'] as const;
+    const HL: Record<string, string> = {
+      R: 'واقع‌گرا (R)',
+      I: 'پژوهشی (I)',
+      A: 'هنری (A)',
+      S: 'اجتماعی (S)',
+      E: 'متهور (E)',
+      C: 'قراردادی (C)',
+    };
+    const HD: Record<string, string> = {
+      R: 'مهندسی مکانیک/برق/عمران، فنی‌حرفه‌ای، کشاورزی و منابع طبیعی',
+      I: 'پزشکی، داروسازی، علوم پایه، ریاضی و فیزیک، مهندسی کامپیوتر و پژوهش‌محور',
+      A: 'معماری، هنر و طراحی، گرافیک، ادبیات، رسانه و سینما',
+      S: 'روان‌شناسی، مشاوره، علوم تربیتی، پرستاری، مددکاری و آموزش',
+      E: 'مدیریت، حقوق، بازرگانی، علوم سیاسی و کارآفرینی',
+      C: 'حسابداری، مدیریت مالی، آمار، کتابداری و امور اداری',
+    };
+
+    const hoPcts: number[] = HK.map((letter) => {
+      const subKey = `ho_${letter.toLowerCase()}`;
+      const subQs = qs.filter((q: any) => q.subscale === subKey);
+      const mean = avg(subQs.map((q: any) => Number(answers[q.id] || 0)));
+      return clamp(Math.round((mean / 4) * 100), 0, 100);
+    });
+
+    const rankedHo = HK.map((l, i) => ({ l, v: hoPcts[i] })).sort((a, b) => b.v - a.v);
+    const code = rankedHo.slice(0, 3).map((x) => x.l).join('');
+    const d = Math.abs(HK.indexOf(code[0] as any) - HK.indexOf(code[1] as any));
+    const cons = d === 1 || d === 5 ? 'بالا' : d === 3 ? 'پایین' : 'متوسط';
+    const diff = Math.max(...hoPcts) - Math.min(...hoPcts);
+
+    const CL = [
+      'انگیزه',
+      'دودلی',
+      'باور ناکارآمد',
+      'ناآگاهی فرایند',
+      'ناآگاهی از خود',
+      'ناآگاهی شغل',
+      'منابع اطلاعات',
+      'اطلاعات نامطمئن',
+      'تعارض درونی',
+      'تعارض بیرونی',
+    ];
+    const CC = [
+      'هدف‌های کوچک و زمان‌دار بگذارید و ارزش‌های شخصی‌تان را با رشته‌ها تطبیق دهید (نظریه خودتعیین‌گری).',
+      'از ماتریس تصمیم وزن‌دار (معیارها × گزینه‌ها) و ضرب‌الاجل مشخص استفاده کنید؛ اگر دودلی در سایر حوزه‌ها هم پایدار است، ارزیابی تخصصی مفید است.',
+      'باورهای مطلق را با شواهد بسنجید: مسیرهای شغلی معمولاً چندمرحله‌ای‌اند و انتخاب اولیه برگشت‌ناپذیر مطلق نیست.',
+      'فرایند را مرحله‌بندی کنید: شناخت خود ← فهرست گزینه‌ها ← جمع‌آوری اطلاعات ← مقایسه ← تصمیم ← برنامه اجرا.',
+      'علایق، توانایی‌ها و ارزش‌های کاری خود را مکتوب کنید و از معلم یا مشاور بازخورد بگیرید.',
+      'برای هر رشته نامزد چهار مورد را بررسی کنید: محتوای درسی، مسیر شغلی، بازار کار و ظرفیت پذیرش.',
+      'از دفترچه رسمی سازمان سنجش، سایت دانشگاه‌ها و مصاحبه با ۲ تا ۳ شاغل یا دانشجوی همان رشته استفاده کنید.',
+      'هر اطلاعات مهم را با دو منبع رسمی تطبیق دهید و شنیده‌های غیررسمی را جدا نگه دارید.',
+      'گزینه‌ها را بر اساس سه ملاک علاقه، توانایی و ارزش‌ها رتبه‌بندی کنید؛ گاهی علاقه دوم را می‌توان در فعالیت‌های فوق‌برنامه پی گرفت.',
+      'گفت‌وگوی ساختاریافته با خانواده داشته باشید و داده‌های این گزارش را با هم مرور کنید؛ جلسه مشاوره خانوادگی توصیه می‌شود.',
+    ];
+
+    const cdCats: number[] = CL.map((_, k) => {
+      const catQs = qs.filter((q: any) => Number(q.cddqCat) === k);
+      const mean = avg(catQs.map((q: any) => Number(answers[q.id] || 1)));
+      return clamp(Math.round(((mean - 1) / 4) * 100), 0, 100);
+    });
+    const cl0 = Math.round(avg(cdCats.slice(0, 3)));
+    const cl1 = Math.round(avg(cdCats.slice(3, 7)));
+    const cl2 = Math.round(avg(cdCats.slice(7)));
+
+    const sum5 = [
+      Math.round((rv / rvMax) * 100),
+      100 - cl0,
+      100 - cl1,
+      100 - cl2,
+      Math.min(100, Math.round(diff * 1.25)),
+    ];
+    const hp = clamp(Math.round(avg(sum5)), 0, 100);
+
+    const computedScores: Record<string, { score: number; raw: number; max: number }> = {
+      raven: { score: rv, raw: rv, max: rvMax },
+      ho_r: { score: hoPcts[0], raw: rawSums.ho_r || 0, max: 100 },
+      ho_i: { score: hoPcts[1], raw: rawSums.ho_i || 0, max: 100 },
+      ho_a: { score: hoPcts[2], raw: rawSums.ho_a || 0, max: 100 },
+      ho_s: { score: hoPcts[3], raw: rawSums.ho_s || 0, max: 100 },
+      ho_e: { score: hoPcts[4], raw: rawSums.ho_e || 0, max: 100 },
+      ho_c: { score: hoPcts[5], raw: rawSums.ho_c || 0, max: 100 },
+      cddq_ready: { score: cl0, raw: cl0, max: 100 },
+      cddq_info: { score: cl1, raw: cl1, max: 100 },
+      cddq_incons: { score: cl2, raw: cl2, max: 100 },
+    };
+
+    const subscales: Record<string, any> = {};
+    for (const sub of schema.subscales || []) {
+      const c = computedScores[sub.key] || { score: rawSums[sub.key] || 0, raw: rawSums[sub.key] || 0, max: sub.max || 100 };
+      const lvl = (sub.levels || []).find((l: any) => c.score <= l.max) || sub.levels?.[sub.levels.length - 1];
+      subscales[sub.key] = {
+        score: c.score,
+        raw: c.raw,
+        max: c.max,
+        level: lvl?.label || lvl?.key || null,
+      };
+    }
+
+    const recommendations: any[] = [];
+    recommendations.push({
+      subscale: 'استدلال غیرکلامی',
+      color: rv >= 7 ? '#2f855a' : rv >= 4 ? '#d69e2e' : '#c53030',
+      items: [
+        `نمره ${rv} از ${rvMax} (فرم کوتاه و غیراستاندارد؛ بهره هوشی نیست). ` +
+          (rv >= 7
+            ? 'نشان‌دهنده توان خوب استدلال انتزاعی است؛ در رشته‌هایی با بار تحلیلی بالا می‌تواند پشتوانه باشد، به‌شرط هم‌خوانی با علایق.'
+            : rv >= 4
+              ? 'در محدوده میانی است؛ تمرین منظم و فاصله‌دار مسئله‌های استدلالی و آزمون‌های تحلیلی کمک‌کننده است.'
+              : 'این نمره به‌تنهایی دلیل ضعف نیست؛ خستگی، اضطراب یا بی‌دقتی را بررسی کنید و برای ارزیابی دقیق، آزمون استاندارد را نزد روان‌شناس انجام دهید.'),
+      ],
+    });
+
+    recommendations.push({
+      subscale: `علایق شغلی هلند — کد سه‌حرفی ${code}`,
+      color: '#1b5e8a',
+      items: [
+        `تیپ غالب شما «${HL[code[0]]}» با رشته‌های هم‌خوان: ${HD[code[0]]}.`,
+        `تیپ دوم شما «${HL[code[1]]}» با رشته‌های هم‌خوان: ${HD[code[1]]}.`,
+        `سازگاری (Consistency) دو تیپ اول ${cons} و تمایز (Differentiation) ${diff >= 40 ? 'مناسب' : 'کم'} (${diff}٪) است. ` +
+          (diff < 40
+            ? 'پروفایل علایق هنوز متمایز نیست؛ تجربه‌های عملی (کارگاه، بازدید، پروژه کوچک) پیش از تصمیم توصیه می‌شود.'
+            : cons === 'پایین'
+              ? 'ترکیب علایق ناهمسو است؛ رشته‌های میان‌رشته‌ای یا گزینه‌های ترکیبی را بررسی کنید.'
+              : 'پروفایل علایق نسبتاً روشن است؛ تصمیم را با توانایی و ظرفیت پذیرش تطبیق دهید.'),
+      ],
+    });
+
+    const topCd = cdCats
+      .map((val, idx) => ({ val, idx }))
+      .sort((a, b) => b.val - a.val)
+      .slice(0, 3)
+      .filter((x) => x.val >= 50);
+
+    recommendations.push({
+      subscale: 'دشواری‌های تصمیم‌گیری شغلی (CDDQ)',
+      color: Math.max(cl0, cl1, cl2) >= 60 ? '#c53030' : '#8e44ad',
+      items: [
+        `عدم آمادگی تصمیم: ${lv(cl0)} (${cl0}٪) · کمبود اطلاعات: ${lv(cl1)} (${cl1}٪) · ناسازگاری اطلاعات: ${lv(cl2)} (${cl2}٪).`,
+        topCd.length
+          ? `بیشترین دشواری‌ها: ${topCd.map((x) => `${CL[x.idx]} (${x.val}٪)`).join('، ')}.`
+          : 'دشواری برجسته‌ای در فرایند تصمیم‌گیری شغلی مشاهده نشد.',
+        ...topCd.map((x) => `راهکار ${CL[x.idx]}: ${CC[x.idx]}`),
+      ],
+    });
+
+    const maxCl = Math.max(cl0, cl1, cl2);
+    recommendations.push({
+      subscale: 'جمع‌بندی و گام بعد',
+      color: '#0f6b6b',
+      items: [
+        (cl0 === maxCl && maxCl >= 50
+          ? 'ابتدا روی آمادگی تصمیم (انگیزه، دودلی و باورها) کار کنید، سپس سراغ مقایسه رشته‌ها بروید. '
+          : cl1 === maxCl && maxCl >= 50
+            ? 'اولویت با جمع‌آوری اطلاعات رسمی درباره رشته‌ها و بازار کار است. '
+            : cl2 === maxCl && maxCl >= 50
+              ? 'اولویت با رفع تعارض‌ها و راستی‌آزمایی اطلاعات است. '
+              : 'آمادگی تصمیم شما مناسب است؛ فهرست کوتاه ۳ تا ۵ رشته بسازید و آن‌ها را مقایسه کنید. ') +
+          'تصمیم نهایی را با نمرات درسی، رتبه محتمل و ظرفیت پذیرش بسنجید و در صورت نیاز با مشاور تحصیلی گفت‌وگو کنید.',
+        'مبانی علمی: نظریه انتخاب شغل هلند (۱۹۹۷)، طبقه‌بندی دشواری‌های تصمیم‌گیری شغلی گاتی و همکاران (۱۹۹۶، ۲۰۱۰). بخش استدلال، فرم کوتاه تصویری است و جایگزین آزمون هوش استاندارد نیست.',
+      ],
+    });
+
+    const overallLevel =
+      hp >= 75
+        ? `آمادگی کلی: ${hp}٪ (مطلوب)`
+        : hp >= 55
+          ? `آمادگی کلی: ${hp}٪ (متوسط — نیازمند راهنمایی)`
+          : `آمادگی کلی: ${hp}٪ (نیازمند مشاوره تخصصی)`;
+
+    return {
+      subscales,
+      total: {
+        hp,
+        rv,
+        code,
+        consistency: cons,
+        differentiation: diff,
+        level: overallLevel,
+        displayValue: `${code} | ${rv}/${rvMax}`,
+        label_fa: 'کد سه‌حرفی هلند و استدلال غیرکلامی',
+      },
+      recommendations,
+      extras: {
+        mode,
+        hollandCode: code,
+        consistency: cons,
+        differentiation: diff,
+        cddqClusters: { readiness: cl0, info: cl1, inconsistent: cl2 },
+        cddqCategories: CL.map((name, i) => ({ name, pct: cdCats[i] })),
+      },
+    };
+  }
+
+  // Fallback generic sum (used for HTML-imported and custom assessments)
   const subscales: Record<string, any> = {};
+  let totalRaw = 0;
+  let totalMax = 0;
   for (const sub of schema.subscales || []) {
     const score = rawSums[sub.key] || 0;
-    const lvl = (sub.levels || []).find((l: any) => score <= l.max);
-    subscales[sub.key] = { score, raw: score, max: sub.max || sub.maxScore || 100, level: lvl?.label || lvl?.key || null };
+    const mx = Number(sub.max || sub.maxScore || 100);
+    totalRaw += score;
+    totalMax += mx;
+    const lvl = (sub.levels || []).find((l: any) => score <= l.max) || sub.levels?.[sub.levels.length - 1];
+    subscales[sub.key] = { score, raw: score, max: mx, level: lvl?.label || lvl?.key || null };
   }
-  return { subscales, total: { hp: null, level: 'ثبت شد' }, recommendations: [] };
+  const hp = totalMax > 0 ? clamp(Math.round((totalRaw / totalMax) * 100), 0, 100) : 0;
+  const recommendations: any[] = [];
+  for (const r of schema.recommendations || []) {
+    const sc = subscales[r.subscale]?.score;
+    if (sc === undefined) continue;
+    const hit = r.op === '>=' ? sc >= r.threshold : r.op === '<=' ? sc <= r.threshold : false;
+    if (hit) recommendations.push({ subscale: r.subscale, color: r.color || '#1b5e8a', items: r.items || [] });
+  }
+  if (!recommendations.length && Array.isArray(schema.defaultRecommendations) && schema.defaultRecommendations.length) {
+    recommendations.push({ subscale: 'جمع‌بندی', color: '#0f6b6b', items: schema.defaultRecommendations });
+  }
+  const level = hp >= 70 ? 'سطح بالا' : hp >= 40 ? 'سطح متوسط' : 'سطح پایین';
+  return {
+    subscales,
+    total: {
+      raw: totalRaw,
+      max: totalMax,
+      hp,
+      level,
+      displayValue: `${totalRaw}/${totalMax} (${hp}%)`,
+      label_fa: schema.totalLabel_fa || 'شاخص کلی آزمون',
+    },
+    recommendations,
+    extras: { mode: 'default' },
+  };
 }
