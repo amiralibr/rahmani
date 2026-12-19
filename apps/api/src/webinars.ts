@@ -513,6 +513,118 @@ export class WebinarsPublicController {
     };
   }
 
+  @Post(':slug/quick-enter')
+  @Header('Cache-Control', 'no-store')
+  async quickEnter(@Param('slug') slug: string, @Body() b: Record<string, unknown>) {
+    const [w] = await this.db.query(
+      `SELECT * FROM webinars WHERE slug = $1 AND status <> 'cancelled'`,
+      [slug],
+    );
+    if (!w) throw new NotFoundException('وبینار یافت نشد');
+    if (w.status === 'completed') {
+      throw new BadRequestException('این وبینار به پایان رسیده است؛ می‌توانید جزوه‌ها یا گواهی حضور را دریافت کنید');
+    }
+
+    const toEnDigits = (s: string) =>
+      s.replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
+       .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632));
+    const displayName = cleanStr(b.full_name, 80);
+    const phone = normalizePhone(b.phone);
+    const codeInput = toEnDigits(cleanStr(b.access_code, 32)).trim().toUpperCase();
+    const org = cleanStr(b.organization, 120);
+
+    if (Number(w.fee_irr || 0) > 0) {
+      if (!phone || !codeInput) {
+        throw new BadRequestException('برای وبینارهای دارای شهریه، وارد کردن شماره موبایل و کد ورود الزامی است');
+      }
+      return this.participantEnter(slug, { phone, join_code: codeInput });
+    }
+
+    if (!displayName && !phone) {
+      throw new BadRequestException('لطفاً نام و نام خانوادگی خود را وارد کنید');
+    }
+
+    const requiredCode = String(w.access_code || '').trim().toUpperCase();
+    if (requiredCode && codeInput !== requiredCode) {
+      // Allow already-registered users entering with their personal join_code
+      let matchedPersonal = false;
+      if (phone && codeInput) {
+        const [ex] = await this.db.query(
+          `SELECT join_code FROM webinar_registrations WHERE webinar_id = $1 AND phone = $2`,
+          [w.id, phone],
+        );
+        if (ex && String(ex.join_code || '').toUpperCase() === codeInput) matchedPersonal = true;
+      }
+      if (!matchedPersonal) {
+        throw new ForbiddenException('رمز ورود وبینار (کد مدرسه/سازمان) نادرست است');
+      }
+    }
+
+    if (!phone) {
+      if (!w.allow_guest) {
+        throw new BadRequestException('برای ورود به این وبینار وارد کردن شماره موبایل الزامی است');
+      }
+      return this.guestEnter(slug, { full_name: displayName || 'میهمان وبینار' });
+    }
+
+    const [existing] = await this.db.query(
+      `SELECT * FROM webinar_registrations WHERE webinar_id = $1 AND phone = $2`,
+      [w.id, phone],
+    );
+
+    let reg = existing;
+    if (reg) {
+      const nextName = displayName || reg.full_name || 'شرکت‌کننده';
+      const [updated] = await this.db.query(
+        `UPDATE webinar_registrations
+         SET full_name = $2, attended = true, joined_at = COALESCE(joined_at, now()), join_count = join_count + 1
+         WHERE id = $1
+         RETURNING *`,
+        [reg.id, nextName],
+      );
+      reg = updated;
+    } else {
+      const [{ c }] = await this.db.query(
+        `SELECT count(*)::int AS c FROM webinar_registrations WHERE webinar_id = $1`,
+        [w.id],
+      );
+      if (Number(c) >= Number(w.capacity || 200)) {
+        throw new ForbiddenException('ظرفیت این وبینار تکمیل شده است');
+      }
+      const joinCode = randomBytes(3).toString('hex').toUpperCase();
+      const certCode = `WBN-${randomBytes(4).toString('hex').toUpperCase()}`;
+      const [inserted] = await this.db.query(
+        `INSERT INTO webinar_registrations(
+          webinar_id, full_name, phone, email, organization, join_code, payment_status,
+          attended, joined_at, join_count, certificate_code
+        ) VALUES($1,$2,$3,'',$4,$5,'free',true,now(),1,$6)
+        RETURNING *`,
+        [w.id, displayName || 'شرکت‌کننده', phone, org, joinCode, certCode],
+      );
+      reg = inserted;
+    }
+
+    const link = signWebinarRoomUrl(
+      w.meeting_room,
+      'participant',
+      reg.id,
+      reg.full_name,
+      Boolean(w.mute_on_entry),
+    );
+    return {
+      ...link,
+      room: w.meeting_room,
+      status: w.status,
+      join_code: reg.join_code,
+      participant: {
+        full_name: reg.full_name,
+        phone: reg.phone,
+        attended: true,
+        certificate_code: reg.certificate_code,
+      },
+    };
+  }
+
   @Post(':slug/guest-enter')
   @Header('Cache-Control', 'no-store')
   async guestEnter(@Param('slug') slug: string, @Body() b: Record<string, unknown>) {

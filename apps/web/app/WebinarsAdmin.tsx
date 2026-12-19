@@ -86,6 +86,7 @@ export default function WebinarsAdmin({
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
 
   // Create form state
+  const [copiedSlug, setCopiedSlug] = useState('');
   const [titleFa, setTitleFa] = useState('');
   const [speakerFa, setSpeakerFa] = useState('دکتر ابوالفضل رحمانی بادی');
   const [orgName, setOrgName] = useState('');
@@ -323,6 +324,18 @@ export default function WebinarsAdmin({
                   <td><bdi>{w.access_code || '—'}</bdi></td>
                   <td>
                     <div className="actions">
+                      <button
+                        type="button"
+                        className="outline"
+                        onClick={() => {
+                          const link = `${location.origin}/webinars/?slug=${encodeURIComponent(w.slug)}${w.access_code ? '&code=' + encodeURIComponent(w.access_code) : ''}`;
+                          void navigator.clipboard?.writeText(link);
+                          setCopiedSlug(w.slug);
+                          setTimeout(() => setCopiedSlug((cur) => (cur === w.slug ? '' : cur)), 2500);
+                        }}
+                      >
+                        {copiedSlug === w.slug ? t('لینک کپی شد ✓', 'Link copied ✓') : t('کپی لینک ورود سریع', 'Copy quick link')}
+                      </button>
                       <button type="button" className="solid" disabled={busy} onClick={() => void launchHostRoom(w.id)}>
                         {t('ورود برگزارکننده (شروع و ضبط)', 'Enter as Host (Record)')}
                       </button>

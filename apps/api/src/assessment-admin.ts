@@ -1,5 +1,5 @@
 import {autoFillObjectPairs,autoTranslateSchemaBilingual,slugifyFromText} from './auto-translate';
-import {BadRequestException,Body,Controller,Get,Inject,NotFoundException,Param,ParseUUIDPipe,Patch,Post,Query,Req,UseGuards} from '@nestjs/common';
+import {BadRequestException,ConflictException,Body,Controller,Get,Inject,NotFoundException,Param,ParseUUIDPipe,Patch,Post,Query,Req,UseGuards} from '@nestjs/common';
 import {DataSource,MigrationInterface,QueryRunner} from 'typeorm';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {ManagerGuard} from './panels';
@@ -572,25 +572,44 @@ function buildValidatedBilingualPayload(extracted: any, filename: string) {
   return this.db.query(`SELECT g.*,t.slug,t.title_fa,(SELECT count(*)::int FROM psych_test_submissions s WHERE s.group_id=g.id) AS participant_count FROM psych_test_groups g JOIN psych_tests t ON t.id=g.test_id WHERE ($1::uuid IS NULL OR g.test_id=$1) ORDER BY g.created_at DESC`,[testId||null]);
  }
 
+ private normalizeGroupCode(raw:any){
+  if(raw===undefined||raw===null)return '';
+  const s=String(raw)
+   .replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-1776))
+   .replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-1632))
+   .trim()
+   .replace(/\s+/g,'-')
+   .toUpperCase();
+  if(!s)return '';
+  if(s.length<3||s.length>40||!/^[\u0600-\u06FFA-Z0-9_-]{3,40}$/.test(s))throw new BadRequestException('رمز گروهی باید ۳ تا ۴۰ کاراکتر شامل حروف، عدد، خط تیره یا زیرخط باشد.');
+  return s;
+ }
+
  @Post('groups') async createGroup(@Body() b:any,@Req() req:any){
   if(typeof b.title!=='string'||!b.title.trim()||b.title.length>200||!Number.isInteger(b.max_participants)||b.max_participants<1||b.max_participants>100000||typeof b.is_paid_by_org!=='boolean')throw new BadRequestException('title, max_participants and is_paid_by_org are required');
   if(b.expires_at!==null&&b.expires_at!==undefined&&(!Number.isFinite(Date.parse(b.expires_at))||Date.parse(b.expires_at)<=Date.now()))throw new BadRequestException('expires_at must be a future date');
   const [test]=await this.db.query("SELECT id FROM psych_tests WHERE id=$1 AND status='published'",[b.test_id]);
   if(!test)throw new NotFoundException('Published test not found');
-  const id=randomUUID(),code=randomBytes(9).toString('base64url').toUpperCase();
-  const rows=await this.db.query('INSERT INTO psych_test_groups(id,test_id,title,access_code,max_participants,expires_at,is_active,is_paid_by_org,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *',[id,b.test_id,b.title.trim(),code,b.max_participants,b.expires_at||null,b.is_active??true,b.is_paid_by_org,req.staff.id]);
+  const id=randomUUID();
+  const custom=this.normalizeGroupCode(b.access_code);
+  const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const genCode=()=>Array.from(randomBytes(6),x=>alphabet[x%alphabet.length]).join('');
+  const code=custom||genCode();
+  const rows=await this.db.query('INSERT INTO psych_test_groups(id,test_id,title,access_code,max_participants,expires_at,is_active,is_paid_by_org,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *',[id,b.test_id,b.title.trim(),code,b.max_participants,b.expires_at||null,b.is_active??true,b.is_paid_by_org,req.staff.id]).catch((e:any)=>{if(e?.code==='23505')throw new ConflictException('این رمز گروهی قبلاً ثبت شده است؛ لطفاً رمز دیگری انتخاب کنید.');throw e});
   return rows[0];
  }
 
  @Patch('groups/:id') async updateGroup(@Param('id',ParseUUIDPipe) id:string,@Body() b:any){
-  const allowed=['expires_at','is_active','max_participants','title','is_paid_by_org'];
+  const allowed=['expires_at','is_active','max_participants','title','is_paid_by_org','access_code'];
   if(!Object.keys(b||{}).length||Object.keys(b).some(k=>!allowed.includes(k)))throw new BadRequestException();
   if(b.is_active!==undefined&&typeof b.is_active!=='boolean'||b.is_paid_by_org!==undefined&&typeof b.is_paid_by_org!=='boolean')throw new BadRequestException();
   if(b.max_participants!==undefined&&(!Number.isInteger(b.max_participants)||b.max_participants<1))throw new BadRequestException();
   if(b.title!==undefined&&(typeof b.title!=='string'||!b.title.trim()||b.title.length>200))throw new BadRequestException();
   if(b.expires_at!==undefined&&b.expires_at!==null&&!Number.isFinite(Date.parse(b.expires_at)))throw new BadRequestException();
-  const sets=Object.keys(b).map((k,i)=>`${k}=$${i+2}`);
-  const rows=await this.db.query(`UPDATE psych_test_groups SET ${sets.join(',')} WHERE id=$1 RETURNING *`,[id,...Object.values(b)]);
+  const clean={...b};
+  if(clean.access_code!==undefined){const nc=this.normalizeGroupCode(clean.access_code);if(!nc)throw new BadRequestException('رمز گروهی معتبر وارد کنید.');clean.access_code=nc;}
+  const sets=Object.keys(clean).map((k,i)=>`${k}=$${i+2}`);
+  const rows=await this.db.query(`UPDATE psych_test_groups SET ${sets.join(',')} WHERE id=$1 RETURNING *`,[id,...Object.values(clean)]).catch((e:any)=>{if(e?.code==='23505')throw new ConflictException('این رمز گروهی قبلاً ثبت شده است.');throw e});
   if(!rows.length)throw new NotFoundException();
   return rows[0];
  }

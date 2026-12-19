@@ -131,8 +131,14 @@ export default function Webinars({ en = false }: { en?: boolean }) {
       const d = await r.json();
       const list: WebinarItem[] = Array.isArray(d.items) ? d.items : [];
       setItems(list);
-      const urlSlug =
-        typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('slug') || '' : '';
+      const sp = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+      const urlSlug = sp?.get('slug') || '';
+      const urlCode = sp?.get('code') || '';
+      if (urlCode) {
+        setQuickCode(urlCode);
+        setRegAccessCode(urlCode);
+        setEnterCode(urlCode);
+      }
       if (urlSlug && list.some((x) => x.slug === urlSlug)) {
         setSelectedSlug(urlSlug);
       } else if (list.length && !selectedSlug) {
@@ -260,6 +266,63 @@ export default function Webinars({ en = false }: { en?: boolean }) {
       setRegMsg({ ok: false, text: err?.message || t('خطا در ثبت‌نام', 'Error') });
     } finally {
       setRegBusy(false);
+    }
+  }
+
+  const [quickName, setQuickName] = useState('');
+  const [quickPhone, setQuickPhone] = useState('');
+  const [quickCode, setQuickCode] = useState('');
+  const [quickBusy, setQuickBusy] = useState(false);
+  const [quickErr, setQuickErr] = useState('');
+  const [quickInfo, setQuickInfo] = useState('');
+
+  async function quickEnterWebinar(e: React.FormEvent) {
+    e.preventDefault();
+    if (!detail) return;
+    setQuickBusy(true);
+    setQuickErr('');
+    setQuickInfo('');
+    try {
+      const r = await fetch(`/api/v1/webinars/${encodeURIComponent(detail.webinar.slug)}/quick-enter`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          full_name: quickName.trim(),
+          phone: quickPhone.trim(),
+          access_code: quickCode.trim(),
+        }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.message || t('ورود سریع ممکن نشد', 'Could not enter room'));
+      setRoomUrl(d.url);
+      if (d.join_code && quickPhone.trim()) {
+        setEnterPhone(quickPhone.trim());
+        setEnterCode(d.join_code);
+        if (typeof window !== 'undefined') {
+          window.localStorage.setItem(
+            `saba_wbn_${detail.webinar.slug}`,
+            JSON.stringify({ phone: quickPhone.trim(), code: d.join_code, name: d.participant?.full_name || quickName.trim() }),
+          );
+        }
+        setQuickInfo(
+          t(
+            `ورود شما ثبت شد (کد ذخیره شده برای گواهی حضور: ${d.join_code}). روی دکمهٔ سبز زیر بزنید تا سالن وبینار باز شود.`,
+            `Entry confirmed (saved certificate code: ${d.join_code}). Click the button below to open the webinar room.`,
+          ),
+        );
+      } else {
+        setQuickInfo(
+          t(
+            'اتاق امن وبینار آماده است! روی دکمهٔ زیر بزنید تا مستقیم وارد سالن شوید.',
+            'Your webinar room is ready! Click the button below to enter directly.',
+          ),
+        );
+      }
+      setTimeout(() => document.getElementById('wbn-room-ready-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+    } catch (err: any) {
+      setQuickErr(err?.message || t('خطا در ورود به اتاق وبینار', 'Error entering webinar room'));
+    } finally {
+      setQuickBusy(false);
     }
   }
 
@@ -469,6 +532,91 @@ export default function Webinars({ en = false }: { en?: boolean }) {
                       </p>
                     )}
                   </article>
+
+                  {detail.webinar.fee_irr === 0 && effectiveStatus(detail.webinar) !== 'completed' && (
+                    <article
+                      className="wbn-panel"
+                      style={{
+                        border: '2px solid #27a96c',
+                        background: 'linear-gradient(135deg,#f4fbf7 0%,#eef6fb 100%)',
+                        marginBottom: 16,
+                      }}
+                    >
+                      <h3 style={{ color: '#0d3a5c', marginTop: 0 }}>
+                        {t('ورود سریع و آسان به سالن وبینار (یک مرحله)', 'Quick One-Step Webinar Entry')}
+                      </h3>
+                      <p className="wbn-hint" style={{ marginBottom: 12 }}>
+                        {detail.webinar.allow_guest
+                          ? t(
+                              'فقط نام خود را وارد کنید و با یک کلیک مستقیم وارد وبینار شوید (شماره موبایل فقط برای ثبت حضور و دریافت گواهی لازم است).',
+                              'Just enter your name and join in one click (mobile number is optional, only needed for attendance & certificate).',
+                            )
+                          : t(
+                              'نام و شماره موبایل خود را وارد کنید تا بدون مراحل اضافه، هم‌زمان ثبت‌نام و مستقیم وارد سالن وبینار شوید.',
+                              'Enter your name and mobile number to register and join the webinar room in one step.',
+                            )}
+                      </p>
+                      <form className="wbn-form" onSubmit={quickEnterWebinar}>
+                        <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))' }}>
+                          <label>
+                            {t('نام و نام خانوادگی *', 'Full name *')}
+                            <input
+                              required
+                              value={quickName}
+                              onChange={(e) => setQuickName(e.target.value)}
+                              placeholder={t('مثلاً: سارا محمدی', 'e.g. Sara Mohammadi')}
+                              maxLength={80}
+                            />
+                          </label>
+                          <label>
+                            {detail.webinar.allow_guest
+                              ? t('شماره موبایل (اختیاری — برای گواهی حضور)', 'Mobile (optional — for certificate)')
+                              : t('شماره موبایل *', 'Mobile number *')}
+                            <input
+                              required={!detail.webinar.allow_guest}
+                              dir="ltr"
+                              value={quickPhone}
+                              onChange={(e) => setQuickPhone(e.target.value)}
+                              placeholder="09123456789"
+                              maxLength={20}
+                            />
+                          </label>
+                          {detail.webinar.has_access_code && (
+                            <label>
+                              {t('رمز ورود وبینار / کد مدرسه *', 'Webinar / School access code *')}
+                              <input
+                                required
+                                dir="ltr"
+                                value={quickCode}
+                                onChange={(e) => setQuickCode(e.target.value)}
+                                placeholder="CODE"
+                                maxLength={32}
+                              />
+                            </label>
+                          )}
+                        </div>
+                        <div className="wbn-btn-row" style={{ marginTop: 6 }}>
+                          <button type="submit" className="solid" style={{ background: '#1f8f5b', borderColor: '#1f8f5b' }} disabled={quickBusy}>
+                            {quickBusy ? t('در حال آماده‌سازی سالن…', 'Preparing room…') : t('ورود مستقیم به سالن وبینار', 'Enter Webinar Room Directly')}
+                          </button>
+                        </div>
+                      </form>
+                      {quickErr && <p className="wbn-alert err" role="alert">{quickErr}</p>}
+                      {quickInfo && <p className="wbn-alert ok" role="status">{quickInfo}</p>}
+                      {roomUrl && (
+                        <div id="wbn-room-ready-box" className="wbn-room-ready" style={{ marginTop: 12 }}>
+                          <div className="wbn-btn-row">
+                            <a className="solid" href={roomUrl} target="_blank" rel="noopener noreferrer">
+                              {t('باز کردن سالن وبینار در صفحه کامل (پیشنهادی)', 'Open Full-Screen Webinar Room (Recommended)')}
+                            </a>
+                            <button type="button" className="outline" onClick={() => setEmbedRoom((v) => !v)}>
+                              {embedRoom ? t('بستن نمای داخل صفحه', 'Close embedded view') : t('نمایش داخل همین صفحه', 'Open inside this page')}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </article>
+                  )}
 
                   <div className="wbn-two-col">
                     {/* Register */}

@@ -345,6 +345,7 @@ export default function AssessmentsAdmin({
         body: JSON.stringify({
           test_id: f.get('test_id'),
           title: f.get('title'),
+          access_code: String(f.get('access_code') || '').trim() || undefined,
           max_participants: Number(f.get('max')),
           expires_at: f.get('expires') ? new Date(String(f.get('expires'))).toISOString() : null,
           is_active: true,
@@ -835,7 +836,11 @@ export default function AssessmentsAdmin({
               </label>
               <label>
                 {t('عنوان مدرسه یا گروه', 'School/group title')}
-                <input name="title" required maxLength={200} />
+                <input name="title" required maxLength={200} placeholder={t('مثلاً: دبیرستان مهر — پایه نهم', 'e.g. Mehr High School — Grade 9')} />
+              </label>
+              <label>
+                {t('رمز یکسان گروهی (دلخواه — اختیاری)', 'Shared group password (custom — optional)')}
+                <input name="access_code" dir="ltr" maxLength={40} placeholder={t('مثلاً: MEHR1405 (خالی = تولید کد کوتاه خودکار)', 'e.g. MEHR1405 (blank = auto 6-char code)')} />
               </label>
               <label>
                 {t('حداکثر تعداد شرکت‌کنندگان', 'Participant limit')}
@@ -875,6 +880,18 @@ export default function AssessmentsAdmin({
                 <button
                   type="button"
                   className="outline"
+                  onClick={() => {
+                    const link = `${location.origin}/assessments/?code=${encodeURIComponent(g.access_code)}`;
+                    const txt = `آزمون گروهی «${g.title}» — مؤسسه آرامش بادصبا\nرمز یکسان ورود: ${g.access_code}\nلینک مستقیم ورود: ${link}`;
+                    void navigator.clipboard?.writeText(txt);
+                    setNotice(t('متن دعوت (لینک + رمز یکسان) کپی شد.', 'Invite message (link + shared code) copied.'));
+                  }}
+                >
+                  {t('کپی متن دعوت (لینک + رمز)', 'Copy invite (link + code)')}
+                </button>
+                <button
+                  type="button"
+                  className="outline"
                   onClick={() =>
                     void run(async () => {
                       await request(`${api}/groups/${g.id}`, { method: 'PATCH', body: JSON.stringify({ is_active: !g.is_active }) });
@@ -890,7 +907,7 @@ export default function AssessmentsAdmin({
                   disabled={busy || downloading === g.id + 'xlsx'}
                   onClick={() => void run(() => downloadGroup(g.id, 'xlsx'))}
                 >
-                  {downloading === g.id + 'xlsx' ? t('در حال دریافت…', 'Downloading…') : t('دانلود اکسل گروهی (.xlsx)', 'Download group Excel (.xlsx)')}
+                  {downloading === g.id + 'xlsx' ? t('در حال دریافت…', 'Downloading…') : t('اکسل تجمیعی گروهی (.xlsx)', 'Aggregated group Excel (.xlsx)')}
                 </button>
                 <button
                   type="button"
@@ -898,7 +915,7 @@ export default function AssessmentsAdmin({
                   disabled={busy || downloading === g.id + 'pdf'}
                   onClick={() => void run(() => downloadGroup(g.id, 'pdf'))}
                 >
-                  {downloading === g.id + 'pdf' ? t('در حال دریافت…', 'Downloading…') : t('دانلود گزارش PDF گروهی', 'Download group PDF report')}
+                  {downloading === g.id + 'pdf' ? t('در حال دریافت…', 'Downloading…') : t('گزارش تحلیلی گروهی (.pdf)', 'Group analytical report (.pdf)')}
                 </button>
               </div>
             </article>
