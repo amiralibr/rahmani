@@ -271,8 +271,8 @@ export default function AssessmentsAdmin({
       setRaw(JSON.stringify(res.schema_json, null, 2));
       setHtmlInfo(
         t(
-          `فایل HTML با موفقیت استخراج و دوزبانه (فارسی + انگلیسی) شد: ${res.stats?.questions || 0} سؤال در ${res.stats?.subscales || 0} خرده‌مقیاس. پس از بررسی عنوان و وضعیت (پیش‌نویس/منتشرشده)، دکمه «اعتبارسنجی و ذخیره آزمون» را بزنید تا گزارش فردی و گروهی (PDF و Excel) برای آن فعال شود.`,
-          `HTML extracted & translated (FA + EN): ${res.stats?.questions || 0} questions across ${res.stats?.subscales || 0} subscales. Review fields and click "Validate and save" to enable individual & group PDF/Excel reporting.`,
+          `فایل HTML با موفقیت استخراج شد (${res.stats?.extractor === 'local' ? 'پردازش مستقیم و آفلاین سرور' : 'هوش مصنوعی'}): ${res.stats?.questions || 0} سؤال در ${res.stats?.subscales || 0} خرده‌مقیاس${res.stats?.recommendations ? ` + ${res.stats.recommendations} بسته توصیه` : ''}${res.stats?.bilingual ? ' (دوزبانه FA+EN)' : ' (نسخه فارسی آماده ذخیره)'}. اکنون وضعیت را روی «منتشرشده» بگذارید و دکمه «اعتبارسنجی و ذخیره آزمون» را بزنید.`,
+          `HTML extracted (${res.stats?.extractor === 'local' ? 'direct offline parser' : 'AI'}): ${res.stats?.questions || 0} questions across ${res.stats?.subscales || 0} subscales${res.stats?.bilingual ? ' (FA+EN)' : ''}. Set status to Published and click "Validate and save".`,
         ),
       );
     } catch (x: any) {

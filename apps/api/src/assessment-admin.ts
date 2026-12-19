@@ -2,6 +2,7 @@ import {autoFillObjectPairs,autoTranslateSchemaBilingual,slugifyFromText} from '
 import {BadRequestException,ConflictException,Body,Controller,Get,Inject,NotFoundException,Param,ParseUUIDPipe,Patch,Post,Query,Req,UseGuards} from '@nestjs/common';
 import {DataSource,MigrationInterface,QueryRunner} from 'typeorm';
 import {randomBytes,randomUUID} from 'node:crypto';
+import * as vm from 'node:vm';
 import {ManagerGuard} from './panels';
 import {validateAssessmentSchema} from './assessments';
 
@@ -236,6 +237,591 @@ function normalizeOptionsList(rawOpts: any[], reverse = false): any[] {
     return mapped.map((m, idx) => ({ ...m, value: vals[idx] }));
   }
   return mapped;
+}
+
+
+function decodeBasicEntities(s: string): string {
+  return String(s || '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&zwnj;/gi, '\u200c')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'");
+}
+
+function stripTagsToText(htmlFrag: string, maxLen = 1200): string {
+  return cleanSafeText(
+    decodeBasicEntities(String(htmlFrag || '').replace(/<[^>]+>/g, ' ')),
+    maxLen,
+  );
+}
+
+function toLatinDigits(s: string): string {
+  return String(s || '')
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632));
+}
+
+function extractBalancedJsDataVars(scriptText: string): Record<string, any> {
+  const vars: Record<string, any> = {};
+  const src = String(scriptText || '');
+  const declRe = /(?:^|[;\n\r{}])\s*(?:(?:var|let|const)\s+|window\.)([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*([\[{])/g;
+  const forbiddenOutsideStrings = /\b(function|eval|Function|constructor|__proto__|prototype|process|require|globalThis|import|fetch|while|for|document|window|new|class|async|await)\b|=>/;
+  let m: RegExpExecArray | null;
+
+  while ((m = declRe.exec(src)) !== null) {
+    const varName = m[1];
+    const openIdx = m.index + m[0].length - 1;
+    const openCh = src[openIdx];
+    const closeCh = openCh === '[' ? ']' : '}';
+    let depth = 0;
+    let inStr: string | null = null;
+    let esc = false;
+    let inLineComment = false;
+    let inBlockComment = false;
+    let endIdx = -1;
+    const outsideBuf: string[] = [];
+
+    for (let i = openIdx; i < src.length; i++) {
+      const ch = src[i];
+      const next = src[i + 1] || '';
+
+      if (inLineComment) {
+        if (ch === '\n' || ch === '\r') inLineComment = false;
+        continue;
+      }
+      if (inBlockComment) {
+        if (ch === '*' && next === '/') {
+          inBlockComment = false;
+          i++;
+        }
+        continue;
+      }
+      if (inStr) {
+        if (esc) {
+          esc = false;
+          continue;
+        }
+        if (ch === '\\') {
+          esc = true;
+          continue;
+        }
+        if (ch === inStr) {
+          inStr = null;
+        }
+        continue;
+      }
+
+      if (ch === '/' && next === '/') {
+        inLineComment = true;
+        i++;
+        continue;
+      }
+      if (ch === '/' && next === '*') {
+        inBlockComment = true;
+        i++;
+        continue;
+      }
+      if (ch === '"' || ch === "'" || ch === '`') {
+        inStr = ch;
+        outsideBuf.push(' ');
+        continue;
+      }
+
+      outsideBuf.push(ch);
+      if (ch === openCh) depth++;
+      else if (ch === closeCh) {
+        depth--;
+        if (depth === 0) {
+          endIdx = i;
+          break;
+        }
+      }
+    }
+
+    if (endIdx <= openIdx) continue;
+    const expr = src.slice(openIdx, endIdx + 1);
+    if (expr.length > 900_000) continue;
+    const outsideText = outsideBuf.join('');
+    if (forbiddenOutsideStrings.test(outsideText)) continue;
+
+    try {
+      const baseCtx = Object.create(null);
+      for (const [k, v] of Object.entries(vars)) baseCtx[k] = v;
+      const sandbox = vm.createContext(baseCtx, {
+        codeGeneration: { strings: false, wasm: false },
+      });
+      const evaluated = vm.runInContext(`(${expr})`, sandbox, { timeout: 80 });
+      if (evaluated !== undefined && evaluated !== null) {
+        vars[varName] = JSON.parse(JSON.stringify(evaluated));
+      }
+    } catch {
+      // Ignore non-pure or unparseable expressions safely
+    }
+  }
+  return vars;
+}
+
+function normalizeLikertFromArray(arr: any[]): Array<{ v: number; l: string; label_en?: string }> | null {
+  if (!Array.isArray(arr) || arr.length < 2 || arr.length > 7) return null;
+  if (arr.every((x) => typeof x === 'string' && x.trim().length > 0 && x.trim().length <= 60)) {
+    return arr.map((x, idx) => ({ v: idx, l: cleanSafeText(x, 80) }));
+  }
+  if (arr.every((x) => x && typeof x === 'object' && (x.label || x.label_fa || x.l || x.text || x.name))) {
+    const rawVals = arr.map((x, idx) => {
+      const rv = x.value ?? x.v ?? x.score;
+      return Number.isFinite(Number(rv)) ? Number(rv) : idx;
+    });
+    const minVal = Math.min(...rawVals);
+    const shiftToZero = minVal === 1 && Math.max(...rawVals) === arr.length;
+    return arr.map((x, idx) => ({
+      v: shiftToZero ? rawVals[idx] - 1 : rawVals[idx],
+      l: cleanSafeText(x.label_fa || x.label || x.l || x.text || x.name, 80),
+      ...(x.label_en ? { label_en: cleanSafeText(x.label_en, 80) } : {}),
+    }));
+  }
+  return null;
+}
+
+function detectReverseFlag(text: string, obj?: any): { cleanText: string; reverse: boolean } {
+  const raw = String(text || '');
+  let rev = Boolean(obj && (obj.r === true || obj.reverse === true || obj.rev === true || obj.isReverse === true || obj.inverted === true));
+  const revPattern = /\s*[\(（\[]\s*(?:معکوس|نمره[\s\u200c]*دهی\s*معکوس|reverse|reversed|R)\s*[\)）\]]\s*/gi;
+  if (revPattern.test(raw)) rev = true;
+  const cleaned = raw.replace(revPattern, ' ').replace(/\s+/g, ' ').trim();
+  return { cleanText: cleaned || raw.trim(), reverse: rev };
+}
+
+function guessCategoryFromText(text: string): string {
+  const t = String(text || '');
+  if (/والد|خانواده|همسر|ازدواج|زوج|فرزندپروری|والدگری/i.test(t)) return 'family';
+  if (/کودک|نوجوان|دبستان|پیش[\s\u200c]*دبستان/i.test(t)) return 'child';
+  if (/تحصیل|کنکور|یادگیری|مدرسه|دانش[\s\u200c]*آموز|شغل|رشته|هوش/i.test(t)) return 'academic';
+  if (/شخصیت|تیپ|مزاج|هوش هیجانی/i.test(t)) return 'personality';
+  return 'clinical';
+}
+
+function makeEnglishFallbackTitle(filename: string, titleFa: string): string {
+  const fromFile = String(filename || '')
+    .replace(/\.html?$/i, '')
+    .replace(/\(\d+\)/g, ' ')
+    .replace(/[_-]+/g, ' ')
+    .replace(/[^A-Za-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (fromFile.length >= 3) return fromFile.slice(0, 140);
+  return cleanSafeText(titleFa, 140) || 'Psychological Assessment';
+}
+
+function extractStaticHtmlRadioQuestions(rawHtml: string): any | null {
+  const cleaned = String(rawHtml || '')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ');
+  const radioRe = /<input\b[^>]*type\s*=\s*["']?radio["']?[^>]*>/gi;
+  const groups = new Map<string, { opts: Array<{ v: number; l: string }>; firstPos: number }>();
+  let m: RegExpExecArray | null;
+  while ((m = radioRe.exec(cleaned)) !== null) {
+    const tag = m[0];
+    const nameM = tag.match(/name\s*=\s*["']([^"']+)["']/i);
+    if (!nameM) continue;
+    const name = nameM[1].trim();
+    const valM = tag.match(/value\s*=\s*["']([^"']+)["']/i);
+    const after = cleaned.slice(m.index + tag.length, m.index + tag.length + 220);
+    const lblText = stripTagsToText(after.split(/<input|<\/label>|<\/div>|<\/li>/i)[0] || '', 80);
+    if (!groups.has(name)) groups.set(name, { opts: [], firstPos: m.index });
+    const g = groups.get(name)!;
+    const numV = valM && Number.isFinite(Number(valM[1])) ? Number(valM[1]) : g.opts.length;
+    g.opts.push({ v: numV, l: lblText || String(valM ? valM[1] : g.opts.length + 1) });
+  }
+  if (groups.size < 3) return null;
+
+  const questions: any[] = [];
+  let idx = 0;
+  for (const [name, g] of groups.entries()) {
+    if (g.opts.length < 2) continue;
+    const before = cleaned.slice(Math.max(0, g.firstPos - 600), g.firstPos);
+    const pMatches = Array.from(before.matchAll(/<(?:p|legend|h3|h4|label|div)[^>]*>([\s\S]*?)<\/(?:p|legend|h3|h4|label|div)>/gi));
+    const qRaw = pMatches.length ? stripTagsToText(pMatches[pMatches.length - 1][1], 500) : '';
+    if (!qRaw || qRaw.length < 4) continue;
+    idx++;
+    const { cleanText, reverse } = detectReverseFlag(qRaw);
+    const minV = Math.min(...g.opts.map((o) => o.v));
+    const normOpts = g.opts.map((o) => ({ v: minV === 1 ? o.v - 1 : o.v, l: o.l }));
+    questions.push({ id: `q_${idx}`, s: 'general', t: cleanText, r: reverse, o: normOpts });
+  }
+  if (questions.length < 3) return null;
+  return {
+    subscales: [{ key: 'general', name: 'شاخص کل', dir: 'direct' }],
+    questions,
+  };
+}
+
+export function extractAssessmentLocallyFromHtml(rawHtml: string, filename: string): any | null {
+  const html = String(rawHtml || '');
+  const h1M = html.match(/<header\b[^>]*>[\s\S]*?<h1\b[^>]*>([\s\S]*?)<\/h1>/i) || html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
+  const titleM = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
+  const headerPM = html.match(/<header\b[^>]*>[\s\S]*?<p\b[^>]*>([\s\S]*?)<\/p>/i);
+  const metaDescM = html.match(/<meta\b[^>]*name\s*=\s*["']description["'][^>]*content\s*=\s*["']([^"']+)["']/i);
+  const infoSectionM = html.match(/<(?:section|div)\b[^>]*id\s*=\s*["'](?:info|intro|instructions|guide)["'][^>]*>([\s\S]*?)<\/(?:section|div)>/i);
+  const infoPM = infoSectionM ? infoSectionM[1].match(/<p\b[^>]*>([\s\S]*?)<\/p>/i) : null;
+
+  const titleFa = stripTagsToText(h1M?.[1] || titleM?.[1] || '', 200) || cleanSafeText(filename.replace(/\.html?$/i, ''), 120);
+  const descriptionFa = stripTagsToText(headerPM?.[1] || metaDescM?.[1] || '', 1500);
+  const instructionsFa = stripTagsToText(infoPM?.[1] || '', 2500);
+
+  const durM = toLatinDigits(`${descriptionFa} ${instructionsFa}`).match(/(\d{1,2})\s*(?:دقیقه|min)/i);
+  const durationMin = durM ? Math.max(2, Math.min(90, Number(durM[1]))) : undefined;
+
+  const scripts = Array.from(html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi))
+    .map((m) => m[1])
+    .join('\n\n');
+
+  const vars = extractBalancedJsDataVars(scripts);
+  const varEntries = Object.entries(vars);
+
+  // Detect shared Likert scale array
+  let sharedLikert: Array<{ v: number; l: string; label_en?: string }> | null = null;
+  const preferredScaleNames = ['SC', 'SCALE', 'LIKERT', 'OPTIONS', 'CHOICES', 'OPTS', 'ANSWERS', 'scale', 'likert', 'options', 'choices', 'opts'];
+  for (const name of preferredScaleNames) {
+    if (Array.isArray(vars[name])) {
+      const norm = normalizeLikertFromArray(vars[name]);
+      if (norm) {
+        sharedLikert = norm;
+        break;
+      }
+    }
+  }
+  if (!sharedLikert) {
+    for (const [k, v] of varEntries) {
+      if (/^(LN|LC|CL|COLORS|LEVEL|TABS|STEPS|SHOW)/i.test(k)) continue;
+      if (Array.isArray(v) && v.length >= 3 && v.length <= 7) {
+        const norm = normalizeLikertFromArray(v);
+        if (norm && norm.every((o) => !o.l.startsWith('#') && !/^b\d$/i.test(o.l))) {
+          sharedLikert = norm;
+          break;
+        }
+      }
+    }
+  }
+
+  // Detect level labels & colors (e.g. LN=["نیازمند توجه","در حال رشد","قوی"], CL=["#c8553d","#e0a526","#2f8f5b"])
+  let levelNames: string[] | null = null;
+  let levelColors: string[] | null = null;
+  for (const [k, v] of varEntries) {
+    if (!Array.isArray(v) || v.length < 2 || v.length > 5) continue;
+    if (/^(LN|LEVEL_NAMES|LEVELS_LABELS|LABELS)$/i.test(k) && v.every((x) => typeof x === 'string')) {
+      levelNames = v.map((x) => cleanSafeText(x, 60));
+    }
+    if (/^(CL|COLORS|LEVEL_COLORS)$/i.test(k) && v.every((x) => typeof x === 'string' && /^#[0-9a-f]{3,8}$/i.test(x.trim()))) {
+      levelColors = v.map((x) => x.trim());
+    }
+  }
+
+  // Detect percentage thresholds like p<45?0:p<70?1:2
+  let pctCutoffs: [number, number] | null = null;
+  const cutM = scripts.match(/\bp\s*<\s*(\d{1,2})\s*\?\s*0\s*:\s*p\s*<\s*(\d{1,2})\s*\?\s*1\s*:\s*2/);
+  if (cutM) {
+    const c1 = Number(cutM[1]);
+    const c2 = Number(cutM[2]);
+    if (c1 > 0 && c2 > c1 && c2 < 100) pctCutoffs = [c1, c2];
+  }
+
+  // Pattern A: Nested domains/subscales array (e.g. D = [{ n, s, q: [...] }, ...])
+  let domainsArr: any[] | null = null;
+  for (const [, v] of varEntries) {
+    if (!Array.isArray(v) || v.length < 1) continue;
+    const nestedValid = v.filter(
+      (item) =>
+        item &&
+        typeof item === 'object' &&
+        (item.n || item.name || item.name_fa || item.title || item.title_fa) &&
+        Array.isArray(item.q || item.questions || item.items) &&
+        (item.q || item.questions || item.items).length >= 1,
+    );
+    if (nestedValid.length === v.length && nestedValid.reduce((acc, it) => acc + (it.q || it.questions || it.items).length, 0) >= 3) {
+      domainsArr = v;
+      break;
+    }
+  }
+
+  if (domainsArr) {
+    const subscales: any[] = [];
+    const questions: any[] = [];
+    const recommendations: any[] = [];
+    const defaultLikert = sharedLikert || [
+      { v: 0, l: 'هرگز' },
+      { v: 1, l: 'به‌ندرت' },
+      { v: 2, l: 'گاهی' },
+      { v: 3, l: 'اغلب' },
+      { v: 4, l: 'همیشه' },
+    ];
+    const maxOptVal = Math.max(...defaultLikert.map((o) => o.v), 1);
+
+    // Find matching recommendations array R (same length as domainsArr)
+    let recsArr: any[] | null = null;
+    for (const [, v] of varEntries) {
+      if (
+        Array.isArray(v) &&
+        v.length === domainsArr.length &&
+        v !== domainsArr &&
+        v.every((it) => it && typeof it === 'object' && (it.l || it.L || it.low || it.items || it.recommendations))
+      ) {
+        recsArr = v;
+        break;
+      }
+    }
+
+    let qCounter = 0;
+    domainsArr.forEach((dom: any, dIdx: number) => {
+      const rawKey = String(dom.key || dom.id || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
+      const key = rawKey && /^[a-z][a-z0-9_]{1,30}$/.test(rawKey) ? rawKey : `dom_${dIdx + 1}`;
+      const nameFa = cleanSafeText(dom.name_fa || dom.name || dom.title_fa || dom.title || dom.n || `بخش ${dIdx + 1}`, 120);
+      const nameEn = cleanSafeText(dom.name_en || dom.title_en || '', 120);
+      const qList: any[] = dom.q || dom.questions || dom.items || [];
+      const domMax = Math.max(1, qList.length * maxOptVal);
+
+      qList.forEach((rawItem: any, qIdx: number) => {
+        qCounter++;
+        const isObj = rawItem && typeof rawItem === 'object';
+        const rawText = isObj
+          ? String(rawItem.text_fa || rawItem.text || rawItem.t || rawItem.q || rawItem.question || '')
+          : String(rawItem || '');
+        if (!rawText.trim()) return;
+        const { cleanText, reverse } = detectReverseFlag(rawText, isObj ? rawItem : undefined);
+        const itemOpts = isObj && Array.isArray(rawItem.options || rawItem.o)
+          ? normalizeLikertFromArray(rawItem.options || rawItem.o)
+          : null;
+        questions.push({
+          id: isObj && rawItem.id ? String(rawItem.id) : `d${dIdx + 1}_q${qIdx + 1}`,
+          s: key,
+          t: cleanText,
+          ...(isObj && rawItem.text_en ? { text_en: cleanSafeText(rawItem.text_en, 600) } : {}),
+          r: reverse,
+          ...(itemOpts ? { o: itemOpts } : {}),
+        });
+      });
+
+      const c1Pct = pctCutoffs ? pctCutoffs[0] : 45;
+      const c2Pct = pctCutoffs ? pctCutoffs[1] : 70;
+      const lowMax = Math.max(1, Math.floor((c1Pct / 100) * domMax) - (Math.round((Math.floor((c1Pct / 100) * domMax) / domMax) * 100) >= c1Pct ? 1 : 0));
+      const midMax = Math.max(lowMax + 1, Math.floor((c2Pct / 100) * domMax) - (Math.round((Math.floor((c2Pct / 100) * domMax) / domMax) * 100) >= c2Pct ? 1 : 0));
+
+      const levels = Array.isArray(dom.levels) && dom.levels.length >= 2
+        ? dom.levels
+        : [
+            {
+              key: 'low',
+              label: levelNames?.[0] || 'نیازمند توجه',
+              max: lowMax,
+              color: levelColors?.[0] || '#c8553d',
+            },
+            {
+              key: 'moderate',
+              label: levelNames?.[1] || 'در حال رشد',
+              max: midMax,
+              color: levelColors?.[1] || '#e0a526',
+            },
+            {
+              key: 'high',
+              label: levelNames?.[2] || 'قوی',
+              max: domMax,
+              color: levelColors?.[2] || '#2f8f5b',
+            },
+          ];
+
+      subscales.push({
+        key,
+        name: nameFa,
+        ...(nameEn ? { name_en: nameEn } : {}),
+        dir: dom.direction === 'reverse' || dom.dir === 'reverse' ? 'reverse' : 'direct',
+        max: domMax,
+        levels,
+      });
+
+      if (recsArr && recsArr[dIdx]) {
+        const rr = recsArr[dIdx];
+        const lowItems = [
+          ...(typeof rr.l === 'string' && rr.l.trim() ? [rr.l.trim()] : []),
+          ...(Array.isArray(rr.L) ? rr.L : Array.isArray(rr.low) ? rr.low : []),
+        ].filter(Boolean);
+        if (lowItems.length) {
+          recommendations.push({
+            subscale: key,
+            op: '<=',
+            threshold: lowMax,
+            color: levelColors?.[0] || '#c8553d',
+            items: lowItems,
+          });
+        }
+        const highItems = [
+          ...(typeof rr.h === 'string' && rr.h.trim() ? [rr.h.trim()] : []),
+          ...(Array.isArray(rr.H) ? rr.H.slice(0, 2) : Array.isArray(rr.high) ? rr.high.slice(0, 2) : []),
+        ].filter(Boolean);
+        if (highItems.length) {
+          recommendations.push({
+            subscale: key,
+            op: '>=',
+            threshold: midMax + 1,
+            color: levelColors?.[2] || '#2f8f5b',
+            items: highItems,
+          });
+        }
+      }
+    });
+
+    if (questions.length >= 2) {
+      return {
+        title_fa: titleFa,
+        title_en: makeEnglishFallbackTitle(filename, titleFa),
+        description_fa: descriptionFa,
+        instructions_fa: instructionsFa || 'لطفاً هر گویه را با دقت بخوانید و گزینه‌ای را انتخاب کنید که با وضعیت واقعی شما بیشترین تطابق را دارد.',
+        category: guessCategoryFromText(`${titleFa} ${descriptionFa}`),
+        ageLabel_fa: /والد|خانواده/i.test(titleFa) ? 'والدین و خانواده‌ها' : 'عمومی',
+        durationMin: durationMin || Math.max(5, Math.ceil(questions.length * 0.35)),
+        forms: ['self'],
+        ageGroups: ['all'],
+        likert: defaultLikert,
+        subscales,
+        questions,
+        recommendations,
+        defaultRecommendations: [
+          'پیشنهاد می‌شود در چهار هفتهٔ آینده ۱ تا ۲ تغییر کوچک و مشخص را از میان توصیه‌های گزارش انتخاب کرده و به‌صورت منظم تمرین کنید.',
+          'در صورت نیاز به تحلیل عمیق‌تر نتایج یا دریافت برنامهٔ تخصصی، می‌توانید جلسهٔ مشاوره با متخصصان آرامش بادصبا رزرو کنید.',
+        ],
+      };
+    }
+  }
+
+  // Pattern B: Flat questions array (e.g. QUESTIONS = [{ text/q/t, subscale/s/dim, r/reverse, options }])
+  let flatQs: any[] | null = null;
+  for (const [, v] of varEntries) {
+    if (!Array.isArray(v) || v.length < 3) continue;
+    const qMatches = v.filter(
+      (it) => it && typeof it === 'object' && typeof (it.text_fa || it.text || it.q || it.question || it.t || it.prompt) === 'string',
+    );
+    if (qMatches.length >= Math.max(3, Math.floor(v.length * 0.7))) {
+      flatQs = qMatches;
+      break;
+    }
+  }
+
+  if (flatQs) {
+    // Check for separate subscales array or map
+    const subDefMap = new Map<string, any>();
+    for (const [k, v] of varEntries) {
+      if (v === flatQs) continue;
+      if (/sub|dim|dom|cat|fac|scale/i.test(k) && Array.isArray(v) && v.every((x) => x && typeof x === 'object' && (x.key || x.id) && (x.name || x.name_fa || x.title || x.label))) {
+        for (const s of v) {
+          const sk = cleanSafeText(s.key || s.id, 40).toLowerCase().replace(/[^a-z0-9_]/g, '_');
+          if (sk) subDefMap.set(sk, s);
+        }
+      } else if (/sub|dim|dom|cat|fac|scale/i.test(k) && v && typeof v === 'object' && !Array.isArray(v)) {
+        for (const [skRaw, sv] of Object.entries(v as Record<string, any>)) {
+          const sk = cleanSafeText(skRaw, 40).toLowerCase().replace(/[^a-z0-9_]/g, '_');
+          if (!sk) continue;
+          if (typeof sv === 'string') subDefMap.set(sk, { key: sk, name: sv });
+          else if (sv && typeof sv === 'object' && (sv.name || sv.name_fa || sv.title || sv.label)) subDefMap.set(sk, { key: sk, ...sv });
+        }
+      }
+    }
+
+    const usedSubs = new Map<string, any>();
+    const questions = flatQs.map((rawItem: any, idx: number) => {
+      const rawText = String(rawItem.text_fa || rawItem.text || rawItem.q || rawItem.question || rawItem.t || rawItem.prompt || '');
+      const { cleanText, reverse } = detectReverseFlag(rawText, rawItem);
+      const rawSub = cleanSafeText(rawItem.subscale || rawItem.s || rawItem.domain || rawItem.dim || rawItem.category || rawItem.factor || 'general', 40)
+        .toLowerCase()
+        .replace(/[^a-z0-9_]/g, '_') || 'general';
+      if (!usedSubs.has(rawSub)) {
+        const def = subDefMap.get(rawSub);
+        usedSubs.set(rawSub, {
+          key: rawSub,
+          name: cleanSafeText(def?.name_fa || def?.name || def?.title || def?.label || (rawSub === 'general' ? 'شاخص کل' : rawSub), 120),
+          dir: def?.direction === 'reverse' || def?.dir === 'reverse' ? 'reverse' : 'direct',
+          ...(def?.max || def?.maxScore ? { max: Number(def.max || def.maxScore) } : {}),
+          ...(Array.isArray(def?.levels) ? { levels: def.levels } : {}),
+        });
+      }
+      const itemOpts = Array.isArray(rawItem.options || rawItem.o || rawItem.choices)
+        ? normalizeLikertFromArray(rawItem.options || rawItem.o || rawItem.choices)
+        : null;
+      return {
+        id: rawItem.id ? String(rawItem.id) : `q_${idx + 1}`,
+        s: rawSub,
+        t: cleanText,
+        ...(rawItem.text_en ? { text_en: cleanSafeText(rawItem.text_en, 600) } : {}),
+        r: reverse,
+        ...(itemOpts ? { o: itemOpts } : {}),
+      };
+    });
+
+    return {
+      title_fa: titleFa,
+      title_en: makeEnglishFallbackTitle(filename, titleFa),
+      description_fa: descriptionFa,
+      instructions_fa: instructionsFa || 'لطفاً به تمامی سؤالات با دقت پاسخ دهید.',
+      category: guessCategoryFromText(`${titleFa} ${descriptionFa}`),
+      ageLabel_fa: 'عمومی',
+      durationMin: durationMin || Math.max(5, Math.ceil(questions.length * 0.35)),
+      forms: ['self'],
+      ageGroups: ['all'],
+      ...(sharedLikert ? { likert: sharedLikert } : {}),
+      subscales: Array.from(usedSubs.values()),
+      questions,
+    };
+  }
+
+  // Pattern C: Structured schema object (e.g. CONFIG/SCHEMA/DATA = { questions: [...], subscales: [...] })
+  for (const [, v] of varEntries) {
+    if (v && typeof v === 'object' && !Array.isArray(v) && Array.isArray((v as any).questions) && (v as any).questions.length >= 3) {
+      return {
+        title_fa: (v as any).title_fa || (v as any).title || titleFa,
+        title_en: (v as any).title_en || makeEnglishFallbackTitle(filename, titleFa),
+        description_fa: (v as any).description_fa || descriptionFa,
+        instructions_fa: (v as any).instructions_fa || instructionsFa,
+        ...(v as any),
+      };
+    }
+  }
+
+  // Pattern D: Static HTML radio buttons fallback
+  const staticExtracted = extractStaticHtmlRadioQuestions(html);
+  if (staticExtracted) {
+    return {
+      title_fa: titleFa,
+      title_en: makeEnglishFallbackTitle(filename, titleFa),
+      description_fa: descriptionFa,
+      instructions_fa: instructionsFa || 'لطفاً به تمامی سؤالات پاسخ دهید.',
+      category: guessCategoryFromText(`${titleFa} ${descriptionFa}`),
+      ageLabel_fa: 'عمومی',
+      durationMin: durationMin || Math.max(5, Math.ceil(staticExtracted.questions.length * 0.35)),
+      forms: ['self'],
+      ageGroups: ['all'],
+      ...staticExtracted,
+    };
+  }
+
+  return null;
+}
+
+async function withTimeoutFallback<T>(promise: Promise<T>, fallback: T, ms = 22000): Promise<{ value: T; ok: boolean }> {
+  let timer: any;
+  try {
+    const value = await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('timeout')), ms);
+      }),
+    ]);
+    return { value, ok: true };
+  } catch (err: any) {
+    console.warn('[assessments] non-fatal translation fallback:', err?.message || err);
+    return { value: fallback, ok: false };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function buildValidatedBilingualPayload(extracted: any, filename: string) {
@@ -481,8 +1067,8 @@ function buildValidatedBilingualPayload(extracted: any, filename: string) {
  }
 
  @Patch('tests/:id/schema') async updateSchema(@Param('id',ParseUUIDPipe) id:string,@Body() b:any){
-  const translatedSchema=await autoTranslateSchemaBilingual(b?.schema_json);
-  const schema=validateAssessmentSchema(translatedSchema);
+  const tr=await withTimeoutFallback(autoTranslateSchemaBilingual(b?.schema_json),b?.schema_json,20000);
+  const schema=validateAssessmentSchema(tr.value);
   const rows=await this.db.query('UPDATE psych_tests SET schema_json=$2::jsonb,updated_at=now() WHERE id=$1 RETURNING id,slug',[id,JSON.stringify(schema)]);
   if(!rows.length)throw new NotFoundException();
   return {ok:true,id:rows[0].id,slug:rows[0].slug,questionCount:(schema.questions||[]).length};
@@ -493,18 +1079,44 @@ function buildValidatedBilingualPayload(extracted: any, filename: string) {
   const filename=typeof body?.filename==='string'?body.filename:'assessment.html';
   if(!html.trim()||html.length<80)throw new BadRequestException('فایل HTML معتبر نیست یا خالی است.');
   if(html.length>3_800_000)throw new BadRequestException('حداکثر حجم مجاز فایل HTML برابر ۳.۸ مگابایت است.');
-  const cleaned=stripHtmlNoiseForAi(html);
-  let extracted:any;
+
+  let extracted:any=null;
+  let extractor:'local'|'ai'='local';
   try{
-   extracted=await callAiHtmlExtractor(cleaned,filename);
+   extracted=extractAssessmentLocallyFromHtml(html,filename);
   }catch(err:any){
-   console.error('[parse-html] extract failed:', err?.message||err);
-   throw new BadRequestException(`استخراج هوشمند فایل HTML انجام نشد: ${String(err?.message||err).slice(0,180)}`);
+   console.warn('[parse-html] local extractor error:', err?.message||err);
+   extracted=null;
   }
+
+  if(!extracted){
+   extractor='ai';
+   const cleaned=stripHtmlNoiseForAi(html);
+   try{
+    extracted=await callAiHtmlExtractor(cleaned,filename);
+   }catch(err:any){
+    console.error('[parse-html] AI fallback failed:', err?.message||err);
+    throw new BadRequestException(`ساختار سؤالات در فایل HTML به‌صورت مستقیم قابل تشخیص نبود و ارتباط با سرویس هوش مصنوعی هم برقرار نشد (${String(err?.message||err).slice(0,120)}).`);
+   }
+  }
+
   const built=buildValidatedBilingualPayload(extracted,filename);
-  const meta=await autoFillObjectPairs(built,[['title_fa','title_en',200],['description_fa','description_en',2000],['instructions_fa','instructions_en',3000]],false);
-  const translatedSchema=await autoTranslateSchemaBilingual(built.schema_json);
-  const schema=validateAssessmentSchema(translatedSchema);
+  if(!built.title_en)built.title_en=makeEnglishFallbackTitle(filename,built.title_fa);
+
+  const metaRes=await withTimeoutFallback(
+   autoFillObjectPairs(built,[['title_fa','title_en',200],['description_fa','description_en',2000],['instructions_fa','instructions_en',3000]],false),
+   built,
+   18000,
+  );
+  const meta=metaRes.value;
+  if(!meta.title_en||!String(meta.title_en).trim())meta.title_en=makeEnglishFallbackTitle(filename,meta.title_fa);
+
+  const schRes=await withTimeoutFallback(
+   autoTranslateSchemaBilingual(built.schema_json),
+   built.schema_json,
+   24000,
+  );
+  const schema=validateAssessmentSchema(schRes.value);
   const slug=slugifyFromText(meta.title_en||meta.title_fa,'test');
   return {
    ok:true,
@@ -521,15 +1133,25 @@ function buildValidatedBilingualPayload(extracted: any, filename: string) {
     questions:(schema.questions||[]).length,
     subscales:(schema.subscales||[]).length,
     forms:(schema.forms||[]).length,
-    bilingual:true,
+    recommendations:(schema.recommendations||[]).length,
+    extractor,
+    bilingual:Boolean(metaRes.ok&&schRes.ok),
    },
   };
  }
 
  @Post('tests/import') async importJson(@Body() rawBody:any,@Req() req:any){
-  const b=await autoFillObjectPairs(rawBody||{},[['title_fa','title_en',200],['description_fa','description_en',2000],['instructions_fa','instructions_en',3000]],false);
-  const translatedSchema=await autoTranslateSchemaBilingual(b?.schema_json);
-  const schema=validateAssessmentSchema(translatedSchema);
+  const fallbackBody={...(rawBody||{})};
+  if(!fallbackBody.title_en&&fallbackBody.title_fa)fallbackBody.title_en=makeEnglishFallbackTitle(String(fallbackBody.slug||''),String(fallbackBody.title_fa));
+  const bRes=await withTimeoutFallback(
+   autoFillObjectPairs(fallbackBody,[['title_fa','title_en',200],['description_fa','description_en',2000],['instructions_fa','instructions_en',3000]],false),
+   fallbackBody,
+   18000,
+  );
+  const b=bRes.value;
+  if(!b.title_en||!String(b.title_en).trim())b.title_en=makeEnglishFallbackTitle(String(b.slug||''),String(b.title_fa||''));
+  const trRes=await withTimeoutFallback(autoTranslateSchemaBilingual(b?.schema_json),b?.schema_json,24000);
+  const schema=validateAssessmentSchema(trRes.value);
   const slug=String(b.slug||schema.slug||'').trim()||slugifyFromText(b.title_en||b.title_fa,'test');
   if(!/^[a-z0-9][a-z0-9-]{2,100}$/.test(slug))throw new BadRequestException('slug format invalid');
   for(const key of ['title_fa','title_en'])if(typeof b[key]!=='string'||!b[key].trim()||b[key].length>200)throw new BadRequestException(`${key} is required (max 200)`);
