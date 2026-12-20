@@ -181,8 +181,8 @@ export async function rewriteInstagramPostWithLocalAi(
   const cleanOcr = stripInstagramNoise(ocrText);
   const cleanTopic = stripInstagramNoise(captionRaw);
   const sourceMaterial = [
-    cleanOcr ? `متن تصویر پست:\n${cleanOcr.slice(0, 700)}` : '',
-    cleanTopic ? `موضوع پست (کپی نکن، فقط ایده بگیر):\n${cleanTopic.slice(0, 900)}` : '',
+    cleanOcr ? `متن پوستر:\n${cleanOcr.slice(0, 500)}` : '',
+    cleanTopic ? `موضوع پست (فقط برای ایده؛ عیناً کپی نکن):\n${cleanTopic.slice(0, 700)}` : '',
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -192,11 +192,17 @@ export async function rewriteInstagramPostWithLocalAi(
   const keepAlive = (process.env.OLLAMA_KEEP_ALIVE || '2m').trim();
 
   if (localUrl && localModel && sourceMaterial) {
-    const sys = `تو نویسنده مجله علمی کلینیک روانشناسی آرامش بادصبا هستی.
-بر اساس موضوع پست داده شده، یک یادداشت مجله‌ای رسمی و خواندنی به فارسی بنویس.
-هرگز کپشن اینستاگرام را کپی نکن و از ایموجی، هشتگ، آیدی یا شماره تماس استفاده نکن.
-فقط JSON معتبر با این ساختار برگردان:
-{"title_fa":"عنوان رسمی فارسی","summary_fa":"چکیده روان در ۲ جمله","sections":[{"heading":"تیتر کوتاه اول","body":"توضیح علمی در ۲ تا ۳ جمله"},{"heading":"پیشنهاد کاربردی","body":"راهکار عملی در ۲ تا ۳ جمله"}]}`;
+    const sys = `تو سردبیر مجله علمی کلینیک روانشناسی آرامش بادصبا هستی.
+بر اساس موضوع پست داده شده، یک یادداشت کوتاه، رسمی، روان و خواندنی به فارسی استاندارد برای مجله سایت بنویس.
+قوانین:
+- هرگز کپشن اینستاگرام را کپی نکن و هیچ ایموجی، هشتگ، آیدی یا شماره تماس نیاور.
+- دقیقاً با همین ۶ برچسب پاسخ بده و چیز اضافه‌ای ننویس:
+عنوان: <یک عنوان رسمی و جذاب فارسی>
+چکیده: <دو جمله روان درباره اهمیت موضوع>
+تیتر۱: <تیتر کوتاه بخش اول>
+متن۱: <دو تا سه جمله توضیح علمی و دقیق>
+تیتر۲: <تیتر کوتاه بخش دوم>
+متن۲: <دو تا سه جمله راهکار عملی برای والدین یا مخاطبان>`;
 
     const ac = new AbortController();
     const timer = setTimeout(() => ac.abort(), 120000);
@@ -208,11 +214,10 @@ export async function rewriteInstagramPostWithLocalAi(
           model: localModel,
           stream: false,
           keep_alive: keepAlive,
-          format: 'json',
           options: {
-            temperature: 0.3,
-            num_ctx: 2048,
-            num_predict: 460,
+            temperature: 0.25,
+            num_ctx: 1536,
+            num_predict: 340,
           },
           messages: [
             { role: 'system', content: sys },
@@ -223,35 +228,53 @@ export async function rewriteInstagramPostWithLocalAi(
       });
       if (r.ok) {
         const d: any = await r.json().catch(() => null);
-        const raw = typeof d?.message?.content === 'string' ? d.message.content.trim() : '';
-        const sIdx = raw.indexOf('{');
-        const eIdx = raw.lastIndexOf('}');
-        if (sIdx !== -1 && eIdx > sIdx) {
-          const parsed = JSON.parse(raw.slice(sIdx, eIdx + 1));
-          const aiTitle = stripInstagramNoise(titleOverride || parsed?.title_fa || '').slice(0, 120);
-          const aiSummary = stripInstagramNoise(parsed?.summary_fa || '').slice(0, 260);
-          const sections = Array.isArray(parsed?.sections)
-            ? parsed.sections
-                .map((sec: any) => {
-                  const h = stripInstagramNoise(sec?.heading || '').slice(0, 100);
-                  const b = stripInstagramNoise(sec?.body || '').slice(0, 2000);
-                  return h && b ? `${h}\n${b}` : b;
-                })
-                .filter((x: string) => x.length >= 20)
-            : [];
-          const aiBody = sections.length
-            ? sections.join('\n\n')
-            : stripInstagramNoise(parsed?.body_fa || '');
+        const raw = String(d?.message?.content || '')
+          .replace(/[\u4E00-\u9FFF\u3400-\u4DBF]/g, '')
+          .replace(/\*\*/g, '')
+          .replace(/^#+\s*/gm, '')
+          .trim();
 
-          if (aiTitle.length >= 6 && aiBody.length >= 60) {
-            return {
-              titleFa: aiTitle,
-              summaryFa: aiSummary.length >= 18 ? aiSummary : aiBody.slice(0, 200).trim() + '…',
-              bodyFa: aiBody,
-              cleanOcr,
-              aiUsed: true,
-            };
+        const pick = (re: RegExp) => {
+          const m = raw.match(re);
+          return m ? stripInstagramNoise(m[1]).replace(/\n+/g, ' ').trim() : '';
+        };
+
+        const parsedTitle = pick(/عنوان\s*[:：]\s*([^\n]+)/);
+        const parsedSummary = pick(/چکیده\s*[:：]\s*([\s\S]*?)(?=\n\s*(?:تیتر\s*[۱1]|متن\s*[۱1])|$)/);
+        const h1 = pick(/تیتر\s*[۱1]\s*[:：]\s*([^\n]+)/) || 'نگاه تخصصی به موضوع';
+        const b1 = pick(/متن\s*[۱1]\s*[:：]\s*([\s\S]*?)(?=\n\s*(?:تیتر\s*[۲2]|متن\s*[۲2])|$)/);
+        const h2 = pick(/تیتر\s*[۲2]\s*[:：]\s*([^\n]+)/) || 'پیشنهاد و راهکار کاربردی';
+        const b2 = pick(/متن\s*[۲2]\s*[:：]\s*([\s\S]*?)$/);
+
+        const sections: string[] = [];
+        if (b1.length >= 25) sections.push(`${h1.slice(0, 90)}\n${b1.slice(0, 1500)}`);
+        if (b2.length >= 25) sections.push(`${h2.slice(0, 90)}\n${b2.slice(0, 1500)}`);
+
+        let aiBody = sections.join('\n\n');
+        let aiTitle = stripInstagramNoise(titleOverride || parsedTitle).slice(0, 120);
+        let aiSummary = parsedSummary.slice(0, 260);
+
+        // Graceful paragraph fallback if model ignored labels
+        if (aiBody.length < 70 && raw.length >= 90) {
+          const cleanRaw = stripInstagramNoise(
+            raw.replace(/^(?:عنوان|چکیده|تیتر\s*[۱1۲2]|متن\s*[۱1۲2])\s*[:：]\s*/gm, ''),
+          );
+          const paras = cleanRaw.split(/\n{2,}|\n/).map((x) => x.trim()).filter((x) => x.length >= 15);
+          if (paras.length >= 2) {
+            if (!aiTitle) aiTitle = paras[0].slice(0, 110);
+            if (!aiSummary) aiSummary = paras[1].slice(0, 220);
+            aiBody = `نکات کلیدی یادداشت\n${paras.slice(1).join('\n\n')}`;
           }
+        }
+
+        if (aiTitle.length >= 6 && aiBody.length >= 70) {
+          return {
+            titleFa: aiTitle,
+            summaryFa: aiSummary.length >= 18 ? aiSummary : aiBody.slice(0, 200).trim() + '…',
+            bodyFa: aiBody,
+            cleanOcr,
+            aiUsed: true,
+          };
         }
       }
     } catch (err: any) {
