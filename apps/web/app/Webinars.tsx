@@ -886,23 +886,68 @@ export default function Webinars({ en = false }: { en?: boolean }) {
 
                   {cert && (
                     <article className="wbn-panel wbn-cert-box">
-                      <div className="wbn-cert-frame">
-                        <span className="eyebrow">{t('مؤسسه روان‌شناسی آموزشی آرامش بادصبا', 'Aramesh Badsaba Educational Psychology Institute')}</span>
-                        <h3>{t('گواهی حضور در کارگاه / وبینار آنلاین', 'Certificate of Webinar Attendance')}</h3>
-                        <p>
-                          {t(
-                            `گواهی می‌شود سرکار خانم / جناب آقای «${cert.participant_name}»${cert.organization ? ` (${cert.organization})` : ''} در وبینار «${cert.webinar_title_fa}» با تدریس ${cert.speaker_fa} به مدت ${cert.duration_minutes} دقیقه حضور فعال داشته‌اند.`,
-                            `This certifies that ${cert.participant_name}${cert.organization ? ` (${cert.organization})` : ''} actively attended the online webinar "${cert.webinar_title_en}" led by ${cert.speaker_en} (${cert.duration_minutes} minutes).`,
-                          )}
-                        </p>
-                        <div className="wbn-cert-meta">
-                          <span>{t('تاریخ برگزاری:', 'Date:')} {fmtDate(cert.starts_at, en)}</span>
-                          <span>{t('شناسه استعلام گواهی:', 'Certificate ID:')} <strong dir="ltr">{cert.code}</strong></span>
+                      <div className="wbn-cert-outer">
+                        <div className="wbn-cert-frame">
+                          <span className="wbn-cert-corner c-tl" aria-hidden="true" />
+                          <span className="wbn-cert-corner c-tr" aria-hidden="true" />
+                          <span className="wbn-cert-corner c-bl" aria-hidden="true" />
+                          <span className="wbn-cert-corner c-br" aria-hidden="true" />
+                          <img className="wbn-cert-watermark" src="/brand/abs-logo.png" alt="" aria-hidden="true" />
+
+                          <div className="wbn-cert-head">
+                            <div className="wbn-cert-brand">
+                              <img src="/brand/abs-logo.png" alt={t('آرم مؤسسه آرامش بادصبا', 'Aramesh Badsaba Logo')} className="wbn-cert-logo" />
+                              <div>
+                                <strong>{t('مؤسسه روان‌شناسی آموزشی و خدمات تحصیلی آرامش بادصبا', 'Aramesh Badsaba Educational Psychology Institute')}</strong>
+                                <small>{t('شماره ثبت ۵۴۳۴۶ · سامانه رسمی آموزش آنلاین', 'Reg. No. 54346 · Official Online Academy')}</small>
+                              </div>
+                            </div>
+                            <div className="wbn-cert-head-meta">
+                              <span>{t('تاریخ:', 'Date:')} <strong>{fmtDate(cert.starts_at, en)}</strong></span>
+                              <span>{t('شماره گواهی:', 'Cert ID:')} <strong dir="ltr">{cert.code}</strong></span>
+                            </div>
+                          </div>
+
+                          <div className="wbn-cert-body">
+                            <span className="wbn-cert-ribbon">{t('گواهی‌نامه رسمی حضور در وبینار تخصصی', 'Official Certificate of Attendance')}</span>
+                            <h3>{t('گواهی حضور در کارگاه و وبینار آنلاین', 'Certificate of Webinar Attendance')}</h3>
+                            <p className="wbn-cert-lead">{t('بدین‌وسیله گواهی می‌شود سرکار خانم / جناب آقای', 'This is to certify that')}</p>
+                            <div className="wbn-cert-name">{cert.participant_name}</div>
+                            {cert.organization && <div className="wbn-cert-org">{cert.organization}</div>}
+                            <p className="wbn-cert-text">
+                              {t(
+                                `در وبینار تخصصی «${cert.webinar_title_fa}» با تدریس ${cert.speaker_fa} به مدت ${cert.duration_minutes} دقیقه در سامانه آموزش آنلاین مؤسسه آرامش بادصبا حضور فعال داشته‌اند.`,
+                                `actively attended the online webinar "${cert.webinar_title_en}" led by ${cert.speaker_en} (${cert.duration_minutes} minutes) at Aramesh Badsaba Institute.`,
+                              )}
+                            </p>
+                          </div>
+
+                          <div className="wbn-cert-foot">
+                            <div className="wbn-cert-verify">
+                              <small>{t('شناسه یکتای استعلام گواهی', 'Unique Verification Code')}</small>
+                              <strong dir="ltr">{cert.code}</strong>
+                              <span dir="ltr">saba-aramesh.ir</span>
+                            </div>
+                            <div className="wbn-cert-sign">
+                              <img src="/brand/abs-stamp-signature.svg" alt={t('مهر و امضای دیجیتال مؤسسه آرامش بادصبا', 'Official Digital Stamp & Signature')} className="wbn-cert-stamp" />
+                              <strong>{t('دکتر ابوالفضل رحمانی بادی', 'Dr. Abolfazl Rahmani Badi')}</strong>
+                              <small>{t('مؤسس و مدیر مؤسسه آرامش بادصبا', 'Founder & Director, Aramesh Badsaba')}</small>
+                            </div>
+                          </div>
                         </div>
                       </div>
-                      <div className="wbn-btn-row" style={{ marginTop: 12 }}>
-                        <button type="button" className="solid" onClick={() => window.print()}>
-                          {t('چاپ / ذخیره PDF گواهی', 'Print / Save PDF Certificate')}
+
+                      <div className="wbn-btn-row wbn-cert-actions" style={{ marginTop: 14 }}>
+                        <a
+                          className="solid"
+                          href={`/api/v1/webinars/${encodeURIComponent(detail.webinar.slug)}/certificate/pdf?${new URLSearchParams({ phone: enterPhone, code: enterCode }).toString()}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {t('دانلود مستقیم فایل PDF گواهی', 'Download Official PDF Certificate')}
+                        </a>
+                        <button type="button" className="outline" onClick={() => window.print()}>
+                          {t('چاپ گواهی', 'Print Certificate')}
                         </button>
                         <button type="button" className="outline" onClick={() => setCert(null)}>
                           {t('بستن', 'Close')}

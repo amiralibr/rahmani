@@ -1,3 +1,5 @@
+import { chromium as playwright } from 'playwright-core';
+import { chromiumRuntime } from './chromium-loader';
 import {
   BadRequestException,
   Body,
@@ -200,6 +202,7 @@ function signWebinarRoomUrl(
         recording: isMod,
         livestreaming: false,
         'screen-sharing': isMod,
+        'file-upload': isMod,
       },
     },
   };
@@ -904,6 +907,373 @@ export class WebinarsPublicController {
         joined_at: reg.joined_at,
       },
     };
+  }
+
+  @Get(':slug/certificate/pdf')
+  @Header('Cache-Control', 'private, no-store')
+  async getCertificatePdf(
+    @Param('slug') slug: string,
+    @Query('phone') phoneQ: string | undefined,
+    @Query('code') codeQ: string | undefined,
+    @Res() res: Response,
+  ) {
+    const data = await this.getCertificate(slug, phoneQ, codeQ);
+    const pdfBuf = await renderWebinarCertificatePdf(data.certificate);
+    const safeCode = String(data.certificate.code || 'webinar').replace(/[^A-Za-z0-9_-]/g, '');
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="certificate-${safeCode}.pdf"`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return res.status(200).send(Buffer.from(pdfBuf));
+  }
+}
+
+function escCertHtml(v: unknown): string {
+  return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+}
+
+async function readFirstExistingFile(paths: string[]): Promise<Buffer | null> {
+  for (const fp of paths) {
+    try {
+      return await readFile(fp);
+    } catch {
+      // try next path
+    }
+  }
+  return null;
+}
+
+export async function renderWebinarCertificatePdf(cert: {
+  code: string;
+  participant_name: string;
+  organization: string;
+  webinar_title_fa: string;
+  webinar_title_en: string;
+  speaker_fa: string;
+  speaker_en: string;
+  starts_at: string;
+  duration_minutes: number;
+}): Promise<Buffer> {
+  const font400 = await readFirstExistingFile([
+    resolve(process.cwd(), 'node_modules/@fontsource/vazirmatn/files/vazirmatn-arabic-400-normal.woff2'),
+  ]);
+  const font700 = await readFirstExistingFile([
+    resolve(process.cwd(), 'node_modules/@fontsource/vazirmatn/files/vazirmatn-arabic-700-normal.woff2'),
+  ]);
+  const logoBuf = await readFirstExistingFile([
+    resolve(process.cwd(), '../web/dist/brand/abs-logo.png'),
+    resolve(process.cwd(), 'public/brand/abs-logo.png'),
+    resolve(process.cwd(), '../web/public/brand/abs-logo.png'),
+    '/app/web/brand/abs-logo.png',
+    '/app/public/brand/abs-logo.png',
+  ]);
+  const stampBuf = await readFirstExistingFile([
+    resolve(process.cwd(), '../web/dist/brand/abs-stamp-signature.svg'),
+    resolve(process.cwd(), 'public/brand/abs-stamp-signature.svg'),
+    resolve(process.cwd(), '../web/public/brand/abs-stamp-signature.svg'),
+    '/app/web/brand/abs-stamp-signature.svg',
+    '/app/public/brand/abs-stamp-signature.svg',
+  ]);
+
+  const logoSrc = logoBuf ? `data:image/png;base64,${logoBuf.toString('base64')}` : '';
+  const stampSrc = stampBuf ? `data:image/svg+xml;base64,${stampBuf.toString('base64')}` : '';
+  const dateFa = new Date(cert.starts_at).toLocaleDateString('fa-IR-u-ca-persian-nu-arabext', {
+    timeZone: 'Asia/Tehran',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+  const durFa = Number(cert.duration_minutes || 60).toLocaleString('fa-IR');
+
+  const html = `<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<style>
+${font400 ? `@font-face{font-family:Vazirmatn;font-weight:400;src:url(data:font/woff2;base64,${font400.toString('base64')}) format('woff2');}` : ''}
+${font700 ? `@font-face{font-family:Vazirmatn;font-weight:700;src:url(data:font/woff2;base64,${font700.toString('base64')}) format('woff2');}` : ''}
+@page { size: A4 landscape; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  width: 297mm;
+  height: 210mm;
+  font-family: Vazirmatn, Tahoma, sans-serif;
+  background: radial-gradient(circle at 50% 25%, #fffef9 0%, #f7f3e6 72%, #efe8d4 100%);
+  color: #163329;
+  padding: 11mm;
+  position: relative;
+  overflow: hidden;
+}
+.outer-frame {
+  width: 100%;
+  height: 100%;
+  border: 3.5px solid #164938;
+  border-radius: 10px;
+  padding: 5px;
+  position: relative;
+  background: linear-gradient(180deg, rgba(255,255,255,0.88), rgba(252,248,238,0.92));
+}
+.inner-frame {
+  width: 100%;
+  height: 100%;
+  border: 1.8px solid #b89242;
+  border-radius: 7px;
+  padding: 11mm 16mm 9mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  overflow: hidden;
+}
+.corner {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  border-color: #b89242;
+  border-style: solid;
+}
+.c-tl { top: 8px; left: 8px; border-width: 3px 0 0 3px; border-top-left-radius: 5px; }
+.c-tr { top: 8px; right: 8px; border-width: 3px 3px 0 0; border-top-right-radius: 5px; }
+.c-bl { bottom: 8px; left: 8px; border-width: 0 0 3px 3px; border-bottom-left-radius: 5px; }
+.c-br { bottom: 8px; right: 8px; border-width: 0 3px 3px 0; border-bottom-right-radius: 5px; }
+.watermark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 245px;
+  opacity: 0.055;
+  pointer-events: none;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1.5px solid rgba(184,146,66,0.45);
+  padding-bottom: 12px;
+  position: relative;
+  z-index: 2;
+}
+.brand-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.brand-logo {
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+}
+.brand-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #164938;
+}
+.brand-sub {
+  font-size: 11.5px;
+  color: #6b5727;
+  margin-top: 3px;
+}
+.cert-no-box {
+  text-align: left;
+  font-size: 11.5px;
+  color: #3b534a;
+  line-height: 1.8;
+}
+.cert-no-box strong {
+  color: #164938;
+  font-family: monospace;
+  font-size: 13px;
+  letter-spacing: 0.6px;
+}
+main {
+  text-align: center;
+  position: relative;
+  z-index: 2;
+  padding: 6px 24px;
+}
+.badge {
+  display: inline-block;
+  padding: 4px 18px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #164938, #21614b);
+  color: #f6e7bd;
+  font-size: 11.5px;
+  letter-spacing: 0.3px;
+  margin-bottom: 10px;
+}
+h1 {
+  font-size: 27px;
+  font-weight: 700;
+  color: #164938;
+  margin-bottom: 4px;
+}
+.en-sub {
+  font-size: 11px;
+  color: #8c6e2c;
+  letter-spacing: 2.2px;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+}
+.lead {
+  font-size: 14.5px;
+  color: #344e44;
+  margin-bottom: 10px;
+}
+.recipient {
+  display: inline-block;
+  min-width: 52%;
+  font-size: 25px;
+  font-weight: 700;
+  color: #0e3528;
+  padding: 6px 26px 10px;
+  border-bottom: 2px solid #b89242;
+  margin-bottom: 12px;
+}
+.org-tag {
+  font-size: 13px;
+  color: #5b6d66;
+  margin-bottom: 8px;
+}
+.body-text {
+  font-size: 14.5px;
+  line-height: 2.05;
+  color: #213a31;
+  max-width: 88%;
+  margin: 0 auto;
+}
+.webinar-name {
+  font-weight: 700;
+  color: #164938;
+  font-size: 16px;
+}
+footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  border-top: 1px solid rgba(184,146,66,0.4);
+  padding-top: 10px;
+  position: relative;
+  z-index: 2;
+}
+.meta-col {
+  font-size: 12px;
+  color: #365046;
+  line-height: 1.9;
+  text-align: right;
+}
+.meta-col strong { color: #164938; }
+.verify-col {
+  text-align: center;
+  font-size: 11px;
+  color: #5c6e67;
+  padding-bottom: 6px;
+}
+.verify-pill {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 4px 14px;
+  border: 1px dashed #b89242;
+  border-radius: 8px;
+  background: #fffcf3;
+  font-family: monospace;
+  font-size: 13px;
+  font-weight: 700;
+  color: #164938;
+  direction: ltr;
+}
+.sign-col {
+  text-align: center;
+  min-width: 240px;
+  position: relative;
+}
+.stamp-img {
+  width: 190px;
+  height: auto;
+  margin: -18px auto -14px;
+  display: block;
+}
+.sign-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #164938;
+}
+.sign-role {
+  font-size: 11px;
+  color: #6b5727;
+}
+</style>
+</head>
+<body>
+  <div class="outer-frame">
+    <div class="inner-frame">
+      <span class="corner c-tl"></span><span class="corner c-tr"></span>
+      <span class="corner c-bl"></span><span class="corner c-br"></span>
+      ${logoSrc ? `<img class="watermark" src="${logoSrc}" alt="" />` : ''}
+      <header>
+        <div class="brand-right">
+          ${logoSrc ? `<img class="brand-logo" src="${logoSrc}" alt="آرامش بادصبا" />` : ''}
+          <div>
+            <div class="brand-title">مؤسسه روان‌شناسی آموزشی و خدمات تحصیلی آرامش بادصبا</div>
+            <div class="brand-sub">شماره ثبت ۵۴۳۴۶ · Aramesh Badsaba Educational Psychology Institute</div>
+          </div>
+        </div>
+        <div class="cert-no-box">
+          <div>تاریخ برگزاری: <strong>${escCertHtml(dateFa)}</strong></div>
+          <div>شماره گواهی: <strong dir="ltr">${escCertHtml(cert.code)}</strong></div>
+        </div>
+      </header>
+      <main>
+        <div class="badge">گواهی‌نامه رسمی حضور در کارگاه و وبینار تخصصی</div>
+        <h1>گواهی حضور در وبینار آموزشی</h1>
+        <div class="en-sub">Certificate of Webinar Attendance</div>
+        <div class="lead">بدین‌وسیله گواهی می‌شود سرکار خانم / جناب آقای</div>
+        <div class="recipient">${escCertHtml(cert.participant_name)}</div>
+        ${cert.organization ? `<div class="org-tag">وابستگی سازمانی / آموزشی: ${escCertHtml(cert.organization)}</div>` : ''}
+        <p class="body-text">
+          در وبینار تخصصی <span class="webinar-name">«${escCertHtml(cert.webinar_title_fa)}»</span>
+          با تدریس <strong>${escCertHtml(cert.speaker_fa)}</strong>
+          به مدت <strong>${escCertHtml(durFa)} دقیقه</strong> در سامانه آموزش آنلاین مؤسسه آرامش بادصبا حضور فعال داشته‌اند.
+        </p>
+      </main>
+      <footer>
+        <div class="meta-col">
+          <div>مدرس دوره: <strong>${escCertHtml(cert.speaker_fa)}</strong></div>
+          <div>مدت زمان جلسه: <strong>${escCertHtml(durFa)} دقیقه</strong></div>
+          <div>وب‌سایت رسمی: <strong dir="ltr">saba-aramesh.ir</strong></div>
+        </div>
+        <div class="verify-col">
+          <div>شناسه یکتای استعلام گواهی</div>
+          <div class="verify-pill">${escCertHtml(cert.code)}</div>
+        </div>
+        <div class="sign-col">
+          ${stampSrc ? `<img class="stamp-img" src="${stampSrc}" alt="مهر و امضای مؤسسه" />` : ''}
+          <div class="sign-title">دکتر ابوالفضل رحمانی بادی</div>
+          <div class="sign-role">مؤسس و مدیر مؤسسه آرامش بادصبا</div>
+        </div>
+      </footer>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  let browser: any;
+  try {
+    const runtime = await chromiumRuntime();
+    const executablePath = await runtime.executablePath();
+    if (!executablePath) throw new Error('Chromium executable not available');
+    browser = await playwright.launch({ executablePath, args: runtime.args, headless: true });
+    const page = await browser.newPage();
+    await page.setViewportSize({ width: 1123, height: 794 });
+    await page.setContent(html, { waitUntil: 'networkidle' });
+    await page.evaluate(() => (document as any).fonts?.ready);
+    return await page.pdf({
+      format: 'A4',
+      landscape: true,
+      printBackground: true,
+      margin: { top: '0mm', right: '0mm', bottom: '0mm', left: '0mm' },
+    });
+  } finally {
+    await browser?.close().catch(() => {});
   }
 }
 

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" width="360" height="220" role="img" aria-label="مهر و امضای دیجیتال مؤسسه آرامش بادصبا — شماره ثبت ۵۴۳۴۶">
+  <defs>
+    <filter id="inkSoft" x="-5%" y="-5%" width="110%" height="110%">
+      <feGaussianBlur stdDeviation="0.22" />
+    </filter>
+  </defs>
+  <!-- Tilted official blue rubber stamp -->
+  <g transform="translate(180 108) rotate(-13)" filter="url(#inkSoft)" opacity="0.9">
+    <rect x="-132" y="-50" width="264" height="100" rx="18" ry="18" fill="none" stroke="#1e429f" stroke-width="3.2" />
+    <rect x="-126" y="-44" width="252" height="88" rx="13" ry="13" fill="none" stroke="#1e429f" stroke-width="1" stroke-dasharray="3 2" opacity="0.55" />
+    <text x="0" y="-4" text-anchor="middle" direction="rtl" unicode-bidi="embed"
+      font-family="Vazirmatn, Tahoma, 'Segoe UI', sans-serif" font-size="25" font-weight="800" fill="#1e429f" letter-spacing="0.2">
+      مؤسسه آرامش بادصبا
+    </text>
+    <line x1="-98" y1="10" x2="98" y2="10" stroke="#1e429f" stroke-width="1.1" opacity="0.45" />
+    <text x="0" y="34" text-anchor="middle" direction="rtl" unicode-bidi="embed"
+      font-family="Vazirmatn, Tahoma, 'Segoe UI', sans-serif" font-size="19" font-weight="700" fill="#1e429f">
+      شماره ثبت : ۵۴۳۴۶
+    </text>
+  </g>
+
+  <!-- Sweeping dark-blue digital signature matching original handwritten strokes -->
+  <g fill="none" stroke="#163078" stroke-linecap="round" stroke-linejoin="round" opacity="0.93">
+    <path d="M 102 36 C 72 60, 44 82, 26 98 C 44 88, 92 78, 128 74 C 148 72, 160 88, 146 112 C 134 134, 128 160, 140 182 C 154 204, 212 192, 274 166 C 324 145, 344 114, 336 92 C 326 68, 282 68, 228 84 C 178 98, 132 126, 114 148"
+      stroke-width="2.7" />
+    <path d="M 178 76 C 170 96, 162 118, 152 138 C 166 122, 188 104, 206 96 C 218 90, 216 106, 200 120 C 186 132, 174 142, 192 142 C 212 142, 244 126, 278 108"
+      stroke-width="2.1" opacity="0.88" />
+    <path d="M 142 96 C 138 118, 134 144, 132 170" stroke-width="2.2" opacity="0.85" />
+  </g>
+</svg>
