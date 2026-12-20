@@ -207,7 +207,7 @@ export async function rewriteInstagramPostWithLocalAi(
     .join('\n\n');
 
   const localUrl = (process.env.LOCAL_AI_URL || 'http://ollama:11434').trim().replace(/\/+$/, '');
-  const localModel = (process.env.LOCAL_AI_MODEL || 'qwen2.5:1.5b').trim();
+  const localModel = (process.env.LOCAL_AI_MODEL || 'qwen2.5:3b').trim();
   const keepAlive = (process.env.OLLAMA_KEEP_ALIVE || '2m').trim();
 
   const looksLikePlaceholder = (s: string) =>
@@ -222,7 +222,7 @@ export async function rewriteInstagramPostWithLocalAi(
 - هیچ مقدمه یا توضیح اضافه‌ای بیرون از متن یادداشت ننویس.`;
 
     const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), 140000);
+    const timer = setTimeout(() => ac.abort(), 180000);
     try {
       const r = await fetch(`${localUrl}/api/chat`, {
         method: 'POST',

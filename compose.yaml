@@ -48,7 +48,7 @@ services:
       SOCIAL_SYNC_SECRET: ${SOCIAL_SYNC_SECRET:-}
       AI_PROXY_URL: ${AI_PROXY_URL:-}
       LOCAL_AI_URL: ${LOCAL_AI_URL:-http://ollama:11434}
-      LOCAL_AI_MODEL: ${LOCAL_AI_MODEL:-qwen2.5:1.5b}
+      LOCAL_AI_MODEL: ${LOCAL_AI_MODEL:-qwen2.5:3b}
       OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-2m}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-465}
@@ -96,8 +96,8 @@ services:
       OLLAMA_NUM_THREADS: '2'
     volumes:
       - ollama_data:/root/.ollama
-    mem_limit: 2048m
-    memswap_limit: 3072m
+    mem_limit: 2600m
+    memswap_limit: 4096m
     cpus: 1.5
     security_opt:
       - no-new-privileges:true

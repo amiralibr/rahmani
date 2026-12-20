@@ -162,7 +162,7 @@ async function callOllamaJson(
   timeoutMs = 70000,
 ): Promise<any | null> {
   const localUrl = (process.env.LOCAL_AI_URL || 'http://ollama:11434').trim().replace(/\/+$/, '');
-  const localModel = (process.env.LOCAL_AI_MODEL || 'qwen2.5:1.5b').trim();
+  const localModel = (process.env.LOCAL_AI_MODEL || 'qwen2.5:3b').trim();
   const keepAlive = (process.env.OLLAMA_KEEP_ALIVE || '2m').trim();
   if (!localUrl || !localModel) return null;
 
