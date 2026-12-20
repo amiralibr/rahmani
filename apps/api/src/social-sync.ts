@@ -149,14 +149,24 @@ function extractTitleAndSummary(
 }
 
 function stripInstagramNoise(text: string): string {
-  return stripMarkup(text, 8000)
+  return stripMarkup(text, 6000)
+    .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
     .replace(/https?:\/\/\S+/gi, ' ')
     .replace(/@[A-Za-z0-9._]+/g, ' ')
     .replace(/#[\w\u0600-\u06FF\u200c]+/g, ' ')
+    .replace(/(?:\+98|0098|0)?9[0-9۰-۹]{9}/g, ' ')
+    .replace(/\b0[0-9۰-۹]{2,3}[-\s]?[0-9۰-۹]{7,8}\b/g, ' ')
+    .replace(/\b[A-Za-z][A-Za-z0-9._]{2,}\.[A-Za-z0-9._]{2,}\b/g, ' ')
     .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ' ')
     .split('\n')
     .map((l) => l.replace(/^[*\-•●▪🔹🔸📌📢🗓️✅✨🔥👇⬇️🔗\s]+/, '').trim())
-    .filter((l) => l.length >= 4 && !/(دایرکت|لایک|سیو|فالو|لینک\s*(?:در|توی)?\s*بیو|کامنت\s*بذار|استوری\s*رو|اشتراک\s*بذار)/i.test(l))
+    .filter((l) => {
+      if (l.length < 4) return false;
+      if (/(دایرکت|لایک|سیو|فالو|لینک\s*(?:در|توی)?\s*بیو|کامنت\s*بذار|استوری\s*رو|اشتراک\s*بذار)/i.test(l)) return false;
+      const persianChars = (l.match(/[\u0600-\u06FF]/g) || []).length;
+      if (persianChars < 3 && l.length < 25) return false;
+      return true;
+    })
     .join('\n')
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/\n{3,}/g, '\n\n')
@@ -171,8 +181,8 @@ export async function rewriteInstagramPostWithLocalAi(
   const cleanOcr = stripInstagramNoise(ocrText);
   const cleanTopic = stripInstagramNoise(captionRaw);
   const sourceMaterial = [
-    cleanOcr ? `متن روی تصویر پوستر:\n${cleanOcr.slice(0, 2200)}` : '',
-    cleanTopic ? `موضوع و یادداشت کوتاه پست (فقط برای درک موضوع؛ هرگز عین آن را کپی نکن):\n${cleanTopic.slice(0, 1800)}` : '',
+    cleanOcr ? `متن تصویر پست:\n${cleanOcr.slice(0, 700)}` : '',
+    cleanTopic ? `موضوع پست (کپی نکن، فقط ایده بگیر):\n${cleanTopic.slice(0, 900)}` : '',
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -182,24 +192,14 @@ export async function rewriteInstagramPostWithLocalAi(
   const keepAlive = (process.env.OLLAMA_KEEP_ALIVE || '2m').trim();
 
   if (localUrl && localModel && sourceMaterial) {
-    const sys = `تو سردبیر علمی مجلهٔ «مؤسسه روان‌شناسی آموزشی آرامش بادصبا» (به مدیریت دکتر ابوالفضل رحمانی بادی) هستی.
-وظیفه: بر اساس تصویر/موضوع یک پست اینستاگرام، یک مقالهٔ کوتاه، مستقل، حرفه‌ای و خواندنی برای بخش مجلهٔ سایت بنویس.
-قوانین بسیار مهم:
-1. هرگز متن خام زیر پست اینستاگرام (کپشن) را عیناً کپی نکن؛ کاملاً به زبان مجله‌ای و تحریریهٔ علمی بازنویسی کن.
-2. هیچ ایموجی، هشتگ (#)، آیدی (@)، شماره تماس یا جملات اینستاگرامی (مثل «لایک و سیو کنید»، «دایرکت بدهید»، «لینک در بیو») در خروجی نباشد.
-3. فقط یک JSON معتبر با این کلیدها برگردان:
-{
-  "title_fa": "عنوان مجله‌ای دقیق و رسمی فارسی بدون ایموجی (۴۰ تا ۹۵ کاراکتر)",
-  "summary_fa": "چکیدهٔ مستقل و روان در ۲ جمله (۱۰۰ تا ۲۱۰ کاراکتر)",
-  "sections": [
-    { "heading": "تیتر کوتاه بخش اول", "body": "پاراگراف علمی و کاربردی در ۳ تا ۴ جمله" },
-    { "heading": "تیتر کوتاه بخش دوم", "body": "پاراگراف توضیحی و تحلیلی در ۳ تا ۴ جمله" },
-    { "heading": "پیشنهاد و راهکار عملی", "body": "پاراگراف راهکار روشن و قابل اجرا برای مخاطب" }
-  ]
-}`;
+    const sys = `تو نویسنده مجله علمی کلینیک روانشناسی آرامش بادصبا هستی.
+بر اساس موضوع پست داده شده، یک یادداشت مجله‌ای رسمی و خواندنی به فارسی بنویس.
+هرگز کپشن اینستاگرام را کپی نکن و از ایموجی، هشتگ، آیدی یا شماره تماس استفاده نکن.
+فقط JSON معتبر با این ساختار برگردان:
+{"title_fa":"عنوان رسمی فارسی","summary_fa":"چکیده روان در ۲ جمله","sections":[{"heading":"تیتر کوتاه اول","body":"توضیح علمی در ۲ تا ۳ جمله"},{"heading":"پیشنهاد کاربردی","body":"راهکار عملی در ۲ تا ۳ جمله"}]}`;
 
     const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), 50000);
+    const timer = setTimeout(() => ac.abort(), 120000);
     try {
       const r = await fetch(`${localUrl}/api/chat`, {
         method: 'POST',
@@ -210,9 +210,9 @@ export async function rewriteInstagramPostWithLocalAi(
           keep_alive: keepAlive,
           format: 'json',
           options: {
-            temperature: 0.35,
-            num_ctx: 4096,
-            num_predict: 950,
+            temperature: 0.3,
+            num_ctx: 2048,
+            num_predict: 460,
           },
           messages: [
             { role: 'system', content: sys },
@@ -237,16 +237,16 @@ export async function rewriteInstagramPostWithLocalAi(
                   const b = stripInstagramNoise(sec?.body || '').slice(0, 2000);
                   return h && b ? `${h}\n${b}` : b;
                 })
-                .filter((x: string) => x.length >= 25)
+                .filter((x: string) => x.length >= 20)
             : [];
           const aiBody = sections.length
             ? sections.join('\n\n')
             : stripInstagramNoise(parsed?.body_fa || '');
 
-          if (aiTitle.length >= 6 && aiBody.length >= 80) {
+          if (aiTitle.length >= 6 && aiBody.length >= 60) {
             return {
               titleFa: aiTitle,
-              summaryFa: aiSummary.length >= 20 ? aiSummary : aiBody.slice(0, 220).trim() + '…',
+              summaryFa: aiSummary.length >= 18 ? aiSummary : aiBody.slice(0, 200).trim() + '…',
               bodyFa: aiBody,
               cleanOcr,
               aiUsed: true,
@@ -261,9 +261,8 @@ export async function rewriteInstagramPostWithLocalAi(
     }
   }
 
-  // Deterministic clean fallback (prefers OCR over caption; never leaks hashtags/emojis/CTAs)
   const fallbackBase = cleanOcr || cleanTopic || 'یادداشت آموزشی جدید مؤسسه آرامش بادصبا';
-  const lines = fallbackBase.split('\n').filter((l) => l.length >= 4);
+  const lines = fallbackBase.split('\n').filter((l) => (l.match(/[\u0600-\u06FF]/g) || []).length >= 5);
   const titleFa = (stripInstagramNoise(titleOverride) || lines[0] || 'یادداشت آموزشی مؤسسه آرامش بادصبا').slice(0, 120);
   const summaryFa = (lines.slice(0, 2).join(' — ') || titleFa).slice(0, 240);
   const bodyFa =
