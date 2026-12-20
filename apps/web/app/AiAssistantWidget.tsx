@@ -1,5 +1,6 @@
 'use client';
 import React, { useEffect, useRef, useState } from 'react';
+import './ai-assistant-widget.css';
 
 type NavLink = { label: string; href: string; tag?: string };
 type ChatMsg = {
