@@ -171,7 +171,7 @@ async function callAiProxy(
   expectJson = false,
 ): Promise<string | null> {
   const localUrl = (process.env.LOCAL_AI_URL || 'http://ollama:11434').trim().replace(/\/+$/, '');
-  const localModel = (process.env.LOCAL_AI_MODEL || 'qwen2.5:3b').trim();
+  const localModel = (process.env.LOCAL_AI_MODEL || 'qwen2.5:1.5b').trim();
   const keepAlive = (process.env.OLLAMA_KEEP_ALIVE || '2m').trim();
 
   if (localUrl && localModel) {
@@ -186,15 +186,15 @@ async function callAiProxy(
           ...(expectJson ? { format: 'json' } : {}),
           options: {
             temperature: expectJson ? 0.1 : 0.35,
-            num_ctx: 4096,
-            num_predict: expectJson ? 600 : 280,
+            num_ctx: 2048,
+            num_predict: expectJson ? 500 : 240,
           },
           messages: [
             { role: 'system', content: systemPrompt },
             { role: 'user', content: userPrompt },
           ],
         }),
-        signal: AbortSignal.timeout(80000),
+        signal: AbortSignal.timeout(50000),
       });
       if (r.ok) {
         const d: any = await r.json().catch(() => null);

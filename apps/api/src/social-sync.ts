@@ -207,7 +207,7 @@ export async function rewriteInstagramPostWithLocalAi(
     .join('\n\n');
 
   const localUrl = (process.env.LOCAL_AI_URL || 'http://ollama:11434').trim().replace(/\/+$/, '');
-  const localModel = (process.env.LOCAL_AI_MODEL || 'qwen2.5:3b').trim();
+  const localModel = (process.env.LOCAL_AI_MODEL || 'qwen2.5:1.5b').trim();
   const keepAlive = (process.env.OLLAMA_KEEP_ALIVE || '2m').trim();
 
   const looksLikePlaceholder = (s: string) =>
@@ -215,14 +215,14 @@ export async function rewriteInstagramPostWithLocalAi(
 
   if (localUrl && localModel && sourceMaterial) {
     const sys = `تو نویسنده و سردبیر مجله روان‌شناسی و آموزش کلینیک آرامش بادصبا هستی.
-موضوع یک پست به تو داده می‌شود. درباره همان موضوع یک یادداشت کوتاه، خواندنی و رسمی به زبان فارسی برای مجله سایت بنویس.
+موضوع یک پست به تو داده می‌شود. درباره همان موضوع یک یادداشت کوتاه، خواندنی، رسمی و کاملاً وفادار به پیام اصلی (بدون تغییر یا وارونه‌سازی معنا) به زبان فارسی برای مجله سایت بنویس.
 - متن کپشن اینستاگرام را عیناً کپی نکن و هیچ ایموجی، هشتگ، آیدی یا شماره تماس نیاور.
 - در خط اول فقط عنوان یادداشت را بنویس.
 - سپس در دو پاراگراف کوتاه و کامل (هر پاراگراف ۲ تا ۳ جمله) درباره موضوع توضیح بده و راهکار عملی برای والدین یا دانش‌آموزان ارائه کن.
 - هیچ مقدمه یا توضیح اضافه‌ای بیرون از متن یادداشت ننویس.`;
 
     const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), 180000);
+    const timer = setTimeout(() => ac.abort(), 240000);
     try {
       const r = await fetch(`${localUrl}/api/chat`, {
         method: 'POST',
@@ -234,8 +234,8 @@ export async function rewriteInstagramPostWithLocalAi(
           options: {
             temperature: 0.35,
             repeat_penalty: 1.12,
-            num_ctx: 1536,
-            num_predict: 460,
+            num_ctx: 1024,
+            num_predict: 260,
           },
           messages: [
             { role: 'system', content: sys },
@@ -262,7 +262,7 @@ export async function rewriteInstagramPostWithLocalAi(
             })
             .map((b) =>
               stripInstagramNoise(
-                b.replace(/^(?:عنوان|تیتر|چکیده|پاراگراف\s*[۱1۲2]|مقدمه|متن)\s*[:：]\s*/i, ''),
+                b.replace(/^(?:عنوان\s*یادداشت|عنوان\s*مقاله|عنوان|تیتر|چکیده|پاراگراف\s*[۱1۲2]|مقدمه|متن)\s*[:：]\s*/i, ''),
               ),
             )
             .filter((b) => b.length >= 10 && !looksLikePlaceholder(b));

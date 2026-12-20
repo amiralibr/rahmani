@@ -162,7 +162,7 @@ async function callOllamaJson(
   timeoutMs = 70000,
 ): Promise<any | null> {
   const localUrl = (process.env.LOCAL_AI_URL || 'http://ollama:11434').trim().replace(/\/+$/, '');
-  const localModel = (process.env.LOCAL_AI_MODEL || 'qwen2.5:3b').trim();
+  const localModel = (process.env.LOCAL_AI_MODEL || 'qwen2.5:1.5b').trim();
   const keepAlive = (process.env.OLLAMA_KEEP_ALIVE || '2m').trim();
   if (!localUrl || !localModel) return null;
 
@@ -179,7 +179,7 @@ async function callOllamaJson(
         format: 'json',
         options: {
           temperature: 0.05,
-          num_ctx: 6144,
+          num_ctx: 3072,
           num_predict: numPredict,
         },
         messages: [
@@ -283,7 +283,7 @@ Sample questions: ${JSON.stringify(sampleQs)}`;
 
 async function callAiHtmlExtractor(rawHtml: string, filename: string): Promise<any> {
   const prepared = prepareHtmlForChunkedAi(rawHtml);
-  const chunks = splitTextIntoChunks(prepared, 6200, 14);
+  const chunks = splitTextIntoChunks(prepared, 3400, 16);
   if (!chunks.length) {
     throw new BadRequestException('محتوای قابل استخراج در فایل HTML یافت نشد.');
   }
@@ -318,7 +318,7 @@ Chunk ${i + 1} of ${chunks.length}
 Known subscales so far: ${knownSubs || 'none'}
 SOURCE CHUNK:
 ${chunks[i]}`;
-    const res = await callOllamaJson(chunkSystemPrompt, userPrompt, 2400, 65000);
+    const res = await callOllamaJson(chunkSystemPrompt, userPrompt, 1200, 75000);
     if (!res || typeof res !== 'object') continue;
 
     if (!titleFa && typeof res.title_fa === 'string' && res.title_fa.trim()) titleFa = cleanSafeText(res.title_fa, 180);
@@ -541,6 +541,16 @@ function extractBalancedJsDataVars(scriptText: string, rawHtml = ''): Record<str
     }
   }
 
+  // 1b. Capture primitive constants (numbers/strings/booleans) so dependent array expressions evaluate cleanly
+  const primRe = /(?:^|[;\n\r{}])\s*(?:var|let|const)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(-?\d+(?:\.\d+)?|true|false|"(?:[^"\\]|\\.){0,160}"|'(?:[^'\\]|\\.){0,160}')\s*[;\n\r,]/g;
+  let prm: RegExpExecArray | null;
+  while ((prm = primRe.exec(src)) !== null) {
+    const k = prm[1];
+    if (vars[k] !== undefined) continue;
+    const v = safeEvalDataLiteral(prm[2], {});
+    if (v !== null) vars[k] = v;
+  }
+
   // 2. Variable & assignment declarations (supports var/let/const, window.X, comma-separated, plain assignment)
   const declRe = /(?:^|[;\n\r{},])\s*(?:(?:var|let|const)\s+|(?:window|self)\.)?([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*([\[{])/g;
   let m: RegExpExecArray | null;
@@ -559,7 +569,7 @@ function extractBalancedJsDataVars(scriptText: string, rawHtml = ''): Record<str
   }
 
   // 3. Nested data properties inside larger objects/IIFEs that may contain functions elsewhere
-  const propRe = /["']?(questions|items|domains|subscales|sections|parts|modules|tests|batteries|scales|factors|competencies|dimensions|statements|prompts|likert|options|choices|scale|recommendations|recs|categories|clusters|traits|criteria)["']?\s*:\s*([\[{])/gi;
+  const propRe = /["']?(questions|items|domains|subscales|sections|parts|modules|tests|batteries|scales|factors|competencies|dimensions|statements|prompts|likert|options|choices|scale|recommendations|recs|categories|clusters|traits|criteria|bank|survey|quiz|assessment|subtests|sub_tests|blocks|areas|groups|qlist|data)["']?\s*:\s*([\[{])/gi;
   let pm: RegExpExecArray | null;
   let pCount = 0;
   while ((pm = propRe.exec(src)) !== null && pCount < 80) {
@@ -574,6 +584,24 @@ function extractBalancedJsDataVars(scriptText: string, rawHtml = ''): Record<str
     if (val !== null) {
       pCount++;
       vars[`__prop_${propName}_${pCount}`] = val;
+    }
+  }
+
+  // 4. Data returned directly from helper functions: return [ ... ]
+  const retRe = /\breturn\s*(\[)/g;
+  let rm: RegExpExecArray | null;
+  let rCount = 0;
+  while ((rm = retRe.exec(src)) !== null && rCount < 30) {
+    const openIdx = rm.index + rm[0].length - 1;
+    const { endIdx, outsideText } = scanBalancedLiteralEnd(src, openIdx);
+    if (endIdx <= openIdx) continue;
+    if (forbiddenOutsideStrings.test(outsideText)) continue;
+    const expr = src.slice(openIdx, endIdx + 1);
+    if (expr.length < 60) continue;
+    const val = safeEvalDataLiteral(expr, vars);
+    if (Array.isArray(val) && val.length >= 3) {
+      rCount++;
+      vars[`__ret_${rCount}`] = val;
     }
   }
 
@@ -647,7 +675,14 @@ function makeEnglishFallbackTitle(filename: string, titleFa: string): string {
 
 function extractQuestionTextFromItem(item: any): string {
   if (typeof item === 'string') return item.trim();
-  if (Array.isArray(item) && typeof item[0] === 'string') return item[0].trim();
+  if (Array.isArray(item)) {
+    const strParts = item.filter((x) => typeof x === 'string' && x.trim().length >= 6).map((x) => x.trim());
+    if (strParts.length) {
+      strParts.sort((a, b) => b.length - a.length);
+      return strParts[0];
+    }
+    return '';
+  }
   if (!item || typeof item !== 'object') return '';
   const cand =
     item.text_fa ??
@@ -1570,6 +1605,10 @@ function buildValidatedBilingualPayload(extracted: any, filename: string) {
     console.warn('[parse-html] non-fatal local AI enrichment skipped:', err?.message||err);
    }
   }else{
+   const scriptBlocks = Array.from(String(html || '').matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)).map((m: any) => String(m?.[1] || ''));
+   const dbgVars = extractBalancedJsDataVars(scriptBlocks.join('\n'), html);
+   const dbgSummary = Object.entries(dbgVars).slice(0, 25).map(([k, v]) => `${k}:${Array.isArray(v) ? 'arr(' + v.length + ')' : typeof v}`).join(', ');
+   console.warn(`[parse-html] local extractor returned null | file=${cleanSafeText(filename, 80)} | htmlLen=${html.length} | scripts=${scriptBlocks.length} | vars=[${dbgSummary}]`);
    extractor='ai';
    try{
     extracted=await callAiHtmlExtractor(html,filename);
