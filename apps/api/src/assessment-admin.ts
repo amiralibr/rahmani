@@ -114,14 +114,16 @@ function extractJsonObject(raw: string): any {
 }
 
 async function callAiHtmlExtractor(cleanedHtml: string, filename: string): Promise<any> {
+  const localUrl = (process.env.LOCAL_AI_URL || 'http://ollama:11434').trim().replace(/\/+$/, '');
+  const localModel = (process.env.LOCAL_AI_MODEL || 'qwen2.5:1.5b').trim();
+  const keepAlive = (process.env.OLLAMA_KEEP_ALIVE || '2m').trim();
   const proxyUrl = (process.env.AI_PROXY_URL || '').trim();
   const secret = (process.env.SOCIAL_SYNC_SECRET || '').trim();
-  if (!proxyUrl || !secret) {
+
+  if (!localUrl && (!proxyUrl || !secret)) {
     throw new BadRequestException('سرویس هوش مصنوعی استخراج آزمون روی سرور پیکربندی نشده است.');
   }
 
-  // Compact extraction format: saves ~80% output tokens so large 100-200 question test batteries never truncate.
-  // Full Persian <-> English bilingual translation runs right after via autoTranslateSchemaBilingual().
   const systemPrompt = `You extract psychological assessments/test batteries from standalone HTML/JS files into ONE compact valid JSON object.
 DO NOT translate questions inside this step (keep question text in its original language, usually Persian); our server runs bilingual FA/EN translation automatically afterward.
 
@@ -165,17 +167,60 @@ STRICT COMPACT JSON FORMAT (no markdown, no code fences, no HTML tags):
 }
 
 RULES:
-1. Extract ALL questions from the HTML/JS (including all sub-tests of a battery — represent each sub-test as a subscale in "subscales").
-2. Keep "likert" defined ONCE at top-level. Only add "o": [{"v":0,"l":"..."}] on a specific question if its options differ from "likert".
+1. Extract ALL questions from the HTML/JS (represent each sub-test as a subscale in "subscales").
+2. Keep "likert" defined ONCE at top-level. Only add "o" on a question if its options differ.
 3. Add "r": true on a question ONLY if it is reverse-scored.
-4. Only add "f" (form) or "a" (ageGroup) on a question if there are multiple forms or ageGroups.
-5. Keep keys short and valid JSON. NEVER include <...> HTML tags or javascript: in strings.
-6. category must be one of: clinical, academic, child, personality, family.`;
+4. Keep keys short and valid JSON. NEVER include <...> HTML tags or javascript: in strings.
+5. category must be one of: clinical, academic, child, personality, family.`;
 
-  const userPrompt = `Filename: ${cleanSafeText(filename || 'assessment.html', 120)}\n\nHTML SOURCE TO EXTRACT:\n${cleanedHtml}`;
+  const userPrompt = `Filename: ${cleanSafeText(filename || 'assessment.html', 120)}\n\nHTML SOURCE TO EXTRACT:\n${cleanedHtml.slice(0, 18000)}`;
+
+  let localErr = '';
+  if (localUrl && localModel) {
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 110000);
+    try {
+      const r = await fetch(`${localUrl}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: localModel,
+          stream: false,
+          keep_alive: keepAlive,
+          format: 'json',
+          options: {
+            temperature: 0.05,
+            num_ctx: 6144,
+            num_predict: 3072,
+          },
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+        }),
+        signal: ac.signal,
+      });
+      if (r.ok) {
+        const d: any = await r.json().catch(() => null);
+        const content = typeof d?.message?.content === 'string' ? d.message.content.trim() : '';
+        if (content) return extractJsonObject(content);
+      } else {
+        localErr = `Ollama HTTP ${r.status}`;
+      }
+    } catch (err: any) {
+      localErr = String(err?.message || err);
+      console.warn('[parse-html] local ollama failed:', localErr);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  if (!proxyUrl || !secret) {
+    throw new Error(localErr || 'هوش مصنوعی لوکال پاسخ معتبر برنگرداند');
+  }
 
   const ac = new AbortController();
-  const timer = setTimeout(() => ac.abort(), 95000);
+  const timer = setTimeout(() => ac.abort(), 20000);
   try {
     const r = await fetch(proxyUrl, {
       method: 'POST',
@@ -185,7 +230,7 @@ RULES:
       },
       body: JSON.stringify({
         system: systemPrompt,
-        prompt: userPrompt,
+        prompt: `Filename: ${cleanSafeText(filename || 'assessment.html', 120)}\n\nHTML SOURCE TO EXTRACT:\n${cleanedHtml}`,
         expect_json: true,
       }),
       signal: ac.signal,

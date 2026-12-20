@@ -170,6 +170,42 @@ async function callAiProxy(
   userPrompt: string,
   expectJson = false,
 ): Promise<string | null> {
+  const localUrl = (process.env.LOCAL_AI_URL || 'http://ollama:11434').trim().replace(/\/+$/, '');
+  const localModel = (process.env.LOCAL_AI_MODEL || 'qwen2.5:1.5b').trim();
+  const keepAlive = (process.env.OLLAMA_KEEP_ALIVE || '2m').trim();
+
+  if (localUrl && localModel) {
+    try {
+      const r = await fetch(`${localUrl}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: localModel,
+          stream: false,
+          keep_alive: keepAlive,
+          ...(expectJson ? { format: 'json' } : {}),
+          options: {
+            temperature: expectJson ? 0.1 : 0.35,
+            num_ctx: 4096,
+            num_predict: expectJson ? 700 : 380,
+          },
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+        }),
+        signal: AbortSignal.timeout(45000),
+      });
+      if (r.ok) {
+        const d: any = await r.json().catch(() => null);
+        const text = typeof d?.message?.content === 'string' ? d.message.content.trim() : '';
+        if (text) return text;
+      }
+    } catch (err: any) {
+      console.warn('[ai-local] ollama request failed:', err?.message || err);
+    }
+  }
+
   const proxyUrl = (process.env.AI_PROXY_URL || '').trim();
   const secret = (process.env.SOCIAL_SYNC_SECRET || '').trim();
   if (!proxyUrl || !secret) return null;
@@ -186,7 +222,7 @@ async function callAiProxy(
         prompt: userPrompt,
         expect_json: expectJson,
       }),
-      signal: AbortSignal.timeout(13000),
+      signal: AbortSignal.timeout(9000),
     });
     if (!r.ok) return null;
     const d: any = await r.json().catch(() => null);
