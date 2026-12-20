@@ -58,6 +58,7 @@ async function main(){
   app.use('/api/v1/crm',json({limit:'16kb'}));
   app.use('/api/v1/meeting-sessions',json({limit:'8kb'}));
   app.use('/api/v1/webinars',json({limit:'64kb'}));
+  app.use('/api/v1/manager/webinars/official-stamp-json',json({limit:'6mb'}));
   app.use('/api/v1/manager/webinars',json({limit:'64kb'}));
   app.use('/api/v1/social/webhook',json({limit:'12mb'}));
   app.use('/api/v1/manager/social-sync',json({limit:'64kb'}));

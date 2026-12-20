@@ -18,7 +18,7 @@ function processStampPhotoToTransparentPng(
   rotateDeg: number,
 ): Promise<{ dataUrl: string; blob: Blob }> {
   return new Promise((resolve, reject) => {
-    const maxDim = 640;
+    const maxDim = 850;
     const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
     const w = Math.max(1, Math.round(img.naturalWidth * scale));
     const h = Math.max(1, Math.round(img.naturalHeight * scale));
@@ -131,7 +131,7 @@ function processStampPhotoToTransparentPng(
 
     let finalCanvas = outCanvas;
     let dataUrl = finalCanvas.toDataURL('image/png');
-    for (let pass = 0; pass < 3 && dataUrl.length > 90000; pass++) {
+    for (let pass = 0; pass < 3 && dataUrl.length > 900000; pass++) {
       const next = document.createElement('canvas');
       next.width = Math.max(120, Math.round(finalCanvas.width * 0.72));
       next.height = Math.max(80, Math.round(finalCanvas.height * 0.72));
