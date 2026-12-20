@@ -199,7 +199,7 @@ export default function WebinarsAdmin({
 
   return (
     <section className="sp-card">
-      <WebinarStampUploader en={en} />
+      <WebinarStampUploader en={en} request={request} />
       <div className="sp-card-head">
         <div>
           <h3>{t('مدیریت وبینارها، کارگاه‌های آنلاین و جلسات مدارس', 'Webinars, Online Workshops & School Sessions')}</h3>

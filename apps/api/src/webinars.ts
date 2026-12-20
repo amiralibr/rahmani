@@ -1394,6 +1394,29 @@ footer {
 export class WebinarsManagerController {
   constructor(@Inject(DataSource) private readonly db: DataSource) {}
 
+  @Post('official-stamp-json')
+  async uploadOfficialStampJson(@Body() body: { png_base64?: string }) {
+    const raw = String(body?.png_base64 || '')
+      .trim()
+      .replace(/^data:image\/png;base64,/i, '');
+    if (!raw || raw.length > 6 * 1024 * 1024) {
+      throw new BadRequestException('فایل تصویر مهر معتبر نیست');
+    }
+    const buf = Buffer.from(raw, 'base64');
+    const sig = buf.subarray(0, 8);
+    const isPng =
+      sig.length === 8 &&
+      sig[0] === 0x89 &&
+      sig[1] === 0x50 &&
+      sig[2] === 0x4e &&
+      sig[3] === 0x47;
+    if (!isPng) throw new BadRequestException('فرمت فایل مهر باید PNG شفاف باشد');
+    const target = webinarOfficialStampPath();
+    await mkdir(resolve(target, '..'), { recursive: true, mode: 0o700 });
+    await writeFile(target, buf, { mode: 0o600 });
+    return { ok: true, size_bytes: buf.length, url: '/api/v1/webinars/assets/official-stamp' };
+  }
+
   @Post('official-stamp')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }))
   async uploadOfficialStamp(@UploadedFile() file: { buffer: Buffer; originalname: string } | undefined) {

@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 type Props = {
   en?: boolean;
   token?: string;
+  request?: (url: string, init?: RequestInit) => Promise<any>;
 };
 
 /**
@@ -17,7 +18,7 @@ function processStampPhotoToTransparentPng(
   rotateDeg: number,
 ): Promise<{ dataUrl: string; blob: Blob }> {
   return new Promise((resolve, reject) => {
-    const maxDim = 1100;
+    const maxDim = 640;
     const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
     const w = Math.max(1, Math.round(img.naturalWidth * scale));
     const h = Math.max(1, Math.round(img.naturalHeight * scale));
@@ -128,15 +129,27 @@ function processStampPhotoToTransparentPng(
     if (!octx) return reject(new Error('Canvas unavailable'));
     octx.drawImage(srcCanvas, cx, cy, cw, ch, 0, 0, cw, ch);
 
-    const dataUrl = outCanvas.toDataURL('image/png');
-    outCanvas.toBlob((blob) => {
+    let finalCanvas = outCanvas;
+    let dataUrl = finalCanvas.toDataURL('image/png');
+    for (let pass = 0; pass < 3 && dataUrl.length > 90000; pass++) {
+      const next = document.createElement('canvas');
+      next.width = Math.max(120, Math.round(finalCanvas.width * 0.72));
+      next.height = Math.max(80, Math.round(finalCanvas.height * 0.72));
+      const nctx = next.getContext('2d');
+      if (!nctx) break;
+      nctx.imageSmoothingEnabled = true;
+      nctx.drawImage(finalCanvas, 0, 0, next.width, next.height);
+      finalCanvas = next;
+      dataUrl = finalCanvas.toDataURL('image/png');
+    }
+    finalCanvas.toBlob((blob) => {
       if (!blob) return reject(new Error('PNG export failed'));
       resolve({ dataUrl, blob });
     }, 'image/png');
   });
 }
 
-export default function WebinarStampUploader({ en = false, token }: Props) {
+export default function WebinarStampUploader({ en = false, token, request }: Props) {
   const t = (fa: string, eng: string) => (en ? eng : fa);
   const [rawImg, setRawImg] = useState<HTMLImageElement | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string>('');
@@ -210,23 +223,30 @@ export default function WebinarStampUploader({ en = false, token }: Props) {
   }
 
   async function saveStamp() {
-    if (!blob) return;
+    if (!blob || !previewUrl) return;
     setBusy(true);
     setMsg('');
     try {
-      const fd = new FormData();
-      fd.append('file', blob, 'official-stamp.png');
-      const tk = resolveToken();
-      const headers: Record<string, string> = {};
-      if (tk) headers['Authorization'] = `Bearer ${tk}`;
-      const r = await fetch('/api/v1/manager/webinars/official-stamp', {
-        method: 'POST',
-        headers,
-        credentials: 'include',
-        body: fd,
-      });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.message || 'خطا در ذخیره مهر');
+      if (request) {
+        await request('/api/v1/manager/webinars/official-stamp-json', {
+          method: 'POST',
+          body: JSON.stringify({ png_base64: previewUrl }),
+        });
+      } else {
+        const fd = new FormData();
+        fd.append('file', blob, 'official-stamp.png');
+        const tk = resolveToken();
+        const headers: Record<string, string> = {};
+        if (tk) headers['Authorization'] = `Bearer ${tk}`;
+        const r = await fetch('/api/v1/manager/webinars/official-stamp', {
+          method: 'POST',
+          headers,
+          credentials: 'include',
+          body: fd,
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.message || 'خطا در ذخیره مهر');
+      }
       setCurrentVer(Date.now());
       setHasServerStamp(true);
       setRawImg(null);
