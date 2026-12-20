@@ -21,7 +21,7 @@ export default function Foot({en,switchHref}:{en:boolean;switchHref?:string}){
           <span className="foot-logo-plate"><InstituteLogo priority={false}/></span>
           <div>
             <strong>{t('مؤسسه روان‌شناسی آموزشی و خدمات تحصیلی آرامش بادصبا','Aramesh Badsaba Educational Psychology & Academic Services Institute')}</strong>
-            <small>{t('دکتر ابوالفضل رحمانی · روان‌شناس و مدرس دانشگاه','Dr. Abolfazl Rahmani · Psychologist & University Lecturer')}</small>
+            <small>{t('دکتر ابوالفضل رحمانی بادی · روان‌شناس و مدرس دانشگاه','Dr. Abolfazl Rahmani Badi · Psychologist & University Lecturer')}</small>
           </div>
         </div>
         <p className="foot-note">{t('فضایی امن و حرفه‌ای برای گفت‌وگو، درمان و یادگیری؛ حضوری و آنلاین.','A safe, professional space for conversation, care and learning — in person and online.')}</p>
@@ -80,12 +80,12 @@ export default function Foot({en,switchHref}:{en:boolean;switchHref?:string}){
       </nav>
       <nav className="foot-col" aria-label={t('قوانین و راهنما','Policies and help')}>
         <strong>{t('قوانین و راهنما','Policies')}</strong>
-        <a href={home+'terms/'}>{t('قوانین خدمات','Service terms')}</a>
+        <a href={home+'terms/'}>{t('قوانین و مقررات','Terms & Conditions')}</a>
         <a href={home+'privacy/'}>{t('اطلاعیهٔ محرمانگی','Privacy notice')}</a>
         <a href={home+'faq/'}>{t('پرسش‌های متداول','FAQ')}</a>
         <a href={home+'search/'}>{t('جست‌وجو','Search')}</a>
         <a href={home+'reception/'}>{t('ورود کارکنان','Staff sign in')}</a>
-        <div className="foot-trust" style={{marginTop:14,minHeight:96}} dangerouslySetInnerHTML={{__html: `<a referrerpolicy='origin' target='_blank' rel='noopener noreferrer' aria-label='${t('نماد اعتماد الکترونیکی مؤسسه آرامش بادصبا','eNamad Electronic Trust Seal')}' href='https://trustseal.enamad.ir/?id=9229400&Code=15bcxcE6uLRnFf1y7T33FcYRSwjnHgUg'><img referrerpolicy='origin' loading='lazy' decoding='async' width='96' height='96' src='https://trustseal.enamad.ir/logo.aspx?id=9229400&Code=15bcxcE6uLRnFf1y7T33FcYRSwjnHgUg' alt='${t('نماد اعتماد الکترونیکی','eNamad Trust Seal')}' style='cursor:pointer;width:96px;height:96px;object-fit:contain' code='15bcxcE6uLRnFf1y7T33FcYRSwjnHgUg'></a>`}}/>
+        <div className="foot-trust" style={{marginTop:14,minHeight:96}} dangerouslySetInnerHTML={{__html: `<a referrerpolicy='origin' target='_blank' href='https://trustseal.enamad.ir/?id=9229400&Code=15bcxcE6uLRnFf1y7T33FcYRSwjnHgUg'><img referrerpolicy='origin' src='https://trustseal.enamad.ir/logo.aspx?id=9229400&Code=15bcxcE6uLRnFf1y7T33FcYRSwjnHgUg' alt='' style='cursor:pointer' code='15bcxcE6uLRnFf1y7T33FcYRSwjnHgUg'></a>`}}/>
       </nav>
     </div>
     <div className="wrap foot-base">

@@ -55,7 +55,7 @@ export default function Contact({en}:{en:boolean}) {
     <aside className="contact-info-card">
      <div className="mail-art" aria-hidden="true"><svg><use href="/icons.svg#mail"/></svg></div>
      <h2>{t('مؤسسه آرامش بادصبا','Aramesh Badsaba Institute')}</h2>
-     <p>{t('مؤسسه روان‌شناسی آموزشی و خدمات تحصیلی آرامش بادصبا · بنیان‌گذار و مسئول علمی: دکتر ابوالفضل رحمانی (روان‌شناس و مدرس دانشگاه)','Aramesh Badsaba Educational Psychology & Academic Services Institute · Founder & Scientific Director: Dr. Abolfazl Rahmani (Psychologist & University Lecturer)')}</p>
+     <p>{t('مؤسسه روان‌شناسی آموزشی و خدمات تحصیلی آرامش بادصبا · بنیان‌گذار و مسئول علمی: دکتر ابوالفضل رحمانی بادی (روان‌شناس و مدرس دانشگاه)','Aramesh Badsaba Educational Psychology & Academic Services Institute · Founder & Scientific Director: Dr. Abolfazl Rahmani Badi (Psychologist & University Lecturer)')}</p>
 
      <div className="saba-direct-channels">
       <div className="saba-phone-pair">
