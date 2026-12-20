@@ -173,6 +173,25 @@ function stripInstagramNoise(text: string): string {
     .trim();
 }
 
+function trimToCleanBoundary(text: string, maxLen: number, preferSentence = true): string {
+  const s = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+  if (s.length <= maxLen) {
+    if (preferSentence && s.length > 40 && !/[.؟!…]$/.test(s)) {
+      const lastEnd = Math.max(s.lastIndexOf('.'), s.lastIndexOf('؟'), s.lastIndexOf('!'));
+      if (lastEnd >= Math.floor(s.length * 0.55)) return s.slice(0, lastEnd + 1).trim();
+    }
+    return s;
+  }
+  const cut = s.slice(0, maxLen);
+  if (preferSentence) {
+    const lastEnd = Math.max(cut.lastIndexOf('.'), cut.lastIndexOf('؟'), cut.lastIndexOf('!'));
+    if (lastEnd >= Math.floor(maxLen * 0.45)) return cut.slice(0, lastEnd + 1).trim();
+  }
+  const lastSpace = cut.lastIndexOf(' ');
+  return (lastSpace > 20 ? cut.slice(0, lastSpace) : cut).trim() + '…';
+}
+
 export async function rewriteInstagramPostWithLocalAi(
   ocrText: string,
   captionRaw: string,
@@ -181,8 +200,8 @@ export async function rewriteInstagramPostWithLocalAi(
   const cleanOcr = stripInstagramNoise(ocrText);
   const cleanTopic = stripInstagramNoise(captionRaw);
   const sourceMaterial = [
-    cleanOcr ? `متن پوستر:\n${cleanOcr.slice(0, 500)}` : '',
-    cleanTopic ? `موضوع پست (فقط برای ایده؛ عیناً کپی نکن):\n${cleanTopic.slice(0, 700)}` : '',
+    cleanOcr ? `نکات تصویر:\n${cleanOcr.slice(0, 420)}` : '',
+    cleanTopic ? `موضوع پست (عیناً کپی نکن):\n${cleanTopic.slice(0, 600)}` : '',
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -193,19 +212,17 @@ export async function rewriteInstagramPostWithLocalAi(
 
   if (localUrl && localModel && sourceMaterial) {
     const sys = `تو سردبیر مجله علمی کلینیک روانشناسی آرامش بادصبا هستی.
-بر اساس موضوع پست داده شده، یک یادداشت کوتاه، رسمی، روان و خواندنی به فارسی استاندارد برای مجله سایت بنویس.
-قوانین:
-- هرگز کپشن اینستاگرام را کپی نکن و هیچ ایموجی، هشتگ، آیدی یا شماره تماس نیاور.
-- دقیقاً با همین ۶ برچسب پاسخ بده و چیز اضافه‌ای ننویس:
-عنوان: <یک عنوان رسمی و جذاب فارسی>
-چکیده: <دو جمله روان درباره اهمیت موضوع>
-تیتر۱: <تیتر کوتاه بخش اول>
-متن۱: <دو تا سه جمله توضیح علمی و دقیق>
-تیتر۲: <تیتر کوتاه بخش دوم>
-متن۲: <دو تا سه جمله راهکار عملی برای والدین یا مخاطبان>`;
+بر اساس موضوع زیر، یک یادداشت کوتاه، کامل و خواندنی به فارسی رسمی بنویس. کپشن اینستاگرام را کپی نکن و هیچ ایموجی، هشتگ، آیدی یا شماره تماس نیاور.
+پاسخ را دقیقاً با همین ۶ برچسب و جملات کامل و کوتاه بنویس:
+عنوان: <یک عنوان رسمی فارسی، حداکثر ۱۰ کلمه>
+چکیده: <یک جمله کامل و روان، حداکثر ۲۲ کلمه>
+تیتر۱: <تیتر کوتاه، حداکثر ۶ کلمه>
+متن۱: <۲ تا ۳ جمله کامل و علمی درباره موضوع>
+تیتر۲: <تیتر کوتاه، حداکثر ۶ کلمه>
+متن۲: <۲ تا ۳ جمله کامل و کاربردی برای مخاطب>`;
 
     const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), 120000);
+    const timer = setTimeout(() => ac.abort(), 160000);
     try {
       const r = await fetch(`${localUrl}/api/chat`, {
         method: 'POST',
@@ -215,9 +232,9 @@ export async function rewriteInstagramPostWithLocalAi(
           stream: false,
           keep_alive: keepAlive,
           options: {
-            temperature: 0.25,
+            temperature: 0.3,
             num_ctx: 1536,
-            num_predict: 340,
+            num_predict: 650,
           },
           messages: [
             { role: 'system', content: sys },
@@ -242,35 +259,45 @@ export async function rewriteInstagramPostWithLocalAi(
         const parsedTitle = pick(/عنوان\s*[:：]\s*([^\n]+)/);
         const parsedSummary = pick(/چکیده\s*[:：]\s*([\s\S]*?)(?=\n\s*(?:تیتر\s*[۱1]|متن\s*[۱1])|$)/);
         const h1 = pick(/تیتر\s*[۱1]\s*[:：]\s*([^\n]+)/) || 'نگاه تخصصی به موضوع';
-        const b1 = pick(/متن\s*[۱1]\s*[:：]\s*([\s\S]*?)(?=\n\s*(?:تیتر\s*[۲2]|متن\s*[۲2])|$)/);
-        const h2 = pick(/تیتر\s*[۲2]\s*[:：]\s*([^\n]+)/) || 'پیشنهاد و راهکار کاربردی';
-        const b2 = pick(/متن\s*[۲2]\s*[:：]\s*([\s\S]*?)$/);
+        const b1 = trimToCleanBoundary(
+          pick(/متن\s*[۱1]\s*[:：]\s*([\s\S]*?)(?=\n\s*(?:تیتر\s*[۲2]|متن\s*[۲2])|$)/),
+          1400,
+          true,
+        );
+        const h2 = pick(/تیتر\s*[۲2]\s*[:：]\s*([^\n]+)/) || 'راهکار و پیشنهاد کاربردی';
+        const b2 = trimToCleanBoundary(
+          pick(/متن\s*[۲2]\s*[:：]\s*([\s\S]*?)$/),
+          1400,
+          true,
+        );
 
         const sections: string[] = [];
-        if (b1.length >= 25) sections.push(`${h1.slice(0, 90)}\n${b1.slice(0, 1500)}`);
-        if (b2.length >= 25) sections.push(`${h2.slice(0, 90)}\n${b2.slice(0, 1500)}`);
+        if (b1.length >= 35) sections.push(`${trimToCleanBoundary(h1, 90, false)}\n${b1}`);
+        if (b2.length >= 35) sections.push(`${trimToCleanBoundary(h2, 90, false)}\n${b2}`);
 
         let aiBody = sections.join('\n\n');
-        let aiTitle = stripInstagramNoise(titleOverride || parsedTitle).slice(0, 120);
-        let aiSummary = parsedSummary.slice(0, 260);
+        let aiTitle = trimToCleanBoundary(stripInstagramNoise(titleOverride || parsedTitle), 115, false);
+        let aiSummary = trimToCleanBoundary(parsedSummary || b1, 240, true);
 
-        // Graceful paragraph fallback if model ignored labels
-        if (aiBody.length < 70 && raw.length >= 90) {
+        if (aiBody.length < 90 && raw.length >= 110) {
           const cleanRaw = stripInstagramNoise(
             raw.replace(/^(?:عنوان|چکیده|تیتر\s*[۱1۲2]|متن\s*[۱1۲2])\s*[:：]\s*/gm, ''),
           );
-          const paras = cleanRaw.split(/\n{2,}|\n/).map((x) => x.trim()).filter((x) => x.length >= 15);
+          const paras = cleanRaw
+            .split(/\n{2,}|\n/)
+            .map((x) => trimToCleanBoundary(x, 1200, true))
+            .filter((x) => x.length >= 25);
           if (paras.length >= 2) {
-            if (!aiTitle) aiTitle = paras[0].slice(0, 110);
-            if (!aiSummary) aiSummary = paras[1].slice(0, 220);
+            if (!aiTitle) aiTitle = trimToCleanBoundary(paras[0], 110, false);
+            if (!aiSummary) aiSummary = trimToCleanBoundary(paras[1], 240, true);
             aiBody = `نکات کلیدی یادداشت\n${paras.slice(1).join('\n\n')}`;
           }
         }
 
-        if (aiTitle.length >= 6 && aiBody.length >= 70) {
+        if (aiTitle.length >= 6 && aiBody.length >= 90) {
           return {
             titleFa: aiTitle,
-            summaryFa: aiSummary.length >= 18 ? aiSummary : aiBody.slice(0, 200).trim() + '…',
+            summaryFa: aiSummary.length >= 18 ? aiSummary : trimToCleanBoundary(aiBody, 220, true),
             bodyFa: aiBody,
             cleanOcr,
             aiUsed: true,
@@ -286,8 +313,8 @@ export async function rewriteInstagramPostWithLocalAi(
 
   const fallbackBase = cleanOcr || cleanTopic || 'یادداشت آموزشی جدید مؤسسه آرامش بادصبا';
   const lines = fallbackBase.split('\n').filter((l) => (l.match(/[\u0600-\u06FF]/g) || []).length >= 5);
-  const titleFa = (stripInstagramNoise(titleOverride) || lines[0] || 'یادداشت آموزشی مؤسسه آرامش بادصبا').slice(0, 120);
-  const summaryFa = (lines.slice(0, 2).join(' — ') || titleFa).slice(0, 240);
+  const titleFa = trimToCleanBoundary(stripInstagramNoise(titleOverride) || lines[0] || 'یادداشت آموزشی مؤسسه آرامش بادصبا', 115, false);
+  const summaryFa = trimToCleanBoundary(lines.slice(0, 2).join(' — ') || titleFa, 230, true);
   const bodyFa =
     cleanOcr.length >= 40
       ? `نکات کلیدی مطلب\n${cleanOcr}`
