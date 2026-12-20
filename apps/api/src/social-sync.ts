@@ -200,8 +200,8 @@ export async function rewriteInstagramPostWithLocalAi(
   const cleanOcr = stripInstagramNoise(ocrText);
   const cleanTopic = stripInstagramNoise(captionRaw);
   const sourceMaterial = [
-    cleanOcr ? `نکات تصویر:\n${cleanOcr.slice(0, 420)}` : '',
-    cleanTopic ? `موضوع پست (عیناً کپی نکن):\n${cleanTopic.slice(0, 600)}` : '',
+    cleanOcr ? `متن روی تصویر:\n${cleanOcr.slice(0, 420)}` : '',
+    cleanTopic ? `ایده و موضوع پست:\n${cleanTopic.slice(0, 650)}` : '',
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -210,19 +210,19 @@ export async function rewriteInstagramPostWithLocalAi(
   const localModel = (process.env.LOCAL_AI_MODEL || 'qwen2.5:1.5b').trim();
   const keepAlive = (process.env.OLLAMA_KEEP_ALIVE || '2m').trim();
 
+  const looksLikePlaceholder = (s: string) =>
+    /(حداکثر\s*[۰-۹0-9]+\s*کلمه|تیتر\s*کوتاه|جمله\s*کامل\s*و\s*(?:علمی|روان|کاربردی)|عنوان\s*رسمی\s*فارسی)/i.test(s);
+
   if (localUrl && localModel && sourceMaterial) {
-    const sys = `تو سردبیر مجله علمی کلینیک روانشناسی آرامش بادصبا هستی.
-بر اساس موضوع زیر، یک یادداشت کوتاه، کامل و خواندنی به فارسی رسمی بنویس. کپشن اینستاگرام را کپی نکن و هیچ ایموجی، هشتگ، آیدی یا شماره تماس نیاور.
-پاسخ را دقیقاً با همین ۶ برچسب و جملات کامل و کوتاه بنویس:
-عنوان: <یک عنوان رسمی فارسی، حداکثر ۱۰ کلمه>
-چکیده: <یک جمله کامل و روان، حداکثر ۲۲ کلمه>
-تیتر۱: <تیتر کوتاه، حداکثر ۶ کلمه>
-متن۱: <۲ تا ۳ جمله کامل و علمی درباره موضوع>
-تیتر۲: <تیتر کوتاه، حداکثر ۶ کلمه>
-متن۲: <۲ تا ۳ جمله کامل و کاربردی برای مخاطب>`;
+    const sys = `تو نویسنده و سردبیر مجله روان‌شناسی و آموزش کلینیک آرامش بادصبا هستی.
+موضوع یک پست به تو داده می‌شود. درباره همان موضوع یک یادداشت کوتاه، خواندنی و رسمی به زبان فارسی برای مجله سایت بنویس.
+- متن کپشن اینستاگرام را عیناً کپی نکن و هیچ ایموجی، هشتگ، آیدی یا شماره تماس نیاور.
+- در خط اول فقط عنوان یادداشت را بنویس.
+- سپس در دو پاراگراف کوتاه و کامل (هر پاراگراف ۲ تا ۳ جمله) درباره موضوع توضیح بده و راهکار عملی برای والدین یا دانش‌آموزان ارائه کن.
+- هیچ مقدمه یا توضیح اضافه‌ای بیرون از متن یادداشت ننویس.`;
 
     const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), 160000);
+    const timer = setTimeout(() => ac.abort(), 140000);
     try {
       const r = await fetch(`${localUrl}/api/chat`, {
         method: 'POST',
@@ -232,13 +232,14 @@ export async function rewriteInstagramPostWithLocalAi(
           stream: false,
           keep_alive: keepAlive,
           options: {
-            temperature: 0.3,
+            temperature: 0.35,
+            repeat_penalty: 1.12,
             num_ctx: 1536,
-            num_predict: 650,
+            num_predict: 460,
           },
           messages: [
             { role: 'system', content: sys },
-            { role: 'user', content: sourceMaterial },
+            { role: 'user', content: `بر اساس این اطلاعات یک یادداشت کوتاه مجله‌ای به فارسی بنویس:\n\n${sourceMaterial}` },
           ],
         }),
         signal: ac.signal,
@@ -251,57 +252,47 @@ export async function rewriteInstagramPostWithLocalAi(
           .replace(/^#+\s*/gm, '')
           .trim();
 
-        const pick = (re: RegExp) => {
-          const m = raw.match(re);
-          return m ? stripInstagramNoise(m[1]).replace(/\n+/g, ' ').trim() : '';
-        };
+        if (raw.length >= 100 && !looksLikePlaceholder(raw)) {
+          const blocks = raw
+            .split(/\n{2,}/)
+            .flatMap((b) => {
+              const lines = b.split('\n').map((x) => x.trim()).filter(Boolean);
+              if (lines.length === 2 && lines[0].length <= 95 && lines[1].length > 50) return lines;
+              return [lines.join(' ')];
+            })
+            .map((b) =>
+              stripInstagramNoise(
+                b.replace(/^(?:عنوان|تیتر|چکیده|پاراگراف\s*[۱1۲2]|مقدمه|متن)\s*[:：]\s*/i, ''),
+              ),
+            )
+            .filter((b) => b.length >= 10 && !looksLikePlaceholder(b));
 
-        const parsedTitle = pick(/عنوان\s*[:：]\s*([^\n]+)/);
-        const parsedSummary = pick(/چکیده\s*[:：]\s*([\s\S]*?)(?=\n\s*(?:تیتر\s*[۱1]|متن\s*[۱1])|$)/);
-        const h1 = pick(/تیتر\s*[۱1]\s*[:：]\s*([^\n]+)/) || 'نگاه تخصصی به موضوع';
-        const b1 = trimToCleanBoundary(
-          pick(/متن\s*[۱1]\s*[:：]\s*([\s\S]*?)(?=\n\s*(?:تیتر\s*[۲2]|متن\s*[۲2])|$)/),
-          1400,
-          true,
-        );
-        const h2 = pick(/تیتر\s*[۲2]\s*[:：]\s*([^\n]+)/) || 'راهکار و پیشنهاد کاربردی';
-        const b2 = trimToCleanBoundary(
-          pick(/متن\s*[۲2]\s*[:：]\s*([\s\S]*?)$/),
-          1400,
-          true,
-        );
+          if (blocks.length >= 2) {
+            const rawTitle = titleOverride ? stripInstagramNoise(titleOverride) : blocks[0];
+            const paras = blocks.slice(1).map((x) => trimToCleanBoundary(x, 1200, true)).filter((x) => x.length >= 30);
 
-        const sections: string[] = [];
-        if (b1.length >= 35) sections.push(`${trimToCleanBoundary(h1, 90, false)}\n${b1}`);
-        if (b2.length >= 35) sections.push(`${trimToCleanBoundary(h2, 90, false)}\n${b2}`);
-
-        let aiBody = sections.join('\n\n');
-        let aiTitle = trimToCleanBoundary(stripInstagramNoise(titleOverride || parsedTitle), 115, false);
-        let aiSummary = trimToCleanBoundary(parsedSummary || b1, 240, true);
-
-        if (aiBody.length < 90 && raw.length >= 110) {
-          const cleanRaw = stripInstagramNoise(
-            raw.replace(/^(?:عنوان|چکیده|تیتر\s*[۱1۲2]|متن\s*[۱1۲2])\s*[:：]\s*/gm, ''),
-          );
-          const paras = cleanRaw
-            .split(/\n{2,}|\n/)
-            .map((x) => trimToCleanBoundary(x, 1200, true))
-            .filter((x) => x.length >= 25);
-          if (paras.length >= 2) {
-            if (!aiTitle) aiTitle = trimToCleanBoundary(paras[0], 110, false);
-            if (!aiSummary) aiSummary = trimToCleanBoundary(paras[1], 240, true);
-            aiBody = `نکات کلیدی یادداشت\n${paras.slice(1).join('\n\n')}`;
+            if (rawTitle.length >= 6 && paras.length >= 1) {
+              const aiTitle = trimToCleanBoundary(rawTitle, 110, false);
+              const aiSummary = trimToCleanBoundary(paras[0], 220, true);
+              const sections: string[] = [];
+              if (paras.length >= 2) {
+                sections.push(`بررسی تخصصی موضوع\n${paras[0]}`);
+                sections.push(`پیشنهاد و راهکار کاربردی\n${paras.slice(1).join('\n\n')}`);
+              } else {
+                sections.push(`نکات کلیدی یادداشت\n${paras[0]}`);
+              }
+              const aiBody = sections.join('\n\n');
+              if (aiBody.length >= 80) {
+                return {
+                  titleFa: aiTitle,
+                  summaryFa: aiSummary.length >= 18 ? aiSummary : trimToCleanBoundary(aiBody, 210, true),
+                  bodyFa: aiBody,
+                  cleanOcr,
+                  aiUsed: true,
+                };
+              }
+            }
           }
-        }
-
-        if (aiTitle.length >= 6 && aiBody.length >= 90) {
-          return {
-            titleFa: aiTitle,
-            summaryFa: aiSummary.length >= 18 ? aiSummary : trimToCleanBoundary(aiBody, 220, true),
-            bodyFa: aiBody,
-            cleanOcr,
-            aiUsed: true,
-          };
         }
       }
     } catch (err: any) {
