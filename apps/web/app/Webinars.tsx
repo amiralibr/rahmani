@@ -929,7 +929,18 @@ export default function Webinars({ en = false }: { en?: boolean }) {
                               <span dir="ltr">saba-aramesh.ir</span>
                             </div>
                             <div className="wbn-cert-sign">
-                              <img src="/brand/abs-stamp-signature.svg" alt={t('مهر و امضای دیجیتال مؤسسه آرامش بادصبا', 'Official Digital Stamp & Signature')} className="wbn-cert-stamp" />
+                              <img
+                                src="/api/v1/webinars/assets/official-stamp"
+                                alt={t('مهر و امضای رسمی مؤسسه آرامش بادصبا', 'Official Stamp & Signature')}
+                                className="wbn-cert-stamp"
+                                onError={(e) => {
+                                  const el = e.currentTarget;
+                                  if (!el.dataset.fb) {
+                                    el.dataset.fb = '1';
+                                    el.src = '/brand/abs-stamp-signature.svg';
+                                  }
+                                }}
+                              />
                               <strong>{t('دکتر ابوالفضل رحمانی بادی', 'Dr. Abolfazl Rahmani Badi')}</strong>
                               <small>{t('مؤسس و مدیر مؤسسه آرامش بادصبا', 'Founder & Director, Aramesh Badsaba')}</small>
                             </div>

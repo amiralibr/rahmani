@@ -293,12 +293,33 @@ export class Webinars1795046400055 implements MigrationInterface {
   }
 }
 
+function webinarOfficialStampPath(): string {
+  const base = resolve(
+    process.env.PRIVATE_UPLOAD_DIR ||
+      (process.env.NODE_ENV === 'test' ? '/tmp/rahmani-private-uploads' : '../private-uploads'),
+  );
+  return resolve(base, 'webinar-official-stamp.png');
+}
+
 @Controller('api/v1/webinars')
 export class WebinarsPublicController {
   constructor(
     @Inject(DataSource) private readonly db: DataSource,
     @Inject(EnvNotificationProvider) private readonly notify: EnvNotificationProvider,
   ) {}
+
+  @Get('assets/official-stamp')
+  @Header('Cache-Control', 'no-cache')
+  async getOfficialStamp(@Res() res: Response) {
+    try {
+      const data = await readFile(webinarOfficialStampPath());
+      res.setHeader('Content-Type', 'image/png');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      return res.status(200).send(data);
+    } catch {
+      throw new NotFoundException('Official stamp not uploaded yet');
+    }
+  }
 
   @Get()
   @Header('Cache-Control', 'no-store')
@@ -953,12 +974,13 @@ export async function renderWebinarCertificatePdf(cert: {
   starts_at: string;
   duration_minutes: number;
 }): Promise<Buffer> {
-  const font400 = await readFirstExistingFile([
-    resolve(process.cwd(), 'node_modules/@fontsource/vazirmatn/files/vazirmatn-arabic-400-normal.woff2'),
-  ]);
-  const font700 = await readFirstExistingFile([
-    resolve(process.cwd(), 'node_modules/@fontsource/vazirmatn/files/vazirmatn-arabic-700-normal.woff2'),
-  ]);
+  const fAr400 = await readFirstExistingFile([resolve(process.cwd(), 'node_modules/@fontsource/vazirmatn/files/vazirmatn-arabic-400-normal.woff2')]);
+  const fAr700 = await readFirstExistingFile([resolve(process.cwd(), 'node_modules/@fontsource/vazirmatn/files/vazirmatn-arabic-700-normal.woff2')]);
+  const fAr800 = await readFirstExistingFile([resolve(process.cwd(), 'node_modules/@fontsource/vazirmatn/files/vazirmatn-arabic-800-normal.woff2')]);
+  const fLa400 = await readFirstExistingFile([resolve(process.cwd(), 'node_modules/@fontsource/vazirmatn/files/vazirmatn-latin-400-normal.woff2')]);
+  const fLa700 = await readFirstExistingFile([resolve(process.cwd(), 'node_modules/@fontsource/vazirmatn/files/vazirmatn-latin-700-normal.woff2')]);
+  const fLa800 = await readFirstExistingFile([resolve(process.cwd(), 'node_modules/@fontsource/vazirmatn/files/vazirmatn-latin-800-normal.woff2')]);
+
   const logoBuf = await readFirstExistingFile([
     resolve(process.cwd(), '../web/dist/brand/abs-logo.png'),
     resolve(process.cwd(), 'public/brand/abs-logo.png'),
@@ -966,16 +988,15 @@ export async function renderWebinarCertificatePdf(cert: {
     '/app/web/brand/abs-logo.png',
     '/app/public/brand/abs-logo.png',
   ]);
-  const stampBuf = await readFirstExistingFile([
-    resolve(process.cwd(), '../web/dist/brand/abs-stamp-signature.svg'),
-    resolve(process.cwd(), 'public/brand/abs-stamp-signature.svg'),
-    resolve(process.cwd(), '../web/public/brand/abs-stamp-signature.svg'),
-    '/app/web/brand/abs-stamp-signature.svg',
-    '/app/public/brand/abs-stamp-signature.svg',
+  const realStampBuf = await readFirstExistingFile([
+    webinarOfficialStampPath(),
+    resolve(process.cwd(), '../web/public/brand/abs-stamp-real.png'),
+    '/app/public/brand/abs-stamp-real.png',
   ]);
 
   const logoSrc = logoBuf ? `data:image/png;base64,${logoBuf.toString('base64')}` : '';
-  const stampSrc = stampBuf ? `data:image/svg+xml;base64,${stampBuf.toString('base64')}` : '';
+  const realStampSrc = realStampBuf ? `data:image/png;base64,${realStampBuf.toString('base64')}` : '';
+
   const dateFa = new Date(cert.starts_at).toLocaleDateString('fa-IR-u-ca-persian-nu-arabext', {
     timeZone: 'Asia/Tehran',
     year: 'numeric',
@@ -984,13 +1005,34 @@ export async function renderWebinarCertificatePdf(cert: {
   });
   const durFa = Number(cert.duration_minutes || 60).toLocaleString('fa-IR');
 
+  const stampBlockHtml = realStampSrc
+    ? `<div class="stamp-real-wrap"><img class="stamp-real-img" src="${realStampSrc}" alt="مهر و امضای رسمی مؤسسه آرامش بادصبا" /></div>`
+    : `<div class="stamp-html-wrap">
+        <div class="stamp-box">
+          <div class="stamp-box-inner">
+            <div class="stamp-org">مؤسسه آرامش بادصبا</div>
+            <div class="stamp-reg">شماره ثبت : ۵۴۳۴۶</div>
+          </div>
+        </div>
+        <svg class="stamp-sig-svg" viewBox="0 0 320 170" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <g fill="none" stroke="#163078" stroke-linecap="round" stroke-linejoin="round" opacity="0.93">
+            <path d="M 88 22 C 58 46, 32 68, 16 84 C 34 74, 82 64, 118 60 C 138 58, 150 74, 136 98 C 124 120, 118 144, 130 160 C 144 176, 202 166, 260 142 C 304 124, 316 96, 308 76 C 298 54, 256 56, 208 70 C 162 84, 120 110, 102 132" stroke-width="2.6" />
+            <path d="M 164 62 C 156 82, 148 104, 138 124 C 152 108, 174 90, 192 82 C 204 76, 202 92, 186 106 C 172 118, 162 128, 180 128 C 200 128, 230 112, 262 94" stroke-width="2.1" opacity="0.88" />
+          </g>
+        </svg>
+      </div>`;
+
   const html = `<!doctype html>
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8" />
 <style>
-${font400 ? `@font-face{font-family:Vazirmatn;font-weight:400;src:url(data:font/woff2;base64,${font400.toString('base64')}) format('woff2');}` : ''}
-${font700 ? `@font-face{font-family:Vazirmatn;font-weight:700;src:url(data:font/woff2;base64,${font700.toString('base64')}) format('woff2');}` : ''}
+${fAr400 ? `@font-face{font-family:Vazirmatn;font-weight:400;src:url(data:font/woff2;base64,${fAr400.toString('base64')}) format('woff2');unicode-range:U+0600-06FF,U+200C-200E,U+2010-2011,U+FB50-FDFF,U+FE80-FEFC;}` : ''}
+${fAr700 ? `@font-face{font-family:Vazirmatn;font-weight:700;src:url(data:font/woff2;base64,${fAr700.toString('base64')}) format('woff2');unicode-range:U+0600-06FF,U+200C-200E,U+2010-2011,U+FB50-FDFF,U+FE80-FEFC;}` : ''}
+${fAr800 ? `@font-face{font-family:Vazirmatn;font-weight:800;src:url(data:font/woff2;base64,${fAr800.toString('base64')}) format('woff2');unicode-range:U+0600-06FF,U+200C-200E,U+2010-2011,U+FB50-FDFF,U+FE80-FEFC;}` : ''}
+${fLa400 ? `@font-face{font-family:Vazirmatn;font-weight:400;src:url(data:font/woff2;base64,${fLa400.toString('base64')}) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F;}` : ''}
+${fLa700 ? `@font-face{font-family:Vazirmatn;font-weight:700;src:url(data:font/woff2;base64,${fLa700.toString('base64')}) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F;}` : ''}
+${fLa800 ? `@font-face{font-family:Vazirmatn;font-weight:800;src:url(data:font/woff2;base64,${fLa800.toString('base64')}) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F;}` : ''}
 @page { size: A4 landscape; margin: 0; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body {
@@ -998,7 +1040,7 @@ body {
   height: 210mm;
   font-family: Vazirmatn, Tahoma, sans-serif;
   background: radial-gradient(circle at 50% 25%, #fffef9 0%, #f7f3e6 72%, #efe8d4 100%);
-  color: #163329;
+  color: #10382a;
   padding: 11mm;
   position: relative;
   overflow: hidden;
@@ -1006,18 +1048,18 @@ body {
 .outer-frame {
   width: 100%;
   height: 100%;
-  border: 3.5px solid #164938;
+  border: 3.5px solid #0e4a36;
   border-radius: 10px;
   padding: 5px;
   position: relative;
-  background: linear-gradient(180deg, rgba(255,255,255,0.88), rgba(252,248,238,0.92));
+  background: linear-gradient(180deg, rgba(255,255,255,0.9), rgba(252,248,238,0.94));
 }
 .inner-frame {
   width: 100%;
   height: 100%;
   border: 1.8px solid #b89242;
   border-radius: 7px;
-  padding: 11mm 16mm 9mm;
+  padding: 10mm 16mm 8mm;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -1049,7 +1091,7 @@ header {
   align-items: center;
   justify-content: space-between;
   border-bottom: 1.5px solid rgba(184,146,66,0.45);
-  padding-bottom: 12px;
+  padding-bottom: 11px;
   position: relative;
   z-index: 2;
 }
@@ -1064,141 +1106,211 @@ header {
   object-fit: contain;
 }
 .brand-title {
-  font-size: 16px;
-  font-weight: 700;
-  color: #164938;
+  font-size: 16.5px;
+  font-weight: 800;
+  color: #0d4a36;
 }
 .brand-sub {
   font-size: 11.5px;
+  font-weight: 700;
   color: #6b5727;
   margin-top: 3px;
 }
 .cert-no-box {
   text-align: left;
-  font-size: 11.5px;
-  color: #3b534a;
-  line-height: 1.8;
+  font-size: 12px;
+  color: #2f4d42;
+  line-height: 1.9;
 }
-.cert-no-box strong {
-  color: #164938;
-  font-family: monospace;
+.cert-date {
+  font-family: Vazirmatn, Tahoma, sans-serif;
+  font-weight: 800;
   font-size: 13px;
-  letter-spacing: 0.6px;
+  color: #0d4a36;
+}
+.cert-code {
+  color: #0d4a36;
+  font-family: monospace;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.5px;
 }
 main {
   text-align: center;
   position: relative;
   z-index: 2;
-  padding: 6px 24px;
+  padding: 4px 24px;
 }
 .badge {
   display: inline-block;
-  padding: 4px 18px;
+  padding: 5px 20px;
   border-radius: 999px;
-  background: linear-gradient(90deg, #164938, #21614b);
-  color: #f6e7bd;
-  font-size: 11.5px;
-  letter-spacing: 0.3px;
+  background: linear-gradient(90deg, #0d4a36, #19654b);
+  color: #f9ecc6;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
   margin-bottom: 10px;
 }
 h1 {
-  font-size: 27px;
-  font-weight: 700;
-  color: #164938;
+  font-size: 29px;
+  font-weight: 800;
+  color: #0c4734;
   margin-bottom: 4px;
 }
 .en-sub {
-  font-size: 11px;
+  font-size: 11.5px;
+  font-weight: 700;
   color: #8c6e2c;
   letter-spacing: 2.2px;
   text-transform: uppercase;
-  margin-bottom: 16px;
+  margin-bottom: 15px;
 }
 .lead {
   font-size: 14.5px;
-  color: #344e44;
-  margin-bottom: 10px;
+  font-weight: 700;
+  color: #1f4d3d;
+  margin-bottom: 8px;
 }
 .recipient {
   display: inline-block;
   min-width: 52%;
-  font-size: 25px;
-  font-weight: 700;
-  color: #0e3528;
-  padding: 6px 26px 10px;
-  border-bottom: 2px solid #b89242;
-  margin-bottom: 12px;
+  font-size: 26px;
+  font-weight: 800;
+  color: #0b3c2c;
+  padding: 5px 26px 9px;
+  border-bottom: 2.2px solid #b89242;
+  margin-bottom: 11px;
 }
 .org-tag {
   font-size: 13px;
-  color: #5b6d66;
+  font-weight: 700;
+  color: #3d5b50;
   margin-bottom: 8px;
 }
 .body-text {
   font-size: 14.5px;
   line-height: 2.05;
-  color: #213a31;
+  color: #173c2f;
   max-width: 88%;
   margin: 0 auto;
 }
 .webinar-name {
-  font-weight: 700;
-  color: #164938;
-  font-size: 16px;
+  font-weight: 800;
+  color: #0c4734;
+  font-size: 16.5px;
+}
+.body-text strong {
+  font-weight: 800;
+  color: #0c4734;
 }
 footer {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  border-top: 1px solid rgba(184,146,66,0.4);
+  border-top: 1px solid rgba(184,146,66,0.45);
   padding-top: 10px;
   position: relative;
   z-index: 2;
 }
 .meta-col {
   font-size: 12px;
-  color: #365046;
-  line-height: 1.9;
+  color: #2f4d42;
+  line-height: 1.95;
   text-align: right;
 }
-.meta-col strong { color: #164938; }
+.meta-col strong {
+  color: #0d4a36;
+  font-weight: 800;
+}
 .verify-col {
   text-align: center;
-  font-size: 11px;
-  color: #5c6e67;
-  padding-bottom: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #466156;
+  padding-bottom: 4px;
 }
 .verify-pill {
   display: inline-block;
   margin-top: 4px;
-  padding: 4px 14px;
-  border: 1px dashed #b89242;
+  padding: 5px 15px;
+  border: 1.2px dashed #b89242;
   border-radius: 8px;
   background: #fffcf3;
   font-family: monospace;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 700;
-  color: #164938;
+  color: #0d4a36;
   direction: ltr;
 }
 .sign-col {
   text-align: center;
-  min-width: 240px;
+  min-width: 245px;
   position: relative;
 }
-.stamp-img {
-  width: 190px;
-  height: auto;
-  margin: -18px auto -14px;
-  display: block;
+.stamp-real-wrap {
+  height: 112px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: -8px;
+}
+.stamp-real-img {
+  max-width: 215px;
+  max-height: 112px;
+  object-fit: contain;
+}
+.stamp-html-wrap {
+  position: relative;
+  width: 215px;
+  height: 108px;
+  margin: -10px auto -6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.stamp-box {
+  transform: rotate(-12deg);
+  border: 2.6px solid #1e429f;
+  border-radius: 13px;
+  padding: 3px;
+  opacity: 0.9;
+}
+.stamp-box-inner {
+  border: 1px dashed rgba(30,66,159,0.55);
+  border-radius: 9px;
+  padding: 6px 14px;
+  color: #1e429f;
+  font-family: Vazirmatn, Tahoma, sans-serif;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.stamp-org {
+  font-size: 14.5px;
+  font-weight: 800;
+  border-bottom: 1px solid rgba(30,66,159,0.4);
+  padding-bottom: 2px;
+  margin-bottom: 2px;
+}
+.stamp-reg {
+  font-size: 12px;
+  font-weight: 700;
+}
+.stamp-sig-svg {
+  position: absolute;
+  inset: -4px 0 0 0;
+  width: 215px;
+  height: 112px;
+  pointer-events: none;
 }
 .sign-title {
-  font-size: 12.5px;
-  font-weight: 700;
-  color: #164938;
+  font-size: 13px;
+  font-weight: 800;
+  color: #0d4a36;
 }
 .sign-role {
   font-size: 11px;
+  font-weight: 700;
   color: #6b5727;
 }
 </style>
@@ -1211,15 +1323,15 @@ footer {
       ${logoSrc ? `<img class="watermark" src="${logoSrc}" alt="" />` : ''}
       <header>
         <div class="brand-right">
-          ${logoSrc ? `<img class="brand-logo" src="${logoSrc}" alt="آرامش بادصبا" />` : ''}
+          ${logoSrc ? `<img class="brand-logo" src="${logoSrc}" alt="آرم مؤسسه آرامش بادصبا" />` : ''}
           <div>
             <div class="brand-title">مؤسسه روان‌شناسی آموزشی و خدمات تحصیلی آرامش بادصبا</div>
             <div class="brand-sub">شماره ثبت ۵۴۳۴۶ · Aramesh Badsaba Educational Psychology Institute</div>
           </div>
         </div>
         <div class="cert-no-box">
-          <div>تاریخ برگزاری: <strong>${escCertHtml(dateFa)}</strong></div>
-          <div>شماره گواهی: <strong dir="ltr">${escCertHtml(cert.code)}</strong></div>
+          <div>تاریخ برگزاری: <strong class="cert-date">${escCertHtml(dateFa)}</strong></div>
+          <div>شماره گواهی: <strong class="cert-code" dir="ltr">${escCertHtml(cert.code)}</strong></div>
         </div>
       </header>
       <main>
@@ -1246,7 +1358,7 @@ footer {
           <div class="verify-pill">${escCertHtml(cert.code)}</div>
         </div>
         <div class="sign-col">
-          ${stampSrc ? `<img class="stamp-img" src="${stampSrc}" alt="مهر و امضای مؤسسه" />` : ''}
+          ${stampBlockHtml}
           <div class="sign-title">دکتر ابوالفضل رحمانی بادی</div>
           <div class="sign-role">مؤسس و مدیر مؤسسه آرامش بادصبا</div>
         </div>
@@ -1281,6 +1393,25 @@ footer {
 @UseGuards(ManagerGuard)
 export class WebinarsManagerController {
   constructor(@Inject(DataSource) private readonly db: DataSource) {}
+
+  @Post('official-stamp')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }))
+  async uploadOfficialStamp(@UploadedFile() file: { buffer: Buffer; originalname: string } | undefined) {
+    if (!file?.buffer?.length) throw new BadRequestException('فایل تصویر مهر ارسال نشده است');
+    const sig = file.buffer.subarray(0, 8);
+    const isPng = sig.length === 8 && sig[0] === 0x89 && sig[1] === 0x50 && sig[2] === 0x4e && sig[3] === 0x47;
+    if (!isPng) throw new BadRequestException('فرمت فایل مهر باید PNG شفاف باشد');
+    const target = webinarOfficialStampPath();
+    await mkdir(resolve(target, '..'), { recursive: true, mode: 0o700 });
+    await writeFile(target, file.buffer, { mode: 0o600 });
+    return { ok: true, size_bytes: file.buffer.length, url: '/api/v1/webinars/assets/official-stamp' };
+  }
+
+  @Delete('official-stamp')
+  async deleteOfficialStamp() {
+    await unlink(webinarOfficialStampPath()).catch(() => {});
+    return { ok: true };
+  }
 
   @Get()
   @Header('Cache-Control', 'no-store')

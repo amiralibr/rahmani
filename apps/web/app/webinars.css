@@ -582,3 +582,13 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Bold rich-green typography for Webinar Certificate */
+.wbn-cert-brand strong { font-weight: 800; color: #0d4a36; }
+.wbn-cert-ribbon { font-weight: 800; background: linear-gradient(90deg, #0d4a36, #19654b); }
+.wbn-cert-body h3 { font-weight: 800; color: #0c4734; }
+.wbn-cert-lead { font-weight: 700; color: #1f4d3d; }
+.wbn-cert-name { font-weight: 800; color: #0b3c2c; }
+.wbn-cert-head-meta strong,
+.wbn-cert-sign strong { font-weight: 800; color: #0d4a36; }
+.wbn-cert-stamp { max-height: 112px; width: auto; max-width: 210px; object-fit: contain; margin: -6px 0 -4px; }

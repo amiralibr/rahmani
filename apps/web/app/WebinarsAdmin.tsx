@@ -1,5 +1,5 @@
 'use client';
-
+import WebinarStampUploader from './WebinarStampUploader';
 import { JalaliDateInput } from './JalaliCalendar';
 import { useEffect, useState } from 'react';
 
@@ -199,6 +199,7 @@ export default function WebinarsAdmin({
 
   return (
     <section className="sp-card">
+      <WebinarStampUploader en={en} />
       <div className="sp-card-head">
         <div>
           <h3>{t('مدیریت وبینارها، کارگاه‌های آنلاین و جلسات مدارس', 'Webinars, Online Workshops & School Sessions')}</h3>
