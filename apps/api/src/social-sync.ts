@@ -148,6 +148,131 @@ function extractTitleAndSummary(
   return { titleFa, summaryFa, bodyFa, cleanOcr };
 }
 
+function stripInstagramNoise(text: string): string {
+  return stripMarkup(text, 8000)
+    .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/@[A-Za-z0-9._]+/g, ' ')
+    .replace(/#[\w\u0600-\u06FF\u200c]+/g, ' ')
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ' ')
+    .split('\n')
+    .map((l) => l.replace(/^[*\-•●▪🔹🔸📌📢🗓️✅✨🔥👇⬇️🔗\s]+/, '').trim())
+    .filter((l) => l.length >= 4 && !/(دایرکت|لایک|سیو|فالو|لینک\s*(?:در|توی)?\s*بیو|کامنت\s*بذار|استوری\s*رو|اشتراک\s*بذار)/i.test(l))
+    .join('\n')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+export async function rewriteInstagramPostWithLocalAi(
+  ocrText: string,
+  captionRaw: string,
+  titleOverride = '',
+): Promise<{ titleFa: string; summaryFa: string; bodyFa: string; cleanOcr: string; aiUsed: boolean }> {
+  const cleanOcr = stripInstagramNoise(ocrText);
+  const cleanTopic = stripInstagramNoise(captionRaw);
+  const sourceMaterial = [
+    cleanOcr ? `متن روی تصویر پوستر:\n${cleanOcr.slice(0, 2200)}` : '',
+    cleanTopic ? `موضوع و یادداشت کوتاه پست (فقط برای درک موضوع؛ هرگز عین آن را کپی نکن):\n${cleanTopic.slice(0, 1800)}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
+  const localUrl = (process.env.LOCAL_AI_URL || 'http://ollama:11434').trim().replace(/\/+$/, '');
+  const localModel = (process.env.LOCAL_AI_MODEL || 'qwen2.5:1.5b').trim();
+  const keepAlive = (process.env.OLLAMA_KEEP_ALIVE || '2m').trim();
+
+  if (localUrl && localModel && sourceMaterial) {
+    const sys = `تو سردبیر علمی مجلهٔ «مؤسسه روان‌شناسی آموزشی آرامش بادصبا» (به مدیریت دکتر ابوالفضل رحمانی بادی) هستی.
+وظیفه: بر اساس تصویر/موضوع یک پست اینستاگرام، یک مقالهٔ کوتاه، مستقل، حرفه‌ای و خواندنی برای بخش مجلهٔ سایت بنویس.
+قوانین بسیار مهم:
+1. هرگز متن خام زیر پست اینستاگرام (کپشن) را عیناً کپی نکن؛ کاملاً به زبان مجله‌ای و تحریریهٔ علمی بازنویسی کن.
+2. هیچ ایموجی، هشتگ (#)، آیدی (@)، شماره تماس یا جملات اینستاگرامی (مثل «لایک و سیو کنید»، «دایرکت بدهید»، «لینک در بیو») در خروجی نباشد.
+3. فقط یک JSON معتبر با این کلیدها برگردان:
+{
+  "title_fa": "عنوان مجله‌ای دقیق و رسمی فارسی بدون ایموجی (۴۰ تا ۹۵ کاراکتر)",
+  "summary_fa": "چکیدهٔ مستقل و روان در ۲ جمله (۱۰۰ تا ۲۱۰ کاراکتر)",
+  "sections": [
+    { "heading": "تیتر کوتاه بخش اول", "body": "پاراگراف علمی و کاربردی در ۳ تا ۴ جمله" },
+    { "heading": "تیتر کوتاه بخش دوم", "body": "پاراگراف توضیحی و تحلیلی در ۳ تا ۴ جمله" },
+    { "heading": "پیشنهاد و راهکار عملی", "body": "پاراگراف راهکار روشن و قابل اجرا برای مخاطب" }
+  ]
+}`;
+
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 50000);
+    try {
+      const r = await fetch(`${localUrl}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: localModel,
+          stream: false,
+          keep_alive: keepAlive,
+          format: 'json',
+          options: {
+            temperature: 0.35,
+            num_ctx: 4096,
+            num_predict: 950,
+          },
+          messages: [
+            { role: 'system', content: sys },
+            { role: 'user', content: sourceMaterial },
+          ],
+        }),
+        signal: ac.signal,
+      });
+      if (r.ok) {
+        const d: any = await r.json().catch(() => null);
+        const raw = typeof d?.message?.content === 'string' ? d.message.content.trim() : '';
+        const sIdx = raw.indexOf('{');
+        const eIdx = raw.lastIndexOf('}');
+        if (sIdx !== -1 && eIdx > sIdx) {
+          const parsed = JSON.parse(raw.slice(sIdx, eIdx + 1));
+          const aiTitle = stripInstagramNoise(titleOverride || parsed?.title_fa || '').slice(0, 120);
+          const aiSummary = stripInstagramNoise(parsed?.summary_fa || '').slice(0, 260);
+          const sections = Array.isArray(parsed?.sections)
+            ? parsed.sections
+                .map((sec: any) => {
+                  const h = stripInstagramNoise(sec?.heading || '').slice(0, 100);
+                  const b = stripInstagramNoise(sec?.body || '').slice(0, 2000);
+                  return h && b ? `${h}\n${b}` : b;
+                })
+                .filter((x: string) => x.length >= 25)
+            : [];
+          const aiBody = sections.length
+            ? sections.join('\n\n')
+            : stripInstagramNoise(parsed?.body_fa || '');
+
+          if (aiTitle.length >= 6 && aiBody.length >= 80) {
+            return {
+              titleFa: aiTitle,
+              summaryFa: aiSummary.length >= 20 ? aiSummary : aiBody.slice(0, 220).trim() + '…',
+              bodyFa: aiBody,
+              cleanOcr,
+              aiUsed: true,
+            };
+          }
+        }
+      }
+    } catch (err: any) {
+      console.warn('[social-sync] local AI instagram rewrite failed:', err?.message || err);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // Deterministic clean fallback (prefers OCR over caption; never leaks hashtags/emojis/CTAs)
+  const fallbackBase = cleanOcr || cleanTopic || 'یادداشت آموزشی جدید مؤسسه آرامش بادصبا';
+  const lines = fallbackBase.split('\n').filter((l) => l.length >= 4);
+  const titleFa = (stripInstagramNoise(titleOverride) || lines[0] || 'یادداشت آموزشی مؤسسه آرامش بادصبا').slice(0, 120);
+  const summaryFa = (lines.slice(0, 2).join(' — ') || titleFa).slice(0, 240);
+  const bodyFa =
+    cleanOcr.length >= 40
+      ? `نکات کلیدی مطلب\n${cleanOcr}`
+      : `مرور موضوع\n${fallbackBase}`;
+  return { titleFa, summaryFa, bodyFa, cleanOcr, aiUsed: false };
+}
+
 function verifySecret(provided: string | undefined): boolean {
   const expected = (process.env.SOCIAL_SYNC_SECRET || '').trim();
   if (!expected || !provided) return false;
@@ -372,11 +497,12 @@ export class SocialSyncPublicController {
       return { ok: true, skipped: true, reason: 'empty_post' };
     }
 
-    const { titleFa, summaryFa, bodyFa, cleanOcr } = extractTitleAndSummary(
-      captionRaw,
+    const igArticle = await rewriteInstagramPostWithLocalAi(
       ocrText,
-      aiExtracted,
+      captionRaw,
+      stripMarkup(aiExtracted?.title_fa, 180),
     );
+    const { titleFa, summaryFa, bodyFa, cleanOcr } = igArticle;
     const pair = await autoFillObjectPairs(
       {
         title_fa: titleFa,
@@ -405,6 +531,7 @@ export class SocialSyncPublicController {
     };
     if (imageKey) meta.image = `/api/v1/social/media/${imageKey}`;
     if (cleanOcr) meta.ocr_text = cleanOcr.slice(0, 3000);
+    if (igArticle.aiUsed) meta.ai_rewritten = true;
     if (aiExtracted?.event_date) meta.event_date = stripMarkup(aiExtracted.event_date, 80);
 
     await this.db.query(
@@ -431,7 +558,7 @@ export class SocialSyncPublicController {
       `INSERT INTO social_ingest_logs(
         platform, external_id, source_url, caption_raw, ocr_text, image_key, cms_entry_id, status, ai_used
       ) VALUES('instagram',$1,$2,$3,$4,$5,$6,$7,$8)`,
-      [externalId, sourceUrl, captionRaw, cleanOcr, imageKey, cmsId, publishStatus, Boolean(aiExtracted)],
+      [externalId, sourceUrl, captionRaw, cleanOcr, imageKey, cmsId, publishStatus, igArticle.aiUsed || Boolean(aiExtracted)],
     );
 
     return { ok: true, cms_entry_id: cmsId, slug, image: meta.image || null, ocr_length: cleanOcr.length };
@@ -494,7 +621,10 @@ export class SocialSyncManagerController {
     const saved = await savePosterBuffer(file.buffer, file.originalname || 'poster.jpg');
     const ocrText = await runLocalOcr(saved.fullPath);
 
-    const extracted = extractTitleAndSummary(captionRaw, ocrText, titleOverride ? { title_fa: titleOverride } : undefined);
+    const extracted =
+      platform === 'instagram'
+        ? await rewriteInstagramPostWithLocalAi(ocrText, captionRaw, titleOverride)
+        : { ...extractTitleAndSummary(captionRaw, ocrText, titleOverride ? { title_fa: titleOverride } : undefined), aiUsed: false };
     const pair = await autoFillObjectPairs(
       {
         title_fa: extracted.titleFa,
@@ -548,8 +678,8 @@ export class SocialSyncManagerController {
     await this.db.query(
       `INSERT INTO social_ingest_logs(
         platform, external_id, source_url, caption_raw, ocr_text, image_key, cms_entry_id, status, ai_used
-      ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,false)`,
-      [platform, extId, sourceUrl, captionRaw, extracted.cleanOcr, saved.key, cmsId, status],
+      ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [platform, extId, sourceUrl, captionRaw, extracted.cleanOcr, saved.key, cmsId, status, Boolean(extracted.aiUsed)],
     );
 
     return {
