@@ -6,7 +6,7 @@ export class Payments1795046400012 implements MigrationInterface {
  async up(q:QueryRunner){await q.query(`CREATE TABLE gateway_payments(quote_id uuid PRIMARY KEY REFERENCES booking_quotes(id),authority text UNIQUE NOT NULL, state text NOT NULL DEFAULT 'pending' CHECK(state IN ('pending','confirmed','review')),reference text UNIQUE,verified_at timestamptz)`);await q.query('ALTER TABLE appointment_slots ADD COLUMN confirmed_quote uuid UNIQUE REFERENCES booking_quotes(id)');}
  async down(q:QueryRunner){await q.query('ALTER TABLE appointment_slots DROP COLUMN confirmed_quote');await q.query('DROP TABLE gateway_payments');}
 }
-const bank=(process.env.ZARINPAL_BASE_URL||'https://payment.zarinpal.com/pg/v4/payment/').replace(/\/+$/,'')+'/';export const startPay=(process.env.ZARINPAL_STARTPAY_URL||'https://www.zarinpal.com/pg/StartPay/').replace(/\/+$/,'')+'/';
+const bank=(process.env.ZARINPAL_BASE_URL||'https://payment.zarinpal.com/pg/v4/payment/').replace(/\/+$/,'')+'/';export const startPay=(process.env.ZARINPAL_STARTPAY_URL||'https://payment.zarinpal.com/pg/StartPay/').replace(/\/+$/,'')+'/';
 export function paymentEnabled(){return process.env.RAHMANI_TEST_MODE!=='1' && !!process.env.ZARINPAL_MERCHANT_ID && /^https:\/\/[a-zA-Z0-9.-]+(:\d+)?$/.test(process.env.PUBLIC_ORIGIN||'')}
 export async function gateway(action:'request'|'verify',payload:Record<string,unknown>){
  if(!paymentEnabled())throw new ServiceUnavailableException('Gateway not configured');
