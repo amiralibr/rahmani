@@ -22,6 +22,9 @@ type WebinarRow = {
   status: 'scheduled' | 'live' | 'completed' | 'cancelled';
   allow_certificates: boolean;
   mute_on_entry: boolean;
+  allow_participant_chat?: boolean;
+  allow_participant_mic?: boolean;
+  allow_participant_cam?: boolean;
   registered_count: number;
   attended_count: number;
   materials_count: number;
@@ -96,6 +99,10 @@ export default function WebinarsAdmin({
     return d.toISOString().slice(0, 16);
   });
   const [allowGuest, setAllowGuest] = useState(false);
+  const [muteOnEntry, setMuteOnEntry] = useState(true);
+  const [allowChat, setAllowChat] = useState(true);
+  const [allowMic, setAllowMic] = useState(true);
+  const [allowCam, setAllowCam] = useState(true);
   const [duration, setDuration] = useState(90);
   const [capacity, setCapacity] = useState(45);
   const [feeIrr, setFeeIrr] = useState(0);
@@ -133,7 +140,10 @@ export default function WebinarsAdmin({
           fee_irr: Number(feeIrr),
           access_code: accessCode,
           allow_certificates: true,
-          mute_on_entry: true,
+          mute_on_entry: muteOnEntry,
+          allow_participant_chat: allowChat,
+          allow_participant_mic: allowMic,
+          allow_participant_cam: allowCam,
           allow_guest: Number(feeIrr) > 0 ? false : allowGuest,
         }),
       });
@@ -252,9 +262,30 @@ export default function WebinarsAdmin({
             <input type="number" min={0} step={100000} dir="ltr" value={feeIrr} onChange={(e) => { const v = Number(e.target.value); setFeeIrr(v); if (v > 0) setAllowGuest(false); }} />
           </label>
           <label>
-            {t('کد اختصاصی مدرسه/سازمان (اختیاری)', 'School access code (optional)')}
+            {t('کد اختصاصی مدرسه/سازمان (فقط برای وبینار رایگان مدارس — برای وبینار پولی خالی بگذارید)', 'School access code (free school webinars only)')}
             <input dir="ltr" placeholder="SCHOOL1405" value={accessCode} onChange={(e) => setAccessCode(e.target.value)} maxLength={32} />
           </label>
+          <div style={{ gridColumn: '1 / -1', display: 'flex', flexWrap: 'wrap', gap: 16, padding: '10px 12px', background: '#f4f8fb', border: '1px solid #d5e3ee', borderRadius: 10 }}>
+            <strong style={{ width: '100%', fontSize: 13, color: '#0d3a5c' }}>
+              {t('تنظیمات دسترسی شرکت‌کنندگان در اتاق وبینار:', 'Participant room access controls:')}
+            </strong>
+            <label style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+              <input type="checkbox" checked={muteOnEntry} onChange={(e) => setMuteOnEntry(e.target.checked)} style={{ width: 'auto' }} />
+              <span>{t('ورود با میکروفن و دوربین بسته', 'Join muted')}</span>
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+              <input type="checkbox" checked={allowChat} onChange={(e) => setAllowChat(e.target.checked)} style={{ width: 'auto' }} />
+              <span>{t('چت اتاق برای شرکت‌کنندگان باز باشد', 'Allow participant chat')}</span>
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+              <input type="checkbox" checked={allowMic} onChange={(e) => setAllowMic(e.target.checked)} style={{ width: 'auto' }} />
+              <span>{t('میکروفن برای شرکت‌کنندگان فعال باشد', 'Allow participant microphone')}</span>
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+              <input type="checkbox" checked={allowCam} onChange={(e) => setAllowCam(e.target.checked)} style={{ width: 'auto' }} />
+              <span>{t('دوربین برای شرکت‌کنندگان فعال باشد', 'Allow participant camera')}</span>
+            </label>
+          </div>
           <label style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
             <input
               type="checkbox"
@@ -453,6 +484,55 @@ ${url}`));
               </a>
             </p>
           )}
+
+          <div style={{ marginTop: 12, padding: '12px 14px', background: '#f4f8fb', border: '1px solid #d2e2ee', borderRadius: 10 }}>
+            <strong style={{ display: 'block', marginBottom: 8, color: '#0d3a5c', fontSize: 14 }}>
+              {t('مدیریت دسترسی شرکت‌کنندگان (چت، میکروفن، دوربین)', 'Participant Room Permissions (Chat, Mic, Camera)')}
+            </strong>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+              {[
+                { key: 'allow_participant_chat', labelFa: 'چت شرکت‌کنندگان', labelEn: 'Participant Chat', val: details.webinar.allow_participant_chat !== false },
+                { key: 'allow_participant_mic', labelFa: 'میکروفن شرکت‌کنندگان', labelEn: 'Participant Mic', val: details.webinar.allow_participant_mic !== false },
+                { key: 'allow_participant_cam', labelFa: 'دوربین شرکت‌کنندگان', labelEn: 'Participant Camera', val: details.webinar.allow_participant_cam !== false },
+                { key: 'mute_on_entry', labelFa: 'ورود در حالت سکوت', labelEn: 'Mute on Entry', val: Boolean(details.webinar.mute_on_entry) },
+              ].map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  className="outline"
+                  disabled={busy}
+                  style={item.val ? { background: '#e6f6ee', borderColor: '#218c58', color: '#125434', fontWeight: 700 } : { background: '#fff4f2', borderColor: '#d96b52', color: '#8a2c17' }}
+                  onClick={() =>
+                    void run(async () => {
+                      await request(`/api/v1/manager/webinars/${details.webinar.id}`, {
+                        method: 'PATCH',
+                        body: JSON.stringify({ [item.key]: !item.val }),
+                      });
+                      await loadAll();
+                      await loadDetails(details.webinar.id);
+                    })
+                  }
+                >
+                  {t(item.labelFa, item.labelEn)}: {item.val ? t('باز / فعال ✓', 'ON ✓') : t('بسته / غیرفعال ✕', 'OFF ✕')}
+                </button>
+              ))}
+            </div>
+            <details style={{ marginTop: 10, fontSize: 13, color: '#2b4a62' }}>
+              <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
+                {t('راهنمای ذخیره فایل ضبط‌شده و مدیریت لحظه‌ای داخل سالن وبینار', 'Guide: Where recordings are saved & live moderation inside the room')}
+              </summary>
+              <ul style={{ margin: '8px 0 0', paddingInlineStart: 20, lineHeight: 1.85 }}>
+                <li>
+                  <strong>{t('محل ذخیره فایل ضبط وبینار:', 'Where recorded webinar files are saved:')}</strong>{' '}
+                  {t('ضبط وبینار از طریق مرورگر دسکتاپ مدرس (کروم یا اج) انجام می‌شود. به محض زدن دکمه «توقف ضبط (Stop Recording)»، فایل ویدئویی با فرمت webm به‌صورت خودکار توسط مرورگر دانلود شده و در پوشه Downloads (دانلودها) کامپیوتر شما ذخیره می‌شود.', 'Local recording runs in the host desktop browser (Chrome/Edge). As soon as you click Stop Recording, the browser automatically downloads the .webm video file into your computer Downloads folder.')}
+                </li>
+                <li>
+                  <strong>{t('بستن یا باز کردن لحظه‌ای میکروفن و دوربین داخل جلسه:', 'Live moderation inside the room:')}</strong>{' '}
+                  {t('در نوار پایین سالن وبینار روی آیکون «شرکت‌کنندگان (Participants)» کلیک کنید؛ سپس دکمه «بستن صدای همه (Mute Everyone)» یا آیکون سه‌نقطه (...) پایین لیست را بزنید تا از بخش Moderation اجازه باز کردن میکروفن یا دوربین را به‌صورت لحظه‌ای برای همه قفل یا باز کنید. برای بستن کامل چت یا میکروفن پیش از ورود، از دکمه‌های بالا استفاده کنید.', 'Inside the room, open the Participants pane at the bottom bar to Mute Everyone or click the three dots (...) -> Moderation to lock/unlock participant audio and video live. Use the toggles above to enable/disable chat, mic, or camera before participants join.')}
+                </li>
+              </ul>
+            </details>
+          </div>
 
           {/* Upload PPTX / PDF / Image */}
           <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid #d9e4ec' }}>

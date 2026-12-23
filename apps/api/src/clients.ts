@@ -9,7 +9,7 @@ import {checkout,paymentEnabled,reconcile} from './payments';
 import {branchInfo} from './branches';
 import {issueQuote,recentQuotes} from './quotes';
 import {BadRequestException,Body,CanActivate,ConflictException,Controller,Delete,ExecutionContext,ForbiddenException,Get,Header,Headers,Inject,Injectable,NotFoundException,OnModuleInit,Param,ParseUUIDPipe,Post,Res,ServiceUnavailableException,UnauthorizedException,UseGuards} from '@nestjs/common';
-import {IsEmail,IsString,Length,Matches} from 'class-validator';
+import {IsEmail,IsIn,IsOptional,IsString,Length,Matches} from 'class-validator';
 import {randomBytes,randomInt,randomUUID,timingSafeEqual} from 'node:crypto';
 import type {Response} from 'express';
 import {DataSource,MigrationInterface,QueryRunner} from 'typeorm';
@@ -24,8 +24,8 @@ export class Clients1795046400007 implements MigrationInterface {
 class Credentials { @IsString() @Length(3,254) username!:string; @IsString() @Length(8,128) password!:string; }
 class EmailLoginVerifyInput { @IsEmail() @Length(5,254) email!:string; @Matches(/^[0-9]{6}$/) code!:string; }
 class EmailRecoveryResetInput { @IsEmail() @Length(5,254) email!:string; @Matches(/^[0-9]{6}$/) code!:string; @IsString() @Length(8,128) new_password!:string; }
-class RegisterOtpInput { @Matches(/^[a-z0-9._-]{3,48}$/) username!:string; @IsString() @Length(2,120) full_name!:string; @Matches(/^\+[1-9][0-9]{7,14}$/) phone!:string; @IsEmail() @Length(5,254) email!:string; }
-class RegisterInput { @Matches(/^[a-z0-9._-]{3,48}$/) username!:string; @IsString() @Length(2,120) full_name!:string; @IsString() @Length(8,128) password!:string; @Matches(/^\+[1-9][0-9]{7,14}$/) phone!:string; @IsEmail() @Length(5,254) email!:string; @Matches(/^[0-9]{6}$/) code!:string; @Matches(/^[0-9]{6}$/) email_code!:string; }
+class RegisterOtpInput { @Matches(/^[a-z0-9._-]{3,48}$/) username!:string; @IsString() @Length(2,120) full_name!:string; @IsOptional() @IsIn(['sms','email','both']) verify_via?:'sms'|'email'|'both'; @IsOptional() @IsString() @Length(0,24) phone?:string; @IsOptional() @IsString() @Length(0,254) email?:string; }
+class RegisterInput { @Matches(/^[a-z0-9._-]{3,48}$/) username!:string; @IsString() @Length(2,120) full_name!:string; @IsString() @Length(8,128) password!:string; @IsOptional() @IsIn(['sms','email','both']) verify_via?:'sms'|'email'|'both'; @IsOptional() @IsString() @Length(0,24) phone?:string; @IsOptional() @IsString() @Length(0,254) email?:string; @IsOptional() @IsString() @Length(0,6) code?:string; @IsOptional() @IsString() @Length(0,6) email_code?:string; }
 class EmailOtpInput { @IsEmail() @Length(5,254) email!:string; }
 class EmailVerifyInput { @IsEmail() @Length(5,254) email!:string; @Matches(/^[0-9]{6}$/) code!:string; }
 class ProfileUpdate { @IsString() @Length(2,120) full_name!:string; }
@@ -102,83 +102,104 @@ function sessionHash(cookie=''){const raw=cookie.split(';').map(s=>s.trim()).fin
  }
  private async session(id:string,res:Response,verifier:Buffer){const token=randomBytes(32).toString('hex');await this.db.query('DELETE FROM client_sessions WHERE expires_at<=now()');await this.db.transaction(async m=>{const rows=await m.query('SELECT id FROM client_accounts WHERE id=$1 AND verifier=$2 FOR SHARE',[id,verifier]);if(!rows.length)throw new UnauthorizedException();await m.query("INSERT INTO client_sessions VALUES($1,$2,now()+interval '1 hour')",[digest(token),id])});res.cookie(cookieName,token,{...cookieOptions,maxAge:3600000});return {ok:true};}
  @Post('register/otp') @Header('Cache-Control','no-store') async registerOtp(@Body() body:RegisterOtpInput){
-  const username=body.username.trim().toLowerCase(), fullName=body.full_name.trim(), email=body.email.trim().toLowerCase();
+  const username=body.username.trim().toLowerCase(), fullName=body.full_name.trim();
+  const phone=(body.phone||'').trim(), email=(body.email||'').trim().toLowerCase();
+  const via=body.verify_via||(phone?'sms':'email');
   if(fullName.length<2)throw new BadRequestException('INVALID_FULL_NAME');
+  if((via==='sms'||via==='both')&&!/^\+[1-9][0-9]{7,14}$/.test(phone))throw new BadRequestException('INVALID_PHONE');
+  if((via==='email'||via==='both')&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email))throw new BadRequestException('INVALID_EMAIL');
+  if(phone&&!/^\+[1-9][0-9]{7,14}$/.test(phone))throw new BadRequestException('INVALID_PHONE');
+  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email))throw new BadRequestException('INVALID_EMAIL');
   const [u]=await this.db.query('SELECT id FROM client_accounts WHERE username=$1',[username]);
   if(u)throw new ConflictException('USERNAME_TAKEN');
-  const [p]=await this.db.query('SELECT id FROM client_accounts WHERE phone_e164=$1',[body.phone]);
-  if(p)throw new ConflictException('PHONE_TAKEN');
-  const [em]=await this.db.query('SELECT id FROM client_accounts WHERE lower(email)=$1',[email]);
-  if(em)throw new ConflictException('EMAIL_TAKEN');
-  const [rate]=await this.db.query("SELECT count(*)::int AS n, max(created_at) AS last_at FROM client_otp_challenges WHERE phone_e164=$1 AND created_at>now()-interval '15 minutes'",[body.phone]);
-  if(rate.n>=5)throw new BadRequestException('OTP_RATE_LIMIT');
-  if(rate.last_at&&Date.now()-new Date(rate.last_at).getTime()<45000)throw new BadRequestException('OTP_COOLDOWN');
-  const [erate]=await this.db.query("SELECT count(*)::int AS n, max(created_at) AS last_at FROM client_email_challenges WHERE lower(email)=$1 AND created_at>now()-interval '15 minutes'",[email]);
-  if(erate.n>=5)throw new BadRequestException('OTP_RATE_LIMIT');
-  if(erate.last_at&&Date.now()-new Date(erate.last_at).getTime()<45000)throw new BadRequestException('OTP_COOLDOWN');
-  const smsCode=String(randomInt(0,1_000_000)).padStart(6,'0'), smsId=randomUUID();
-  const emailCode=String(randomInt(0,1_000_000)).padStart(6,'0'), emailId=randomUUID();
-  await this.db.query("INSERT INTO client_otp_challenges(id,phone_e164,code_hash,expires_at) VALUES($1,$2,$3,now()+interval '10 minutes')",[smsId,body.phone,digest(smsCode)]);
-  await this.db.query("INSERT INTO client_email_challenges(id,email,purpose,code_hash,expires_at) VALUES($1,$2,'register',$3,now()+interval '10 minutes')",[emailId,email,digest(emailCode)]);
-  try{
-   await this.notifications.sendSms({to:body.phone,template:'client_login_otp',data:{code:smsCode}});
-  }catch{
-   await this.db.query('DELETE FROM client_otp_challenges WHERE id=$1',[smsId]);
-   await this.db.query('DELETE FROM client_email_challenges WHERE id=$1',[emailId]);
-   throw new ServiceUnavailableException('SMS_SEND_FAILED');
+  if(phone){const [p]=await this.db.query('SELECT id FROM client_accounts WHERE phone_e164=$1',[phone]);if(p)throw new ConflictException('PHONE_TAKEN');}
+  if(email){const [em]=await this.db.query('SELECT id FROM client_accounts WHERE lower(email)=$1',[email]);if(em)throw new ConflictException('EMAIL_TAKEN');}
+  let smsId:string|null=null, emailId:string|null=null;
+  if(via==='sms'||via==='both'){
+   const [rate]=await this.db.query("SELECT count(*)::int AS n, max(created_at) AS last_at FROM client_otp_challenges WHERE phone_e164=$1 AND created_at>now()-interval '15 minutes'",[phone]);
+   if(rate.n>=5)throw new BadRequestException('OTP_RATE_LIMIT');
+   if(rate.last_at&&Date.now()-new Date(rate.last_at).getTime()<45000)throw new BadRequestException('OTP_COOLDOWN');
+   const smsCode=String(randomInt(0,1_000_000)).padStart(6,'0'); smsId=randomUUID();
+   await this.db.query("INSERT INTO client_otp_challenges(id,phone_e164,code_hash,expires_at) VALUES($1,$2,$3,now()+interval '10 minutes')",[smsId,phone,digest(smsCode)]);
+   try{
+    await this.notifications.sendSms({to:phone,template:'client_login_otp',data:{code:smsCode}});
+   }catch{
+    await this.db.query('DELETE FROM client_otp_challenges WHERE id=$1',[smsId]);
+    throw new ServiceUnavailableException('SMS_SEND_FAILED');
+   }
   }
-  try{
-   await this.notifications.sendEmail({
-    to:email,
-    template:'client_register_email_otp',
-    data:{
-     subject:'کد تأیید ایمیل ثبت‌نام — مؤسسه آرامش بادصبا',
-     title:'تأیید نشانی ایمیل برای ساخت حساب کاربری',
-     intro:`${fullName} عزیز، برای تکمیل ثبت‌نام در سامانهٔ مؤسسه آرامش بادصبا، کد ۶ رقمی زیر را در بخش تأیید ایمیل وارد کنید:`,
-     code:emailCode,
-     rows:[['نام کاربری','@'+username],['نشانی ایمیل',email]],
-     note:'این کد تا ۱۰ دقیقه معتبر است. اگر شما درخواست ثبت‌نام نداده‌اید، این پیام را نادیده بگیرید.'
-    }
-   });
-  }catch{
-   await this.db.query('DELETE FROM client_otp_challenges WHERE id=$1',[smsId]);
-   await this.db.query('DELETE FROM client_email_challenges WHERE id=$1',[emailId]);
-   throw new ServiceUnavailableException('EMAIL_SEND_FAILED');
+  if(via==='email'||via==='both'){
+   const [erate]=await this.db.query("SELECT count(*)::int AS n, max(created_at) AS last_at FROM client_email_challenges WHERE lower(email)=$1 AND created_at>now()-interval '15 minutes'",[email]);
+   if(erate.n>=5){if(smsId)await this.db.query('DELETE FROM client_otp_challenges WHERE id=$1',[smsId]);throw new BadRequestException('OTP_RATE_LIMIT');}
+   if(erate.last_at&&Date.now()-new Date(erate.last_at).getTime()<45000){if(smsId)await this.db.query('DELETE FROM client_otp_challenges WHERE id=$1',[smsId]);throw new BadRequestException('OTP_COOLDOWN');}
+   const emailCode=String(randomInt(0,1_000_000)).padStart(6,'0'); emailId=randomUUID();
+   await this.db.query("INSERT INTO client_email_challenges(id,email,purpose,code_hash,expires_at) VALUES($1,$2,'register',$3,now()+interval '10 minutes')",[emailId,email,digest(emailCode)]);
+   try{
+    await this.notifications.sendEmail({
+     to:email,
+     template:'client_register_email_otp',
+     data:{
+      subject:'کد تأیید ایمیل ثبت‌نام — مؤسسه آرامش بادصبا',
+      title:'تأیید نشانی ایمیل برای ساخت حساب کاربری',
+      intro:`${fullName} عزیز، برای تکمیل ثبت‌نام در سامانهٔ مؤسسه آرامش بادصبا، کد ۶ رقمی زیر را وارد کنید:`,
+      code:emailCode,
+      rows:[['نام کاربری','@'+username],['نشانی ایمیل',email]],
+      note:'این کد تا ۱۰ دقیقه معتبر است. اگر شما درخواست ثبت‌نام نداده‌اید، این پیام را نادیده بگیرید.'
+     }
+    });
+   }catch{
+    if(smsId)await this.db.query('DELETE FROM client_otp_challenges WHERE id=$1',[smsId]);
+    await this.db.query('DELETE FROM client_email_challenges WHERE id=$1',[emailId]);
+    throw new ServiceUnavailableException('EMAIL_SEND_FAILED');
+   }
   }
-  return {ok:true,expires_in:600};
+  return {ok:true,verify_via:via,expires_in:600};
  }
  @Post('register') @Header('Cache-Control','no-store') async register(@Body() body:RegisterInput,@Res({passthrough:true}) res:Response){
-  const username=body.username.trim().toLowerCase(), fullName=body.full_name.trim(), email=body.email.trim().toLowerCase();
+  const username=body.username.trim().toLowerCase(), fullName=body.full_name.trim();
+  const phone=(body.phone||'').trim(), email=(body.email||'').trim().toLowerCase();
+  const via=body.verify_via||(body.code&&body.email_code?'both':body.email_code?'email':'sms');
   if(fullName.length<2)throw new BadRequestException('INVALID_FULL_NAME');
+  if((via==='sms'||via==='both')&&(!/^\+[1-9][0-9]{7,14}$/.test(phone)||!/^[0-9]{6}$/.test(body.code||'')))throw new BadRequestException('OTP_INVALID');
+  if((via==='email'||via==='both')&&(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)||!/^[0-9]{6}$/.test(body.email_code||'')))throw new BadRequestException('EMAIL_OTP_INVALID');
+  if(phone&&!/^\+[1-9][0-9]{7,14}$/.test(phone))throw new BadRequestException('INVALID_PHONE');
+  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email))throw new BadRequestException('INVALID_EMAIL');
   const [u]=await this.db.query('SELECT id FROM client_accounts WHERE username=$1',[username]);
   if(u)throw new ConflictException('USERNAME_TAKEN');
-  const [p]=await this.db.query('SELECT id FROM client_accounts WHERE phone_e164=$1',[body.phone]);
-  if(p)throw new ConflictException('PHONE_TAKEN');
-  const [em]=await this.db.query('SELECT id FROM client_accounts WHERE lower(email)=$1',[email]);
-  if(em)throw new ConflictException('EMAIL_TAKEN');
-  await this.verifyAndConsumeRegisterOtps(body.phone,body.code,email,body.email_code);
+  if(phone){const [p]=await this.db.query('SELECT id FROM client_accounts WHERE phone_e164=$1',[phone]);if(p)throw new ConflictException('PHONE_TAKEN');}
+  if(email){const [em]=await this.db.query('SELECT id FROM client_accounts WHERE lower(email)=$1',[email]);if(em)throw new ConflictException('EMAIL_TAKEN');}
+  if(via==='both'){
+   await this.verifyAndConsumeRegisterOtps(phone,body.code!,email,body.email_code!);
+  }else if(via==='sms'){
+   await this.consumeOtp(phone,body.code!);
+  }else{
+   await this.consumeEmailOtp(email,body.email_code!,'register');
+  }
   const salt=randomBytes(16).toString('hex'),id=randomUUID(),verifier=await derive(body.password,salt,64) as Buffer;
+  const emailVerifiedAt=(via==='email'||via==='both')?new Date().toISOString():null;
   let rows:any[];
   try{
-   rows=await this.db.query('INSERT INTO client_accounts(id,username,full_name,phone_e164,email,email_verified_at,salt,verifier) VALUES($1,$2,$3,$4,$5,now(),$6,$7) ON CONFLICT DO NOTHING RETURNING id',[id,username,fullName,body.phone,email,salt,verifier]);
+   rows=await this.db.query('INSERT INTO client_accounts(id,username,full_name,phone_e164,email,email_verified_at,salt,verifier) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING RETURNING id',[id,username,fullName,phone||null,email||null,emailVerifiedAt,salt,verifier]);
   }catch{
    throw new ConflictException('ACCOUNT_CONFLICT');
   }
   if(!rows.length)throw new ConflictException('ACCOUNT_CONFLICT');
-  const pub=(process.env.PUBLIC_ORIGIN||'https://saba-aramesh.ir').replace(/\/+$/,'');
-  void this.notifications.sendEmail({
-   to:email,
-   template:'client_welcome',
-   data:{
-    subject:'خوش آمدید به مؤسسه آرامش بادصبا',
-    title:'حساب کاربری شما با موفقیت ساخته شد',
-    intro:`${fullName} عزیز، ثبت‌نام شما در سامانهٔ مؤسسه روان‌شناسی آموزشی و خدمات تحصیلی آرامش بادصبا با موفقیت تکمیل و شماره موبایل و ایمیل شما تأیید شد.`,
-    rows:[['نام و نام خانوادگی',fullName],['نام کاربری','@'+username],['ایمیل تأییدشده',email],['شماره موبایل',body.phone]],
-    ctaUrl:pub+'/account/',
-    ctaLabel:'ورود به پنل کاربری',
-    note:'از این پس یادآوری نوبت‌ها و رسیدهای پرداخت علاوه بر پیامک، به این ایمیل نیز ارسال می‌شوند.'
-   }
-  }).catch(()=>{});
+  if(email){
+   const pub=(process.env.PUBLIC_ORIGIN||'https://saba-aramesh.ir').replace(/\/+$/,'');
+   void this.notifications.sendEmail({
+    to:email,
+    template:'client_welcome',
+    data:{
+     subject:'خوش آمدید به مؤسسه آرامش بادصبا',
+     title:'حساب کاربری شما با موفقیت ساخته شد',
+     intro:`${fullName} عزیز، ثبت‌نام شما در سامانهٔ مؤسسه روان‌شناسی آموزشی و خدمات تحصیلی آرامش بادصبا با موفقیت تکمیل شد.`,
+     rows:[['نام و نام خانوادگی',fullName],['نام کاربری','@'+username],...(email?[['ایمیل',email]]:[]),...(phone?[['شماره موبایل',phone]]:[])],
+     ctaUrl:pub+'/account/',
+     ctaLabel:'ورود به پنل کاربری',
+     note:'از این پس می‌توانید نوبت‌ها، وبینارها، آزمون‌ها و رسیدهای پرداخت خود را در پنل کاربری پیگیری کنید.'
+    }
+   }).catch(()=>{});
+  }
   return this.session(id,res,verifier);
  }
  @Post('email/otp') @Header('Cache-Control','no-store') async requestEmailOtp(@Headers('cookie') cookie:string,@Body() body:EmailOtpInput){

@@ -1,4 +1,5 @@
 'use client';
+import Bi from './Bi';
 import { useEffect, useMemo, useState } from 'react';
 import SiteHeader from './SiteHeader';
 import Foot from './Foot';
@@ -141,12 +142,22 @@ export default function Webinars({ en = false }: { en?: boolean }) {
       }
       const urlPaid = sp?.get('paid') || '';
       const urlRef = sp?.get('ref') || '';
+      const urlPhone = sp?.get('phone') || '';
+      const urlJoinCode = sp?.get('join_code') || '';
       if (urlPaid === '1') {
+        if (urlPhone) setEnterPhone(urlPhone);
+        if (urlJoinCode) setEnterCode(urlJoinCode);
+        if (urlSlug && urlPhone && urlJoinCode && typeof window !== 'undefined') {
+          try {
+            const prev = JSON.parse(window.localStorage.getItem(`saba_wbn_${urlSlug}`) || '{}');
+            window.localStorage.setItem(`saba_wbn_${urlSlug}`, JSON.stringify({ ...prev, phone: urlPhone, code: urlJoinCode, paid: true }));
+          } catch {}
+        }
         setPayBanner({
           ok: true,
           text: t(
-            `پرداخت آنلاین شما با موفقیت تأیید شد!${urlRef ? ` (شماره پیگیری بانکی: ${urlRef})` : ''} — شماره موبایل و کد ورود شما در کادر «ورود به اتاق آنلاین» آماده است.`,
-            `Online payment confirmed!${urlRef ? ` (Reference: ${urlRef})` : ''} — Your mobile and join code are ready in the Enter Room box.`,
+            `پرداخت آنلاین شما با موفقیت تأیید شد!${urlRef ? ` (شماره پیگیری بانکی: ${urlRef})` : ''}${urlJoinCode ? ` — کد ورود اختصاصی شما: ${urlJoinCode}` : ''} — از ۱۵ دقیقه پیش از شروع وبینار می‌توانید وارد اتاق شوید.`,
+            `Online payment confirmed!${urlRef ? ` (Reference: ${urlRef})` : ''}${urlJoinCode ? ` — Your join code: ${urlJoinCode}` : ''} — Room entry opens 15 minutes before start.`,
           ),
         });
       } else if (urlPaid === '0') {
@@ -260,42 +271,49 @@ export default function Webinars({ en = false }: { en?: boolean }) {
       if (!r.ok) throw new Error(d.message || t('ثبت‌نام انجام نشد', 'Registration failed'));
       const reg = d.registration;
       setEnterPhone(reg.phone);
-      setEnterCode(reg.join_code);
       setQAuthor(reg.full_name);
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem(
-          `saba_wbn_${detail.webinar.slug}`,
-          JSON.stringify({ phone: reg.phone, code: reg.join_code, name: reg.full_name }),
-        );
-      }
       if (reg.payment_status === 'pending') {
-        setPendingPay({ phone: reg.phone, code: reg.join_code });
+        setEnterCode('');
+        setPendingPay({ phone: reg.phone, code: '' });
+        if (typeof window !== 'undefined') {
+          window.localStorage.setItem(
+            `saba_wbn_${detail.webinar.slug}`,
+            JSON.stringify({ phone: reg.phone, code: '', name: reg.full_name, paid: false }),
+          );
+        }
         setRegMsg({
           ok: true,
           text: t(
-            `ثبت‌نام اولیه انجام شد (کد ورود: ${reg.join_code}). در حال انتقال به درگاه پرداخت زرین‌پال…`,
-            `Pre-registration saved (code: ${reg.join_code}). Redirecting to Zarinpal payment gateway…`,
+            'ثبت‌نام اولیه انجام شد. کد ورود پس از تکمیل پرداخت آنلاین صادر می‌شود — در حال انتقال به درگاه پرداخت زرین‌پال…',
+            'Pre-registration saved. Your join code will be issued after payment — redirecting to Zarinpal…',
           ),
         });
         try {
-          const redirected = await startWebinarCheckout(detail.webinar.slug, reg.phone, reg.join_code);
+          const redirected = await startWebinarCheckout(detail.webinar.slug, reg.phone, '');
           if (redirected) return;
         } catch {
           setRegMsg({
             ok: true,
             text: t(
-              `ثبت‌نام اولیه ذخیره شد (کد ورود شما: ${reg.join_code}). برای پرداخت آنلاین روی دکمه «پرداخت آنلاین با زرین‌پال» زیر بزنید یا برای تأیید دستی با پذیرش (۰۹۰۲۲۷۷۰۶۶۲) هماهنگ کنید.`,
-              `Pre-registration saved (join code: ${reg.join_code}). Click "Pay Online with Zarinpal" below or contact reception for manual confirmation.`,
+              'ثبت‌نام اولیه ذخیره شد اما هنوز پرداخت نشده است. برای دریافت کد ورود، روی دکمه «پرداخت آنلاین با زرین‌پال» زیر کلیک کنید.',
+              'Pre-registration saved (unpaid). Click "Pay Online with Zarinpal" below to complete payment and receive your join code.',
             ),
           });
         }
       } else {
+        setEnterCode(reg.join_code);
         setPendingPay(null);
+        if (typeof window !== 'undefined') {
+          window.localStorage.setItem(
+            `saba_wbn_${detail.webinar.slug}`,
+            JSON.stringify({ phone: reg.phone, code: reg.join_code, name: reg.full_name, paid: true }),
+          );
+        }
         setRegMsg({
           ok: true,
           text: t(
-            `ثبت‌نام شما با موفقیت تأیید شد! کد ورود شما: ${reg.join_code} — اکنون می‌توانید وارد اتاق وبینار شوید و فایل‌ها را دریافت کنید.`,
-            `Registration confirmed! Your join code is ${reg.join_code} — you can now enter the webinar room and download materials.`,
+            `ثبت‌نام شما با موفقیت تأیید شد! کد ورود شما: ${reg.join_code} — از ۱۵ دقیقه پیش از شروع وبینار می‌توانید وارد اتاق شوید.`,
+            `Registration confirmed! Your join code is ${reg.join_code} — room entry opens 15 minutes before start.`,
           ),
         });
       }
@@ -547,10 +565,19 @@ export default function Webinars({ en = false }: { en?: boolean }) {
                   >
                     <div className="wbn-card-top">
                       {statusBadge(effectiveStatus(w))}
-                      <span className="wbn-fee">
-                        {w.fee_irr > 0
-                          ? `${Number(w.fee_irr).toLocaleString(en ? 'en-GB' : 'fa-IR-u-ca-persian-nu-arabext')} ${t('ریال', 'IRR')}`
-                          : t('رایگان', 'Free')}
+                      <span className="wbn-fee" style={w.fee_irr > 0 ? { display: 'inline-flex', alignItems: 'center', gap: 5 } : undefined}>
+                        {w.fee_irr > 0 ? (
+                          <>
+                            <Bi name="bi-credit-card-2-front" />
+                            <span>
+                              {en
+                                ? `${Number(w.fee_irr).toLocaleString('en-GB')} IRR`
+                                : `${Math.round(Number(w.fee_irr) / 10).toLocaleString('fa-IR-u-ca-persian-nu-arabext')} تومان`}
+                            </span>
+                          </>
+                        ) : (
+                          t('رایگان', 'Free')
+                        )}
                       </span>
                     </div>
                     <h3>{en ? w.title_en || w.title_fa : w.title_fa}</h3>
@@ -593,9 +620,16 @@ export default function Webinars({ en = false }: { en?: boolean }) {
                         <div>{fmtDate(detail.webinar.starts_at, en)}</div>
                         <small>
                           {detail.webinar.duration_minutes} {t('دقیقه', 'minutes')} ·{' '}
-                          {detail.webinar.fee_irr > 0
-                            ? `${Number(detail.webinar.fee_irr).toLocaleString(en ? 'en-GB' : 'fa-IR-u-ca-persian-nu-arabext')} ${t('ریال', 'IRR')}`
-                            : t('رایگان', 'Free')}
+                          {detail.webinar.fee_irr > 0 ? (
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 700, color: '#0f7a49' }}>
+                              <Bi name="bi-credit-card-2-front" />
+                              {en
+                                ? `${Number(detail.webinar.fee_irr).toLocaleString('en-GB')} IRR (Online Payment)`
+                                : `${Math.round(Number(detail.webinar.fee_irr) / 10).toLocaleString('fa-IR-u-ca-persian-nu-arabext')} تومان (${Number(detail.webinar.fee_irr).toLocaleString('fa-IR-u-ca-persian-nu-arabext')} ریال) · پرداخت آنلاین`}
+                            </span>
+                          ) : (
+                            t('رایگان', 'Free')
+                          )}
                         </small>
                       </div>
                     </div>
@@ -614,7 +648,7 @@ export default function Webinars({ en = false }: { en?: boolean }) {
                     </p>
                   )}
 
-                  {detail.webinar.fee_irr === 0 && effectiveStatus(detail.webinar) !== 'completed' && (
+                  {detail.webinar.fee_irr === 0 && effectiveStatus(detail.webinar) === 'live' && (
                     <article
                       className="wbn-panel"
                       style={{
@@ -738,10 +772,11 @@ export default function Webinars({ en = false }: { en?: boolean }) {
                             />
                           </label>
                         )}
-                        <button type="submit" className="solid" disabled={regBusy || payBusy || effectiveStatus(detail.webinar) === 'completed'}>
+                        <button type="submit" className="solid" style={detail.webinar.fee_irr > 0 ? { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: '#0f7a49', borderColor: '#0f7a49' } : undefined} disabled={regBusy || payBusy || effectiveStatus(detail.webinar) === 'completed'}>
+                          {detail.webinar.fee_irr > 0 && <Bi name="bi-credit-card-2-front" />}
                           {regBusy || payBusy
                             ? t('در حال پردازش…', 'Processing…')
-                            : detail.webinar.fee_irr > 0 && !regAccessCode.trim()
+                            : detail.webinar.fee_irr > 0
                               ? t('ثبت‌نام و پرداخت آنلاین (زرین‌پال)', 'Register & Pay Online (Zarinpal)')
                               : t('ثبت‌نام و دریافت کد ورود', 'Register & get join code')}
                         </button>
@@ -766,7 +801,10 @@ export default function Webinars({ en = false }: { en?: boolean }) {
                               )
                             }
                           >
-                            {payBusy ? t('در حال انتقال به زرین‌پال…', 'Redirecting to Zarinpal…') : t('پرداخت آنلاین با زرین‌پال', 'Pay Online with Zarinpal')}
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                              <Bi name="bi-credit-card-2-front" />
+                              {payBusy ? t('در حال انتقال به زرین‌پال…', 'Redirecting to Zarinpal…') : t('پرداخت آنلاین با زرین‌پال', 'Pay Online with Zarinpal')}
+                            </span>
                           </button>
                         </div>
                       )}
@@ -775,10 +813,28 @@ export default function Webinars({ en = false }: { en?: boolean }) {
                     {/* Enter Room */}
                     <article className="wbn-panel">
                       <h3>{t('۲. ورود به اتاق آنلاین و گواهی حضور', '2. Enter Live Room & Certificate')}</h3>
+                      {effectiveStatus(detail.webinar) === 'scheduled' && (
+                        <p className="wbn-alert" style={{ background: '#fff8e6', border: '1px solid #f0c36d', color: '#7a4f01', marginBottom: 10 }}>
+                          <Bi name="bi-clock" />{' '}
+                          {t(
+                            `این وبینار هنوز شروع نشده است. ورود به اتاق از ۱۵ دقیقه پیش از زمان شروع (${fmtDate(detail.webinar.starts_at, false)}) فعال می‌شود.`,
+                            `This webinar has not started yet. Room entry opens 15 minutes before ${fmtDate(detail.webinar.starts_at, true)}.`,
+                          )}
+                        </p>
+                      )}
+                      {detail.webinar.fee_irr > 0 && (
+                        <p className="wbn-hint" style={{ color: '#0f5c3a', fontWeight: 600 }}>
+                          <Bi name="bi-credit-card-2-front" />{' '}
+                          {t(
+                            'برای وبینارهای دارای شهریه، کد ورود تنها پس از پرداخت موفق در درگاه زرین‌پال فعال می‌شود.',
+                            'For paid webinars, your join code is activated only after completing online payment.',
+                          )}
+                        </p>
+                      )}
                       <p className="wbn-hint">
                         {t(
-                          'پس از ثبت‌نام، شماره موبایل و کد ورود خود را وارد کنید. ورود شما خودکار در لیست حضوروغیاب ثبت می‌شود.',
-                          'Enter your mobile number and join code. Your attendance is recorded automatically upon entry.',
+                          'در زمان برگزاری، شماره موبایل و کد ورود خود را وارد کنید. گواهی حضور تنها پس از پایان وبینار و در صورت شرکت در جلسه صادر می‌شود.',
+                          'Enter your mobile number and join code at start time. Certificates are issued only after the webinar ends for attendees.',
                         )}
                       </p>
                       <form className="wbn-form" onSubmit={enterWebinar}>
@@ -810,10 +866,17 @@ export default function Webinars({ en = false }: { en?: boolean }) {
                             <button
                               type="button"
                               className="outline"
-                              disabled={!enterPhone || !enterCode}
+                              disabled={!enterPhone || !enterCode || effectiveStatus(detail.webinar) !== 'completed'}
+                              title={
+                                effectiveStatus(detail.webinar) !== 'completed'
+                                  ? t('گواهی حضور پس از پایان وبینار و در صورت شرکت در جلسه فعال می‌شود', 'Certificate is available after the webinar ends for attendees')
+                                  : ''
+                              }
                               onClick={() => void loadCertificate()}
                             >
-                              {t('دریافت گواهی حضور', 'Get Certificate')}
+                              {effectiveStatus(detail.webinar) === 'completed'
+                                ? t('دریافت گواهی حضور', 'Get Certificate')
+                                : t('گواهی حضور (پس از پایان وبینار)', 'Certificate (after webinar)')}
                             </button>
                           )}
                         </div>
@@ -838,7 +901,7 @@ export default function Webinars({ en = false }: { en?: boolean }) {
                         </div>
                       )}
                     
-                      {detail.webinar.allow_guest && detail.webinar.fee_irr === 0 && effectiveStatus(detail.webinar) !== 'completed' && (
+                      {detail.webinar.allow_guest && detail.webinar.fee_irr === 0 && effectiveStatus(detail.webinar) === 'live' && (
                         <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px dashed #c8dae6' }}>
                           <h4 style={{ margin: '0 0 6px', fontSize: 15, color: '#0d3a5c' }}>
                             {t('ورود سریع به‌عنوان میهمان (اختیاری)', 'Quick Guest Entry (Optional)')}

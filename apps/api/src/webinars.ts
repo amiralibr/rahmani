@@ -11,6 +11,7 @@ import {
   Header,
   Inject,
   NotFoundException,
+  OnModuleInit,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -113,6 +114,7 @@ function signWebinarRoomUrl(
   subjectId: string,
   displayName: string,
   muteOnEntry: boolean,
+  perms?: { allowChat?: boolean; allowMic?: boolean; allowCam?: boolean },
 ): { url: string; authenticated_room: boolean } {
   const base = (process.env.VIDEO_PROVIDER_BASE_URL || 'https://meet.jit.si').replace(/\/+$/, '');
   const secret = (process.env.JITSI_JWT_SECRET || '').trim();
@@ -135,10 +137,13 @@ function signWebinarRoomUrl(
     'settings',
     'hangup',
   ];
+  const allowChat = perms?.allowChat !== false;
+  const allowMic = perms?.allowMic !== false;
+  const allowCam = perms?.allowCam !== false;
   const participantToolbar = [
-    'microphone',
-    'camera',
-    'chat',
+    ...(allowMic ? ['microphone'] : []),
+    ...(allowCam ? ['camera'] : []),
+    ...(allowChat ? ['chat'] : []),
     'raisehand',
     'tileview',
     'fullscreen',
@@ -156,6 +161,10 @@ function signWebinarRoomUrl(
 
   if (isMod) {
     hashParts.push(
+      'config.disableRemoteMute=false',
+      'config.participantsPane.hideModeratorSettingsTab=false',
+      'config.participantsPane.hideMoreActionsButton=false',
+      'config.participantsPane.hideMuteAllButton=false',
       'config.localRecording.disable=false',
       'config.localRecording.notifyAllParticipants=true',
       'config.localRecording.disableSelfRecording=false',
@@ -172,8 +181,14 @@ function signWebinarRoomUrl(
       'config.participantsPane.hideMoreActionsButton=true',
       'config.participantsPane.hideMuteAllButton=true',
     );
-    if (muteOnEntry) {
-      hashParts.push('config.startWithAudioMuted=true', 'config.startWithVideoMuted=true');
+    if (!allowChat) {
+      hashParts.push('config.disableChat=true');
+    }
+    if (muteOnEntry || !allowMic) {
+      hashParts.push('config.startWithAudioMuted=true');
+    }
+    if (muteOnEntry || !allowCam) {
+      hashParts.push('config.startWithVideoMuted=true');
     }
   }
 
@@ -301,8 +316,33 @@ function webinarOfficialStampPath(): string {
   return resolve(base, 'webinar-official-stamp.png');
 }
 
+
+function webinarTimingState(w: { starts_at: string; duration_minutes?: number; status?: string }) {
+  const now = Date.now();
+  const startMs = new Date(w.starts_at).getTime();
+  const durMin = Math.max(15, Number(w.duration_minutes) || 90);
+  const endMs = Number.isFinite(startMs) ? startMs + durMin * 60_000 : now;
+  const openMs = Number.isFinite(startMs) ? startMs - 15 * 60_000 : now;
+  const isCompleted = w.status === 'completed' || (Number.isFinite(endMs) && now >= endMs);
+  const isEndedForEntry = w.status === 'completed' || (Number.isFinite(endMs) && now > endMs + 30 * 60_000);
+  const notStartedYet = Number.isFinite(openMs) && now < openMs;
+  const startsFa = Number.isFinite(startMs)
+    ? new Date(startMs).toLocaleString('fa-IR-u-ca-persian-nu-arabext', {
+        timeZone: 'Asia/Tehran',
+        dateStyle: 'long',
+        timeStyle: 'short',
+      })
+    : '';
+  return { now, startMs, endMs, openMs, isCompleted, isEndedForEntry, notStartedYet, startsFa };
+}
+
 @Controller('api/v1/webinars')
-export class WebinarsPublicController {
+export class WebinarsPublicController implements OnModuleInit {
+  async onModuleInit() {
+    await this.db.query(`ALTER TABLE webinars ADD COLUMN IF NOT EXISTS allow_participant_chat boolean NOT NULL DEFAULT true`).catch(() => {});
+    await this.db.query(`ALTER TABLE webinars ADD COLUMN IF NOT EXISTS allow_participant_mic boolean NOT NULL DEFAULT true`).catch(() => {});
+    await this.db.query(`ALTER TABLE webinars ADD COLUMN IF NOT EXISTS allow_participant_cam boolean NOT NULL DEFAULT true`).catch(() => {});
+  }
   constructor(
     @Inject(DataSource) private readonly db: DataSource,
     @Inject(EnvNotificationProvider) private readonly notify: EnvNotificationProvider,
@@ -336,7 +376,7 @@ export class WebinarsPublicController {
           WHEN now() >= w.starts_at AND now() <= w.starts_at + make_interval(mins => GREATEST(w.duration_minutes, 15)) THEN 'live'
           WHEN w.status = 'live' THEN 'live'
           ELSE 'scheduled'
-        END AS status, w.allow_certificates, w.mute_on_entry, (w.allow_guest AND w.fee_irr = 0) AS allow_guest,
+        END AS status, w.allow_certificates, w.mute_on_entry, COALESCE(w.allow_participant_chat, true) AS allow_participant_chat, COALESCE(w.allow_participant_mic, true) AS allow_participant_mic, COALESCE(w.allow_participant_cam, true) AS allow_participant_cam, (w.allow_guest AND w.fee_irr = 0) AS allow_guest,
         (SELECT count(*)::int FROM webinar_registrations r WHERE r.webinar_id = w.id) AS registered_count,
         (SELECT count(*)::int FROM webinar_materials m WHERE m.webinar_id = w.id) AS materials_count
       FROM webinars w
@@ -362,7 +402,7 @@ export class WebinarsPublicController {
     const auth = typeof authority === 'string' ? authority.trim() : '';
     if (auth && /^A[A-Za-z0-9]{35}$/.test(auth)) {
       const [row] = await this.db.query(
-        `SELECT r.id, r.payment_status, r.payment_ref, w.slug, w.fee_irr
+        `SELECT r.id, r.full_name, r.phone, r.email, r.join_code, r.payment_status, r.payment_ref, w.slug, w.title_fa, w.speaker_fa, w.starts_at, w.fee_irr
          FROM webinar_registrations r
          JOIN webinars w ON w.id = r.webinar_id
          WHERE r.payment_authority = $1`,
@@ -370,8 +410,9 @@ export class WebinarsPublicController {
       );
       if (row) {
         const slugEnc = encodeURIComponent(row.slug);
+        const credsQs = `&phone=${encodeURIComponent(row.phone)}&join_code=${encodeURIComponent(row.join_code)}`;
         if (row.payment_status === 'paid') {
-          target = `/webinars/?slug=${slugEnc}&paid=1${row.payment_ref ? `&ref=${encodeURIComponent(row.payment_ref)}` : ''}`;
+          target = `/webinars/?slug=${slugEnc}&paid=1${row.payment_ref ? `&ref=${encodeURIComponent(row.payment_ref)}` : ''}${credsQs}`;
         } else if (status === 'OK') {
           try {
             const v = await gateway('verify', { amount: Number(row.fee_irr), authority: auth });
@@ -386,7 +427,28 @@ export class WebinarsPublicController {
                  WHERE id = $1 AND payment_status = 'pending'`,
                 [row.id, String(v.ref_id)],
               );
-              target = `/webinars/?slug=${slugEnc}&paid=1&ref=${encodeURIComponent(String(v.ref_id))}`;
+              if (row.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email)) {
+                const origin = (process.env.PUBLIC_ORIGIN || 'https://saba-aramesh.ir').replace(/\/+$/, '');
+                const timing = webinarTimingState(row);
+                void this.notify.sendEmail({
+                  to: row.email,
+                  template: 'webinar_paid',
+                  data: {
+                    subject: `تأیید پرداخت و کد ورود وبینار ${row.title_fa} — آرامش بادصبا`,
+                    title: 'پرداخت شما تأیید شد و کد ورود وبینار آماده است',
+                    intro: `${row.full_name} عزیز، پرداخت شهریه وبینار «${row.title_fa}» با موفقیت انجام شد. در زمان برگزاری (از ۱۵ دقیقه پیش از شروع) می‌توانید با کد ورود زیر وارد اتاق شوید:`,
+                    code: row.join_code,
+                    rows: [
+                      ['عنوان وبینار', row.title_fa],
+                      ['زمان شروع', timing.startsFa || ''],
+                      ['شماره پیگیری بانکی', String(v.ref_id)],
+                    ],
+                    ctaUrl: `${origin}/webinars/?slug=${slugEnc}`,
+                    ctaLabel: 'صفحه وبینار',
+                  },
+                }).catch(() => {});
+              }
+              target = `/webinars/?slug=${slugEnc}&paid=1&ref=${encodeURIComponent(String(v.ref_id))}${credsQs}`;
             } else {
               target = `/webinars/?slug=${slugEnc}&paid=0`;
             }
@@ -417,7 +479,7 @@ export class WebinarsPublicController {
           WHEN now() >= w.starts_at AND now() <= w.starts_at + make_interval(mins => GREATEST(w.duration_minutes, 15)) THEN 'live'
           WHEN w.status = 'live' THEN 'live'
           ELSE 'scheduled'
-        END AS status, w.allow_certificates, w.mute_on_entry, (w.allow_guest AND w.fee_irr = 0) AS allow_guest,
+        END AS status, w.allow_certificates, w.mute_on_entry, COALESCE(w.allow_participant_chat, true) AS allow_participant_chat, COALESCE(w.allow_participant_mic, true) AS allow_participant_mic, COALESCE(w.allow_participant_cam, true) AS allow_participant_cam, (w.allow_guest AND w.fee_irr = 0) AS allow_guest,
         (SELECT count(*)::int FROM webinar_registrations r WHERE r.webinar_id = w.id) AS registered_count
       FROM webinars w
       WHERE w.slug = $1 AND w.status <> 'cancelled'
@@ -461,16 +523,18 @@ export class WebinarsPublicController {
       [w.id, phone],
     );
     if (existing) {
+      const isPending = existing.payment_status === 'pending';
       return {
         already_registered: true,
+        payment_required: isPending,
         registration: {
           id: existing.id,
           full_name: existing.full_name,
           phone: existing.phone,
-          join_code: existing.join_code,
+          join_code: isPending ? '' : existing.join_code,
           payment_status: existing.payment_status,
           attended: existing.attended,
-          certificate_code: existing.certificate_code,
+          certificate_code: isPending ? '' : existing.certificate_code,
         },
       };
     }
@@ -483,16 +547,21 @@ export class WebinarsPublicController {
       throw new ConflictException('ظرفیت این وبینار تکمیل شده است');
     }
 
+    const isPaidWebinar = Number(w.fee_irr || 0) > 0;
     const orgMatched =
       Boolean(w.access_code) && accessCodeInput && accessCodeInput === String(w.access_code).trim().toUpperCase();
-    if (w.access_code && Number(w.fee_irr) === 0 && !orgMatched && accessCodeInput) {
-      throw new BadRequestException('کد اختصاصی مدرسه/سازمان نادرست است');
+    if (w.access_code && !isPaidWebinar && !orgMatched) {
+      throw new BadRequestException('کد اختصاصی مدرسه/سازمان الزامی یا نادرست است');
+    }
+    if (w.access_code && isPaidWebinar && accessCodeInput && !orgMatched) {
+      throw new BadRequestException('کد اختصاصی واردشده نادرست است');
     }
 
-    const paymentStatus = orgMatched
-      ? 'org_code'
-      : Number(w.fee_irr) > 0
-        ? 'pending'
+    // Paid webinars ALWAYS require verified online/reception payment (access_code never bypasses payment)
+    const paymentStatus = isPaidWebinar
+      ? 'pending'
+      : orgMatched
+        ? 'org_code'
         : 'free';
     const joinCode = generateCode('', 6);
     const certCode = generateCode('SABA-W', 7);
@@ -506,28 +575,40 @@ export class WebinarsPublicController {
 
     if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       const origin = (process.env.PUBLIC_ORIGIN || 'https://saba-aramesh.ir').replace(/\/+$/, '');
+      const isPending = paymentStatus === 'pending';
       void this.notify
         .sendEmail({
           to: email,
           template: 'webinar_registered',
           data: {
             subject: `ثبت‌نام در وبینار ${w.title_fa} — مؤسسه آرامش بادصبا`,
-            title: `ثبت‌نام شما در وبینار ثبت شد`,
-            intro: `${fullName} عزیز، ثبت‌نام شما برای «${w.title_fa}» انجام شد. برای ورود به اتاق آنلاین و دریافت جزوه‌ها، کد ورود زیر را نزد خود نگه دارید.`,
-            code: joinCode,
+            title: isPending ? 'ثبت‌نام اولیه وبینار ثبت شد (در انتظار پرداخت)' : 'ثبت‌نام شما در وبینار تأیید شد',
+            intro: isPending
+              ? `${fullName} عزیز، ثبت‌نام اولیه شما برای «${w.title_fa}» ثبت شد. کد ورود به اتاق آنلاین بلافاصله پس از تکمیل پرداخت شهریه از طریق درگاه زرین‌پال برای شما فعال و ارسال خواهد شد.`
+              : `${fullName} عزیز، ثبت‌نام شما برای «${w.title_fa}» انجام شد. در زمان برگزاری جلسه از کد ورود زیر برای ورود به اتاق استفاده کنید.`,
+            ...(isPending ? {} : { code: joinCode }),
             rows: [
               ['عنوان وبینار', w.title_fa],
               ['مدرس', w.speaker_fa || 'مؤسسه آرامش بادصبا'],
-              ['وضعیت ثبت‌نام', paymentStatus === 'pending' ? 'در انتظار تأیید هزینه توسط پذیرش' : 'تأییدشده (آماده ورود)'],
+              ['وضعیت ثبت‌نام', isPending ? 'در انتظار پرداخت آنلاین شهریه (زرین‌پال)' : 'تأییدشده'],
             ],
             ctaUrl: `${origin}/webinars/?slug=${encodeURIComponent(w.slug)}`,
-            ctaLabel: 'ورود به صفحه وبینار',
+            ctaLabel: isPending ? 'تکمیل پرداخت و دریافت کد ورود' : 'ورود به صفحه وبینار',
           },
         })
         .catch(() => {});
     }
 
-    return { already_registered: false, registration: created };
+    const isPending = created.payment_status === 'pending';
+    return {
+      already_registered: false,
+      payment_required: isPending,
+      registration: {
+        ...created,
+        join_code: isPending ? '' : created.join_code,
+        certificate_code: isPending ? '' : created.certificate_code,
+      },
+    };
   }
 
   @Post(':slug/checkout')
@@ -535,8 +616,9 @@ export class WebinarsPublicController {
   async startWebinarPayment(@Param('slug') slug: string, @Body() b: Record<string, unknown>) {
     const phone = normalizePhone(b.phone);
     const joinCode = toLatinDigits(cleanStr(b.join_code, 32)).toUpperCase();
-    if (!phone || !joinCode) {
-      throw new BadRequestException('شماره موبایل و کد ثبت‌نام الزامی است');
+    const regId = cleanStr(b.registration_id, 64);
+    if (!phone) {
+      throw new BadRequestException('شماره موبایل ثبت‌نامی الزامی است');
     }
 
     const [w] = await this.db.query(
@@ -544,8 +626,12 @@ export class WebinarsPublicController {
       [slug],
     );
     if (!w) throw new NotFoundException('وبینار یافت نشد');
-    if (w.status === 'completed') {
+    const gTiming = webinarTimingState(w);
+    if (gTiming.isEndedForEntry) {
       throw new BadRequestException('این وبینار به پایان رسیده است');
+    }
+    if (gTiming.notStartedYet) {
+      throw new BadRequestException(`این وبینار هنوز شروع نشده است. ورود میهمان از ۱۵ دقیقه پیش از زمان شروع (${gTiming.startsFa}) فعال می‌شود.`);
     }
     const fee = Number(w.fee_irr || 0);
     if (fee <= 0) {
@@ -557,8 +643,11 @@ export class WebinarsPublicController {
       [w.id, phone],
     );
     if (!reg) throw new NotFoundException('ثبت‌نامی با این شماره برای این وبینار یافت نشد');
-    if (String(reg.join_code || '').toUpperCase() !== joinCode) {
+    if (joinCode && String(reg.join_code || '').toUpperCase() !== joinCode) {
       throw new ForbiddenException('کد ثبت‌نام نادرست است');
+    }
+    if (regId && reg.id !== regId) {
+      throw new ForbiddenException('شناسه ثبت‌نام منطبق نیست');
     }
     if (reg.payment_status !== 'pending') {
       return {
@@ -613,16 +702,23 @@ export class WebinarsPublicController {
     );
     if (!reg) throw new NotFoundException('ثبت‌نامی با این شماره برای این وبینار یافت نشد');
 
+    const timing = webinarTimingState(w);
+    if (reg.payment_status === 'pending') {
+      const timeNote = timing.notStartedYet ? ` همچنین این وبینار هنوز شروع نشده است (زمان شروع: ${timing.startsFa}).` : '';
+      throw new ForbiddenException(`شهریه این وبینار هنوز پرداخت نشده است؛ لطفاً ابتدا پرداخت آنلاین زرین‌پال را تکمیل کنید تا کد ورود برای شما فعال شود.${timeNote}`);
+    }
+
+    const isPaidWebinar = Number(w.fee_irr || 0) > 0;
     const validCode =
       joinCode === String(reg.join_code).toUpperCase() ||
-      (Boolean(w.access_code) && joinCode === String(w.access_code).trim().toUpperCase());
+      (!isPaidWebinar && Boolean(w.access_code) && joinCode === String(w.access_code).trim().toUpperCase());
     if (!validCode) throw new ForbiddenException('کد ورود نادرست است');
 
-    if (reg.payment_status === 'pending') {
-      throw new ForbiddenException('ثبت‌نام شما هنوز توسط پذیرش تأیید مالی نشده است');
+    if (timing.isEndedForEntry) {
+      throw new BadRequestException('این وبینار به پایان رسیده است؛ در صورت شرکت در جلسه می‌توانید جزوه‌ها یا گواهی حضور را دریافت کنید.');
     }
-    if (w.status === 'completed') {
-      throw new BadRequestException('این وبینار به پایان رسیده است؛ می‌توانید جزوه‌ها یا گواهی حضور را دریافت کنید');
+    if (timing.notStartedYet) {
+      throw new BadRequestException(`این وبینار هنوز شروع نشده است. ورود به اتاق از ۱۵ دقیقه پیش از زمان شروع (${timing.startsFa}) باز می‌شود.`);
     }
 
     await this.db.query(
@@ -638,6 +734,11 @@ export class WebinarsPublicController {
       reg.id,
       reg.full_name,
       Boolean(w.mute_on_entry),
+      {
+        allowChat: w.allow_participant_chat !== false,
+        allowMic: w.allow_participant_mic !== false,
+        allowCam: w.allow_participant_cam !== false,
+      },
     );
     return {
       ...link,
@@ -659,8 +760,12 @@ export class WebinarsPublicController {
       [slug],
     );
     if (!w) throw new NotFoundException('وبینار یافت نشد');
-    if (w.status === 'completed') {
+    const qTiming = webinarTimingState(w);
+    if (qTiming.isEndedForEntry) {
       throw new BadRequestException('این وبینار به پایان رسیده است؛ می‌توانید جزوه‌ها یا گواهی حضور را دریافت کنید');
+    }
+    if (Number(w.fee_irr || 0) === 0 && qTiming.notStartedYet) {
+      throw new BadRequestException(`این وبینار هنوز شروع نشده است. ورود به سالن از ۱۵ دقیقه پیش از زمان شروع (${qTiming.startsFa}) فعال می‌شود.`);
     }
 
     const toEnDigits = (s: string) =>
@@ -748,6 +853,11 @@ export class WebinarsPublicController {
       reg.id,
       reg.full_name,
       Boolean(w.mute_on_entry),
+      {
+        allowChat: w.allow_participant_chat !== false,
+        allowMic: w.allow_participant_mic !== false,
+        allowCam: w.allow_participant_cam !== false,
+      },
     );
     return {
       ...link,
@@ -800,6 +910,11 @@ export class WebinarsPublicController {
       reg.id,
       displayName,
       Boolean(w.mute_on_entry),
+      {
+        allowChat: w.allow_participant_chat !== false,
+        allowMic: w.allow_participant_mic !== false,
+        allowCam: w.allow_participant_cam !== false,
+      },
     );
     return {
       ...link,
@@ -908,11 +1023,19 @@ export class WebinarsPublicController {
       [w.id, phone],
     );
     if (!reg) throw new NotFoundException('ثبت‌نام یافت نشد');
+    if (reg.payment_status === 'pending') {
+      throw new ForbiddenException('شهریه این وبینار هنوز پرداخت نشده است؛ گواهی حضور فقط پس از تسویه، شرکت در جلسه و پایان وبینار صادر می‌شود.');
+    }
+    const isPaidWebinar = Number(w.fee_irr || 0) > 0;
     const ok =
       code === String(reg.join_code).toUpperCase() ||
-      (w.access_code && code === String(w.access_code).trim().toUpperCase());
+      (!isPaidWebinar && w.access_code && code === String(w.access_code).trim().toUpperCase());
     if (!ok) throw new ForbiddenException('کد ورود نادرست است');
-    if (!reg.attended) throw new ForbiddenException('حضور شما در جلسه ثبت نشده است');
+    const cTiming = webinarTimingState(w);
+    if (!cTiming.isCompleted) {
+      throw new ForbiddenException('صدور گواهی حضور تنها پس از پایان وبینار و در صورت حضور شما در جلسه امکان‌پذیر است.');
+    }
+    if (!reg.attended) throw new ForbiddenException('حضور شما در جلسه ثبت نشده است؛ گواهی فقط برای حاضران در وبینار صادر می‌شود.');
 
     return {
       certificate: {
@@ -1484,6 +1607,9 @@ export class WebinarsManagerController {
     const accessCode = cleanStr(b.access_code, 32).toUpperCase();
     const allowCert = b.allow_certificates !== false;
     const muteOnEntry = b.mute_on_entry !== false;
+    const allowChat = b.allow_participant_chat !== false;
+    const allowMic = b.allow_participant_mic !== false;
+    const allowCam = b.allow_participant_cam !== false;
     const allowGuest = feeIrr > 0 ? false : Boolean(b.allow_guest);
 
     const baseSlug = slugifyFromText(cleanStr(b.slug, 80) || input.title_en || input.title_fa, 'webinar');
@@ -1494,8 +1620,9 @@ export class WebinarsManagerController {
       `INSERT INTO webinars(
         slug, title_fa, title_en, description_fa, description_en,
         speaker_fa, speaker_en, organization_name, starts_at, duration_minutes,
-        capacity, fee_irr, access_code, meeting_room, allow_certificates, mute_on_entry, allow_guest
-      ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+        capacity, fee_irr, access_code, meeting_room, allow_certificates, mute_on_entry, allow_guest,
+        allow_participant_chat, allow_participant_mic, allow_participant_cam
+      ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
       RETURNING *`,
       [
         slug,
@@ -1515,6 +1642,9 @@ export class WebinarsManagerController {
         allowCert,
         muteOnEntry,
         allowGuest,
+        allowChat,
+        allowMic,
+        allowCam,
       ],
     );
     return { webinar: created };
@@ -1564,7 +1694,8 @@ export class WebinarsManagerController {
         title_fa = $2, title_en = $3, description_fa = $4, description_en = $5,
         speaker_fa = $6, speaker_en = $7, organization_name = $8, starts_at = $9,
         duration_minutes = $10, capacity = $11, fee_irr = $12, access_code = $13,
-        status = $14, allow_certificates = $15, mute_on_entry = $16, allow_guest = $17, updated_at = now()
+        status = $14, allow_certificates = $15, mute_on_entry = $16, allow_guest = $17,
+        allow_participant_chat = $18, allow_participant_mic = $19, allow_participant_cam = $20, updated_at = now()
        WHERE id = $1 RETURNING *`,
       [
         id,
@@ -1584,6 +1715,9 @@ export class WebinarsManagerController {
         b.allow_certificates !== undefined ? Boolean(b.allow_certificates) : cur.allow_certificates,
         b.mute_on_entry !== undefined ? Boolean(b.mute_on_entry) : cur.mute_on_entry,
         nextAllowGuest,
+        b.allow_participant_chat !== undefined ? Boolean(b.allow_participant_chat) : (cur.allow_participant_chat !== false),
+        b.allow_participant_mic !== undefined ? Boolean(b.allow_participant_mic) : (cur.allow_participant_mic !== false),
+        b.allow_participant_cam !== undefined ? Boolean(b.allow_participant_cam) : (cur.allow_participant_cam !== false),
       ],
     );
     return { webinar: saved };
@@ -1610,12 +1744,14 @@ export class WebinarsManagerController {
   ) {
     const [w] = await this.db.query(`SELECT * FROM webinars WHERE id = $1`, [id]);
     if (!w) throw new NotFoundException('وبینار یافت نشد');
-    if (b?.go_live !== false && w.status === 'scheduled') {
+    const hTiming = webinarTimingState(w);
+    const shouldGoLive = b?.go_live !== false && w.status === 'scheduled' && !hTiming.notStartedYet;
+    if (shouldGoLive) {
       await this.db.query(`UPDATE webinars SET status = 'live', updated_at = now() WHERE id = $1`, [id]);
     }
     const hostName = cleanStr(b?.display_name, 100) || w.speaker_fa || req.staff?.username || 'مدرس وبینار';
     const link = signWebinarRoomUrl(w.meeting_room, 'host', req.staff?.id || 'host', hostName, false);
-    return { ...link, room: w.meeting_room, status: w.status === 'scheduled' ? 'live' : w.status };
+    return { ...link, room: w.meeting_room, status: shouldGoLive ? 'live' : w.status };
   }
 
   @Get(':id/details')
