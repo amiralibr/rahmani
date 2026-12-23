@@ -1,6 +1,6 @@
 import {meetingRoom} from './meeting';
 import {exam,ExamAnswers} from './exams';
-import {tuitionCheckout} from './tuition';
+import {academyInstallmentCheckout,tuitionCheckout} from './tuition';
 import {enrol,myCourses} from './cohorts';
 import {savedCourses,updateLibrary} from './academy-library';
 import {cancellationResults,requestCancellation} from './cancellation';
@@ -352,11 +352,51 @@ function sessionHash(cookie=''){const raw=cookie.split(';').map(s=>s.trim()).fin
  @Get('academy/:id/exam') @Header('Cache-Control','no-store') async questions(@Param('id',ParseUUIDPipe) id:string,@Headers('cookie') cookie:string){return exam(this.db,id,(await this.account(cookie)).id)}
  @Post('academy/:id/exam') async grade(@Param('id',ParseUUIDPipe) id:string,@Headers('cookie') cookie:string,@Body() body:ExamAnswers){return exam(this.db,id,(await this.account(cookie)).id,body.answers)}
  @Post('academy/:id/checkout') async tuition(@Param('id',ParseUUIDPipe) id:string,@Headers('cookie') cookie:string){return tuitionCheckout(this.db,id,(await this.account(cookie)).id)}
+ @Post('academy/:id/installment-checkout') async tuitionInstallment(@Param('id',ParseUUIDPipe) id:string,@Headers('cookie') cookie:string,@Body() body:any){return academyInstallmentCheckout(this.db,id,(await this.account(cookie)).id,body?.installments_count)}
  @Post('academy/:id/enrol') async joinCourse(@Param('id',ParseUUIDPipe) id:string,@Headers('cookie') cookie:string){return enrol(this.db,id,(await this.account(cookie)).id)}
  @Get('library') @Header('Cache-Control','no-store') async library(@Headers('cookie') cookie:string){return savedCourses(this.db,(await this.account(cookie)).id)}
  @Post('library/:course') async save(@Headers('cookie') cookie:string,@Param('course') course:string){return updateLibrary(this.db,(await this.account(cookie)).id,course,true)}
  @Delete('library/:course') async unsave(@Headers('cookie') cookie:string,@Param('course') course:string){return updateLibrary(this.db,(await this.account(cookie)).id,course,false)}
- @Get() @Header('Cache-Control','no-store') async dashboard(@Headers('cookie') cookie:string){const a=await this.account(cookie);const holds=await this.db.query(`SELECT id,service,mode,starts_at,ends_at,fee_irr,hold_until,${branchInfo} FROM appointment_slots WHERE held_by=$1 AND NOT withdrawn AND hold_until>now() ORDER BY starts_at`,[a.id]);const confirmed=await this.db.query(`SELECT appointment_slots.id,service,mode,starts_at,ends_at,${branchInfo},(SELECT CASE WHEN decision IS NOT NULL THEN decision WHEN reviewer IS NULL THEN 'pending' ELSE 'seen' END FROM cancellation_requests WHERE quote_id=q.id) AS cancellation,q.id AS quote,q.amount_irr AS fee_irr,coalesce(p.reference,c2.reference) AS reference FROM appointment_slots JOIN booking_quotes q ON q.id=confirmed_quote LEFT JOIN gateway_payments p ON p.quote_id=q.id LEFT JOIN cash_receipts c2 ON c2.quote_id=q.id WHERE q.client_id=$1 AND ends_at>now() ORDER BY starts_at`,[a.id]);const past=await this.db.query(`SELECT s.id,s.service,s.starts_at,s.mode,(SELECT status FROM attendance_events WHERE slot_id=s.id ORDER BY revision DESC LIMIT 1) AS status FROM appointment_slots s JOIN booking_quotes q ON q.id=s.confirmed_quote WHERE q.client_id=$1 AND s.ends_at<=now() ORDER BY s.starts_at DESC,s.id LIMIT 20`,[a.id]);return {username:a.username,full_name:a.full_name||null,phone_e164:a.phone_e164||null,email:a.email||null,email_verified:Boolean(a.email_verified_at),tuition:await this.db.query(`SELECT c.course,t.amount_irr,t.state,t.reference,t.expires_at,t.outcome FROM tuition_payments t JOIN academy_cohorts c ON c.id=t.cohort WHERE t.client_id=$1 ORDER BY t.created_at DESC LIMIT 20`,[a.id]),enrolments:await myCourses(this.db,a.id),library:await savedCourses(this.db,a.id),decisions:await cancellationResults(this.db,a.id),moves:await recentMoves(this.db,a.id),holds,confirmed,past,payment_enabled:paymentEnabled(),quotes:await recentQuotes(this.db,a.id)};}
+ @Get() @Header('Cache-Control','no-store') async dashboard(@Headers('cookie') cookie:string){
+  const a=await this.account(cookie);
+  const spSub=`COALESCE((SELECT sp.full_name FROM specialist_profiles sp WHERE sp.approved_staff_id=appointment_slots.specialist_id ORDER BY sp.updated_at DESC LIMIT 1),(SELECT sa.username FROM staff_accounts sa WHERE sa.id=appointment_slots.specialist_id),'مشاور مؤسسه') AS specialist_name`;
+  const holds=await this.db.query(`SELECT appointment_slots.id,service,mode,starts_at,ends_at,fee_irr,hold_until,${spSub},${branchInfo} FROM appointment_slots WHERE held_by=$1 AND NOT withdrawn AND hold_until>now() ORDER BY starts_at`,[a.id]);
+  const confirmed=await this.db.query(`SELECT appointment_slots.id,service,mode,starts_at,ends_at,${spSub},${branchInfo},(SELECT CASE WHEN decision IS NOT NULL THEN decision WHEN reviewer IS NULL THEN 'pending' ELSE 'seen' END FROM cancellation_requests WHERE quote_id=q.id) AS cancellation,q.id AS quote,q.amount_irr AS fee_irr,coalesce(p.reference,c2.reference) AS reference FROM appointment_slots JOIN booking_quotes q ON q.id=confirmed_quote LEFT JOIN gateway_payments p ON p.quote_id=q.id LEFT JOIN cash_receipts c2 ON c2.quote_id=q.id WHERE q.client_id=$1 AND ends_at>now() ORDER BY starts_at`,[a.id]);
+  const past=await this.db.query(`SELECT s.id,s.service,s.starts_at,s.mode,(SELECT status FROM attendance_events WHERE slot_id=s.id ORDER BY revision DESC LIMIT 1) AS status FROM appointment_slots s JOIN booking_quotes q ON q.id=s.confirmed_quote WHERE q.client_id=$1 AND s.ends_at<=now() ORDER BY s.starts_at DESC,s.id LIMIT 20`,[a.id]);
+  const rawPhone=String(a.phone_e164||'');
+  const localPhone=rawPhone.startsWith('+98')?'0'+rawPhone.slice(3):rawPhone;
+  const normEmail=String(a.email||'').trim().toLowerCase();
+  const webinars=await this.db.query(
+   `SELECT r.id, w.slug, w.title_fa, w.title_en, w.speaker_fa, w.speaker_en, w.starts_at, w.duration_minutes, w.fee_irr,
+      CASE
+        WHEN w.status='cancelled' THEN 'cancelled'
+        WHEN w.status='completed' OR now()>w.starts_at+make_interval(mins => GREATEST(w.duration_minutes,15)+30) THEN 'completed'
+        WHEN now()<w.starts_at THEN 'scheduled'
+        ELSE 'live'
+      END AS status,
+      r.payment_status, r.attended,
+      CASE WHEN r.payment_status='pending' THEN '' ELSE r.join_code END AS join_code,
+      CASE WHEN r.payment_status='pending' THEN '' ELSE r.certificate_code END AS certificate_code,
+      r.payment_ref
+    FROM webinar_registrations r
+    JOIN webinars w ON w.id=r.webinar_id
+    WHERE w.status<>'cancelled' AND (($1<>'' AND r.phone IN ($1,$2)) OR ($3<>'' AND lower(r.email)=$3))
+    ORDER BY w.starts_at DESC LIMIT 30`,
+   [localPhone,rawPhone,normEmail]
+  ).catch(()=>[]);
+  const upcoming_webinars=await this.db.query(
+   `SELECT id, slug, title_fa, title_en, speaker_fa, speaker_en, starts_at, duration_minutes, fee_irr,
+      CASE
+        WHEN status='completed' OR now()>starts_at+make_interval(mins => GREATEST(duration_minutes,15)+30) THEN 'completed'
+        WHEN now()<starts_at THEN 'scheduled'
+        ELSE 'live'
+      END AS status
+    FROM webinars
+    WHERE status<>'cancelled' AND starts_at+make_interval(mins => GREATEST(duration_minutes,15)+30)>now()
+    ORDER BY starts_at ASC LIMIT 10`
+  ).catch(()=>[]);
+  return {username:a.username,full_name:a.full_name||null,phone_e164:a.phone_e164||null,email:a.email||null,email_verified:Boolean(a.email_verified_at),tuition:await this.db.query(`SELECT c.course,t.amount_irr,t.state,t.reference,t.expires_at,t.outcome FROM tuition_payments t JOIN academy_cohorts c ON c.id=t.cohort WHERE t.client_id=$1 ORDER BY t.created_at DESC LIMIT 20`,[a.id]),enrolments:await myCourses(this.db,a.id),library:await savedCourses(this.db,a.id),decisions:await cancellationResults(this.db,a.id),moves:await recentMoves(this.db,a.id),holds,confirmed,past,webinars,upcoming_webinars,payment_enabled:paymentEnabled(),quotes:await recentQuotes(this.db,a.id)};
+ }
  @Post('quotes/:id/cancellation') async cancelRequest(@Headers('cookie') cookie:string,@Param('id',ParseUUIDPipe) id:string){const a=await this.account(cookie);return requestCancellation(this.db,a.id,id);}
  @Post('quotes/:id/checkout') @Header('Cache-Control','no-store') async checkout(@Headers('cookie') cookie:string,@Param('id',ParseUUIDPipe) id:string){const a=await this.account(cookie);await assertClientConsent(this.db,a.id);return checkout(this.db,a.id,id);}
  @Post('quotes/:id/meeting') async meeting(@Headers('cookie') cookie:string,@Param('id',ParseUUIDPipe) id:string){return meetingRoom(this.db,id,(await this.account(cookie)).id)}

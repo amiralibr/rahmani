@@ -21,7 +21,7 @@ class PublishSlot {
 }
 @Controller('api/v1/availability') export class AvailabilityController {
  constructor(@Inject(DataSource) private db:DataSource){}
- @Get() @Header('Cache-Control','no-store') list(){return this.db.query(`SELECT id, specialist_id, service, mode, starts_at, ends_at, fee_irr,${branchInfo} FROM appointment_slots WHERE confirmed_quote IS NULL AND NOT withdrawn AND (hold_until IS NULL OR hold_until<=now()) AND starts_at>now() AND starts_at<=now()+interval '90 days' ORDER BY starts_at`);}
+ @Get() @Header('Cache-Control','no-store') list(){return this.db.query(`SELECT appointment_slots.id, appointment_slots.specialist_id, COALESCE((SELECT sp.full_name FROM specialist_profiles sp WHERE sp.approved_staff_id=appointment_slots.specialist_id ORDER BY sp.updated_at DESC LIMIT 1), (SELECT sa.username FROM staff_accounts sa WHERE sa.id=appointment_slots.specialist_id), 'مشاور مؤسسه') AS specialist_name, appointment_slots.service, appointment_slots.mode, appointment_slots.starts_at, appointment_slots.ends_at, appointment_slots.fee_irr,${branchInfo} FROM appointment_slots WHERE confirmed_quote IS NULL AND NOT withdrawn AND (hold_until IS NULL OR hold_until<=now()) AND starts_at>now() AND starts_at<=now()+interval '90 days' ORDER BY starts_at`);}
  @Post() @UseGuards(ReceptionGuard) async publish(@Body() input:PublishSlot,@Req() req:{staff:{id:string}}){
  if(input.branch_id&&input.mode!=='office')throw new BadRequestException('Online slots have no branch');
  let tz='Asia/Tehran';

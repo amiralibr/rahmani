@@ -22,8 +22,8 @@ import SiteHeader from './SiteHeader';
 import Foot from './Foot';
 
 type Quote={payment_state:'confirmed'|'pending'|'review'|null;reference:string|null;id:string;slot_id:string;amount_irr:number;gross_amount_irr:number|null;discount_code_id:string|null;discount_code:string|null;discount_irr:number;expires_at:string;issued_at:string;service:number;mode:string;starts_at:string;state:'active'|'inactive'|'expired'};
-type Account={tuition:{course:string;amount_irr:number;reference:string|null;state:string;expires_at:string;outcome:'admitted'|'rejected'|null}[];enrolments:{exam_open:boolean;id:string;course:string;starts_at:string;instructor:string;class_link?:string|null;schedule_fa?:string|null;schedule_en?:string|null}[];library:string[];decisions:{refund_reference:string|null;refund_decision:string|null;proposed_irr:number|null;finance_started:boolean;quote_id:string;decision:string;starts_at:string}[];moves:MoveNotice[];past:{id:string;service:number;mode:string;starts_at:string;status:string|null}[];confirmed:(Slot&{reference:string;cancellation:string|null;quote:string})[];payment_enabled:boolean;username:string;full_name?:string|null;phone_e164?:string|null;email?:string|null;email_verified?:boolean;quotes:Quote[];holds:(Slot&{hold_until:string})[]};
-type TabKey='appointments'|'finance'|'academy'|'support'|'profile';
+type Account={tuition:{course:string;amount_irr:number;reference:string|null;state:string;expires_at:string;outcome:'admitted'|'rejected'|null}[];enrolments:{exam_open:boolean;id:string;course:string;starts_at:string;instructor:string;class_link?:string|null;schedule_fa?:string|null;schedule_en?:string|null}[];library:string[];decisions:{refund_reference:string|null;refund_decision:string|null;proposed_irr:number|null;finance_started:boolean;quote_id:string;decision:string;starts_at:string}[];moves:MoveNotice[];past:{id:string;service:number;mode:string;starts_at:string;status:string|null}[];confirmed:(Slot&{specialist_name?:string;reference:string;cancellation:string|null;quote:string})[];webinars?:{id:string;slug:string;title_fa:string;title_en:string;speaker_fa:string;speaker_en:string;starts_at:string;duration_minutes:number;fee_irr:number;status:string;payment_status:string;attended:boolean;join_code:string;certificate_code:string;payment_ref?:string|null}[];upcoming_webinars?:{id:string;slug:string;title_fa:string;title_en:string;speaker_fa:string;speaker_en:string;starts_at:string;duration_minutes:number;fee_irr:number;status:string}[];payment_enabled:boolean;username:string;full_name?:string|null;phone_e164?:string|null;email?:string|null;email_verified?:boolean;quotes:Quote[];holds:(Slot&{specialist_name?:string;hold_until:string})[]};
+type TabKey='appointments'|'webinars'|'finance'|'academy'|'support'|'profile';
 
 const base='/api/v1/client',holdKey='rahmani.session.hold';
 
@@ -41,6 +41,21 @@ export default function ClientDesk({en}:{en:boolean}){
  const [discountPreview,setDiscountPreview]=useState<Record<string,any>>({});
  const [financeMessage,setFinanceMessage]=useState('');
  const [tab,setTab]=useState<TabKey>('appointments');
+ useEffect(()=>{
+  if(typeof window==='undefined')return;
+  const sp=new URLSearchParams(window.location.search);
+  const qTab=sp.get('tab');
+  if(qTab==='finance'||qTab==='webinars'||qTab==='academy'||qTab==='support'||qTab==='profile')setTab(qTab);
+  const instPaid=sp.get('installment_paid');
+  const instRef=sp.get('ref');
+  if(instPaid==='1'){
+   setTab('finance');
+   setFinanceMessage(t(`پرداخت آنلاین قسط شما با موفقیت تأیید شد!${instRef?` (شماره پیگیری: ${instRef})`:''}`,`Your installment payment was confirmed!${instRef?` (Ref: ${instRef})`:''}`));
+  }else if(instPaid==='0'){
+   setTab('finance');
+   setFinanceMessage(t('پرداخت قسط تکمیل نشد یا لغو گردید. می‌توانید دوباره اقدام کنید.','Installment payment was cancelled or could not be verified.'));
+  }
+ },[en]);
  const [pending,setPending]=useState(false);
  const [busy,setBusy]=useState(true);
  const [message,setMessage]=useState('');
@@ -379,6 +394,18 @@ export default function ClientDesk({en}:{en:boolean}){
   }catch(e:any){setFinanceMessage(String(e?.message||e))}
  }
 
+ async function payInstallmentOnline(planId:string,itemId:string){
+  setBusy(true);setFinanceMessage('');
+  try{
+   const r=await fetch(base+`/finance/installments/${planId}/items/${itemId}/checkout`,{method:'POST',headers:{'X-Rahmani-Client':'1','Content-Type':'application/json'},cache:'no-store'});
+   const d=await r.json().catch(()=>null);
+   if(!r.ok)throw Error(d?.message||t('اتصال به درگاه زرین‌پال برای پرداخت قسط ممکن نشد.','Could not start installment payment.'));
+   if(d?.url){window.location.assign(d.url);return;}
+  }catch(e:any){
+   setFinanceMessage(String(e?.message||e));
+  }finally{setBusy(false)}
+ }
+
  async function applyDiscount(quoteId:string){
   try{
    const r=await fetch(base+'/finance/discounts/apply',{method:'POST',headers:{'X-Rahmani-Client':'1','Content-Type':'application/json'},body:JSON.stringify({quote_id:quoteId,code:discountCode[quoteId]}),cache:'no-store'});
@@ -415,6 +442,7 @@ export default function ClientDesk({en}:{en:boolean}){
  const initialChar=(displayName.trim()[0]||'؟').toUpperCase();
  const appointmentsCount=(data?.confirmed.length||0)+(data?.holds.length||0);
  const financeCount=(data?.quotes.length||0)+clientPackages.filter(p=>p.status==='active').length+clientInstallments.length;
+ const webinarsCount=(data?.webinars?.length||0);
  const academyCount=(data?.enrolments.length||0)+(data?.library.length||0);
 
  return <>
@@ -488,6 +516,7 @@ export default function ClientDesk({en}:{en:boolean}){
      {/* Portal Tabs Navigation */}
      <nav className="cp-nav" role="tablist" aria-label={t('بخش‌های پنل کاربری','Portal sections')}>
       <button role="tab" aria-selected={tab==='appointments'} className="cp-tab-btn" onClick={()=>setTab('appointments')}>{t('نوبت‌ها و جلسات','Appointments')}<span className="cp-tab-count">{appointmentsCount.toLocaleString(loc)}</span></button>
+      <button role="tab" aria-selected={tab==='webinars'} className="cp-tab-btn" onClick={()=>setTab('webinars')}>{t('وبینارها و کارگاه‌ها','Webinars & Workshops')}<span className="cp-tab-count">{webinarsCount.toLocaleString(loc)}</span></button>
       <button role="tab" aria-selected={tab==='finance'} className="cp-tab-btn" onClick={()=>setTab('finance')}>{t('مالی و پیش‌فاکتورها','Billing')}<span className="cp-tab-count">{financeCount.toLocaleString(loc)}</span></button>
       <button role="tab" aria-selected={tab==='academy'} className="cp-tab-btn" onClick={()=>setTab('academy')}>{t('آکادمی و دوره‌ها','Academy')}<span className="cp-tab-count">{academyCount.toLocaleString(loc)}</span></button>
       <button role="tab" aria-selected={tab==='support'} className="cp-tab-btn" onClick={()=>setTab('support')}>{t('پشتیبانی آنلاین','Support')}</button>
@@ -510,6 +539,7 @@ export default function ClientDesk({en}:{en:boolean}){
           <strong className="cp-card-title">{serviceNames[h.service][+en]}</strong>
           <span className={`cp-pill ${h.mode==='online'?'cp-pill-navy':'cp-pill-green'}`}>{h.mode==='office'?t('حضوری','In person'):t('آنلاین','Online')}</span>
          </div>
+         {h.specialist_name&&<p><strong>{t('مشاور: ','Specialist: ')}</strong>{h.specialist_name}</p>}
          <p>{new Date(h.starts_at).toLocaleString(loc,{timeZone:'Asia/Tehran',dateStyle:'medium',timeStyle:'short'})} · {t('تهران','Tehran')}</p>
          {h.branch&&<p>{locationLabel(h.branch,en)}</p>}
          <p><strong>{formatFee(h.fee_irr,en)}</strong></p>
@@ -532,6 +562,7 @@ export default function ClientDesk({en}:{en:boolean}){
           <strong className="cp-card-title">{serviceNames[h.service][+en]}</strong>
           <span className="cp-pill cp-pill-amber">{h.mode==='office'?t('حضوری','In person'):t('آنلاین','Online')}</span>
          </div>
+         {h.specialist_name&&<p><strong>{t('مشاور: ','Specialist: ')}</strong>{h.specialist_name}</p>}
          <p>{new Date(h.starts_at).toLocaleString(loc,{timeZone:'Asia/Tehran',dateStyle:'medium',timeStyle:'short'})}</p>
          {h.branch&&<p>{locationLabel(h.branch,en)}</p>}
          <p><strong>{formatFee(h.fee_irr,en)}</strong></p>
@@ -567,6 +598,56 @@ export default function ClientDesk({en}:{en:boolean}){
         </article>)}
        </div>
       </section>}
+     </>}
+
+
+     {/* TAB 1B: WEBINARS & WORKSHOPS */}
+     {tab==='webinars'&&<>
+      <section className="cp-section">
+       <div className="cp-section-head">
+        <div><h3>{t('وبینارها و کارگاه‌های ثبت‌نام‌شده من','My registered webinars & workshops')}</h3><p>{t('زمان برگزاری، وضعیت پرداخت، کد ورود و لینک مستقیم اتاق آنلاین وبینارها','Schedule, payment status, join code, and direct room access')}</p></div>
+        <a className="cp-link-cta" href={home+'webinars/'}>{t('صفحهٔ همهٔ وبینارها','All webinars')}</a>
+       </div>
+       {!(data.webinars&&data.webinars.length)?<div className="cp-empty"><p>{t('هنوز در وبینار یا کارگاهی با این شماره موبایل/ایمیل ثبت‌نام نکرده‌اید.','No webinar registrations linked to your mobile or email yet.')}</p></div>:
+       <div className="cp-cards-grid">
+        {data.webinars.map(w=><article className="cp-card" key={w.id}>
+         <div className="cp-card-top">
+          <strong className="cp-card-title">{en?(w.title_en||w.title_fa):w.title_fa}</strong>
+          <span className={`cp-pill ${w.payment_status==='pending'?'cp-pill-amber':w.status==='completed'?'cp-pill-slate':'cp-pill-green'}`}>
+           {w.payment_status==='pending'?t('در انتظار پرداخت','Payment pending'):w.status==='completed'?t('برگزار شده','Completed'):w.status==='live'?t('در حال برگزاری','Live'):t('ثبت‌نام قطعی','Confirmed')}
+          </span>
+         </div>
+         <p><strong>{t('مدرس: ','Speaker: ')}</strong>{en?(w.speaker_en||w.speaker_fa):w.speaker_fa} · <span className="cp-pill cp-pill-navy">{t('آنلاین','Online')}</span></p>
+         <p>{new Date(w.starts_at).toLocaleString(loc,{timeZone:'Asia/Tehran',dateStyle:'medium',timeStyle:'short'})} · {w.duration_minutes} {t('دقیقه','min')}</p>
+         {w.join_code?<p><small>{t('کد ورود اختصاصی: ','Join code: ')}</small><strong dir="ltr">{w.join_code}</strong></p>:<p className="cp-alert cp-alert-info" style={{margin:0}}>{t('کد ورود پس از تکمیل پرداخت شهریه صادر می‌شود.','Join code is issued after payment confirmation.')}</p>}
+         {w.payment_ref&&<small>{t('کد پیگیری پرداخت: ','Payment ref: ')}<bdi>{w.payment_ref}</bdi></small>}
+         <div className="cp-card-actions">
+          <a className="cp-link-cta" href={`${home}webinars/?slug=${encodeURIComponent(w.slug)}`}>{w.payment_status==='pending'?t('تکمیل پرداخت (زرین‌پال)','Complete payment'):w.status==='completed'?t('مشاهده و دریافت گواهی','View & Certificate'):t('ورود به صفحه وبینار','Open webinar page')}</a>
+         </div>
+        </article>)}
+       </div>}
+      </section>
+
+      <section className="cp-section">
+       <div className="cp-section-head">
+        <div><h3>{t('وبینارها و کارگاه‌های پیش‌رو','Upcoming institute webinars')}</h3><p>{t('رویدادهای آموزشی آنلاین در حال ثبت‌نام','Online workshops currently open for registration')}</p></div>
+       </div>
+       {!(data.upcoming_webinars&&data.upcoming_webinars.length)?<div className="cp-empty"><p>{t('در حال حاضر وبینار پیش‌رویی ثبت نشده است.','No upcoming webinars scheduled.')}</p></div>:
+       <div className="cp-cards-grid">
+        {data.upcoming_webinars.map(w=><article className="cp-card" key={w.id}>
+         <div className="cp-card-top">
+          <strong className="cp-card-title">{en?(w.title_en||w.title_fa):w.title_fa}</strong>
+          <span className="cp-pill cp-pill-navy">{t('آنلاین','Online')}</span>
+         </div>
+         <p>{en?(w.speaker_en||w.speaker_fa):w.speaker_fa}</p>
+         <p>{new Date(w.starts_at).toLocaleString(loc,{timeZone:'Asia/Tehran',dateStyle:'medium',timeStyle:'short'})}</p>
+         <p><strong>{Number(w.fee_irr)>0?(en?`${Number(w.fee_irr).toLocaleString('en-GB')} IRR`:`${Math.round(Number(w.fee_irr)/10).toLocaleString(loc)} تومان`):t('رایگان','Free')}</strong></p>
+         <div className="cp-card-actions">
+          <a className="cp-link-cta" href={`${home}webinars/?slug=${encodeURIComponent(w.slug)}`}>{t('مشاهده و ثبت‌نام','View & register')}</a>
+         </div>
+        </article>)}
+       </div>}
+      </section>
      </>}
 
      {/* TAB 2: FINANCE */}
@@ -606,9 +687,28 @@ export default function ClientDesk({en}:{en:boolean}){
       </section>}
 
       {clientInstallments.length>0&&<section className="cp-section">
-       <div className="cp-section-head"><h3>{t('طرح‌های اقساط من','My installment plans')}</h3></div>
+       <div className="cp-section-head"><div><h3>{t('طرح‌های اقساط من','My installment plans')}</h3><p>{t('اقساط دوره‌ها و خدمات را می‌توانید به‌صورت آنلاین از طریق زرین‌پال پرداخت کنید.','Pay your course or service installments online via Zarinpal.')}</p></div></div>
        <div className="cp-cards-grid">
-        {clientInstallments.map(p=><article className="cp-card" key={p.id}><strong className="cp-card-title">{Number(p.total_amount_irr).toLocaleString(loc)} {t('ریال','IRR')} · {p.status}</strong>{p.items.map((item:any)=><p key={item.id}>#{item.seq_no} · {Number(item.amount_irr).toLocaleString(loc)} · {formatJalaliFromIsoDate(item.due_date,en)} · {item.status}</p>)}</article>)}
+        {clientInstallments.map(p=><article className="cp-card" key={p.id}>
+         <div className="cp-card-top">
+          <strong className="cp-card-title">{en?(p.course_title_en||t('طرح قسطی','Installment Plan')):(p.course_title_fa||t('طرح قسطی','Installment Plan'))}</strong>
+          <span className={`cp-pill ${p.status==='completed'?'cp-pill-green':'cp-pill-navy'}`}>{p.status==='completed'?t('تسویه‌شده','Completed'):t('فعال','Active')}</span>
+         </div>
+         <p><strong>{en?`${Number(p.total_amount_irr).toLocaleString(loc)} IRR`:`${Math.round(Number(p.total_amount_irr)/10).toLocaleString(loc)} تومان (${Number(p.total_amount_irr).toLocaleString(loc)} ریال)`}</strong> · {p.installments_count} {t('قسط','installments')}</p>
+         <div style={{display:'grid',gap:'8px',marginTop:'6px'}}>
+          {(p.items||[]).map((item:any)=><div key={item.id} style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'8px',flexWrap:'wrap',padding:'8px 10px',borderRadius:'8px',background:'#f7fafc',border:'1px solid #d9e5ee'}}>
+           <div>
+            <strong>{t(`قسط ${item.seq_no}`,`#${item.seq_no}`)}</strong> · {en?`${Number(item.amount_irr).toLocaleString(loc)} IRR`:`${Math.round(Number(item.amount_irr)/10).toLocaleString(loc)} تومان`}
+            <div style={{fontSize:'12px',color:'#52697d'}}>{t('سررسید: ','Due: ')}{formatJalaliFromIsoDate(item.due_date,en)}{item.payment_ref?` · ${t('کد پیگیری: ','Ref: ')}${item.payment_ref}`:''}</div>
+           </div>
+           {item.status==='paid'?<span className="cp-pill cp-pill-green">{t('پرداخت‌شده ✓','Paid ✓')}</span>:
+           <div style={{display:'flex',alignItems:'center',gap:'6px'}}>
+            <span className={`cp-pill ${item.status==='overdue'?'cp-pill-amber':'cp-pill-slate'}`}>{item.status==='overdue'?t('سررسید گذشته','Overdue'):t('در انتظار پرداخت','Pending')}</span>
+            {data.payment_enabled&&<button type="button" className="cp-btn-success" style={{width:'auto',padding:'0 12px',minHeight:'34px',fontSize:'12px'}} disabled={busy} onClick={()=>void payInstallmentOnline(p.id,item.id)}>{t('پرداخت آنلاین (زرین‌پال)','Pay online')}</button>}
+           </div>}
+          </div>)}
+         </div>
+        </article>)}
        </div>
       </section>}
 

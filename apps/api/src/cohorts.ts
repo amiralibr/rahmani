@@ -48,7 +48,7 @@ async function validCourseSlug(db:DataSource,slug:string):Promise<boolean>{
  }
  @Get(':course/cohorts') @Header('Cache-Control','no-store') async list(@Param('course') course:string){
   if(!(await validCourseSlug(this.db,course)))throw new BadRequestException();
-  return this.db.query(`SELECT c.id,c.instructor,c.starts_at,c.fee_irr,c.schedule_fa,c.schedule_en,$2::boolean AS payable,c.capacity-count(e.client_id)::int-${reserved} AS remaining FROM academy_cohorts c LEFT JOIN academy_enrolments e ON e.cohort=c.id WHERE c.course=$1 AND c.starts_at>now() GROUP BY c.id ORDER BY c.starts_at`,[course,tuitionEnabled()]);
+  return this.db.query(`SELECT c.id,c.instructor,c.starts_at,c.fee_irr,c.schedule_fa,c.schedule_en,$2::boolean AS payable,(c.fee_irr>=100000000) AS installment_eligible,c.capacity-count(e.client_id)::int-${reserved} AS remaining FROM academy_cohorts c LEFT JOIN academy_enrolments e ON e.cohort=c.id WHERE c.course=$1 AND c.starts_at>now() GROUP BY c.id ORDER BY c.starts_at`,[course,tuitionEnabled()]);
  }
  @Post('cohorts') @UseGuards(ReceptionGuard) async publish(@Body() b:Publish,@Req() req:{staff:{id:string}}){
   return this.createCohort(b,req.staff.id);

@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 import {fireEmail,ADMIN_EMAIL,PUB_ORIGIN} from './notifications';
 import {BadGatewayException,BadRequestException,Body,ConflictException,Controller,Get,Header,Inject,NotFoundException,Param,Patch,Query,Redirect,Req,ServiceUnavailableException,UseGuards} from '@nestjs/common';
 import {IsIn} from 'class-validator';
@@ -77,4 +78,176 @@ class tuitionOutcome{@IsIn(['admitted','rejected']) outcome!:'admitted'|'rejecte
  @Patch(':authority/claim') async claim(@Param('authority') a:string,@Req() req:{staff:{id:string}}){await assertAuditable(this.db,'tuition.payment.claim');return claimReview(this.db,a,req.staff.id)}
  @Patch(':authority/outcome') async resolve(@Param('authority') a:string,@Body() b:tuitionOutcome,@Req() req:{staff:{id:string}}){await assertAuditable(this.db,'tuition.payment.outcome');return resolveReview(this.db,a,req.staff.id,b.outcome)}
 }
-@Controller('api/v1/academy-payments') export class TuitionController{constructor(@Inject(DataSource) private db:DataSource){} @Get('return') @Header('Cache-Control','no-store') @Redirect('/account/',303) async callback(@Query('Authority') a:string,@Query('Status') s:string){if(s==='OK')await verifyTuition(this.db,a);return {url:'/account/'}}}
+
+export const INSTALLMENT_MIN_IRR = 100_000_000; // 10,000,000 Toman
+
+async function ensureInstallmentAuthorityCol(db: DataSource) {
+  await db.query('ALTER TABLE installment_items ADD COLUMN IF NOT EXISTS payment_authority text').catch(() => {});
+  await db.query('CREATE UNIQUE INDEX IF NOT EXISTS idx_installment_items_authority ON installment_items(payment_authority) WHERE payment_authority IS NOT NULL').catch(() => {});
+}
+
+export async function academyInstallmentCheckout(db: DataSource, cohortId: string, clientId: string, countRaw?: unknown) {
+  if (!tuitionEnabled()) throw new ServiceUnavailableException('درگاه پرداخت شهریه در حال حاضر فعال نیست');
+  await ensureInstallmentAuthorityCol(db);
+  const count = [2, 3, 4].includes(Number(countRaw)) ? Number(countRaw) : 3;
+
+  const prep = await db.transaction(async (m) => {
+    const [c] = await m.query(
+      'SELECT id, course, fee_irr, starts_at, capacity, publisher FROM academy_cohorts WHERE id=$1 AND starts_at>clock_timestamp() FOR UPDATE',
+      [cohortId],
+    );
+    if (!c) throw new ConflictException('این نوبت دوره در دسترس نیست یا زمان ثبت‌نام آن گذشته است');
+    const fee = Number(c.fee_irr || 0);
+    if (fee < INSTALLMENT_MIN_IRR) {
+      throw new BadRequestException('پرداخت قسطی آنلاین فقط برای دوره‌های ۱۰ میلیون تومان به بالا فعال است');
+    }
+    const [alreadyEnrolled] = await m.query('SELECT 1 FROM academy_enrolments WHERE cohort=$1 AND client_id=$2', [cohortId, clientId]);
+    let [plan] = await m.query(
+      "SELECT * FROM installment_plans WHERE client_id=$1 AND reference_type='course' AND reference_id=$2 AND status='active' ORDER BY created_at DESC LIMIT 1",
+      [clientId, cohortId],
+    );
+    if (!plan) {
+      if (alreadyEnrolled) throw new ConflictException('شما قبلاً در این دوره ثبت‌نام کرده‌اید');
+      const [space] = await m.query(
+        `SELECT 1 FROM academy_cohorts c WHERE id=$1 AND capacity>${reserved}+(SELECT count(*) FROM academy_enrolments WHERE cohort=$1)`,
+        [cohortId],
+      );
+      if (!space) throw new ConflictException('ظرفیت این نوبت تکمیل شده است');
+      const planId = randomUUID();
+      const [created] = await m.query(
+        `INSERT INTO installment_plans(id,client_id,reference_type,reference_id,total_amount_irr,installments_count,created_by)
+         VALUES($1,$2,'course',$3,$4,$5,$6) RETURNING *`,
+        [planId, clientId, cohortId, fee, count, c.publisher],
+      );
+      plan = created;
+      const baseAmt = Math.floor(fee / count);
+      const firstAmt = fee - baseAmt * (count - 1);
+      for (let i = 0; i < count; i++) {
+        const amt = i === 0 ? firstAmt : baseAmt;
+        const due = new Date(Date.now() + i * 30 * 86400_000).toISOString().slice(0, 10);
+        await m.query(
+          'INSERT INTO installment_items(id,plan_id,seq_no,amount_irr,due_date) VALUES($1,$2,$3,$4,$5)',
+          [randomUUID(), plan.id, i + 1, amt, due],
+        );
+      }
+    }
+    const [nextItem] = await m.query(
+      "SELECT * FROM installment_items WHERE plan_id=$1 AND status IN ('pending','overdue') ORDER BY seq_no ASC LIMIT 1",
+      [plan.id],
+    );
+    if (!nextItem) throw new ConflictException('تمامی اقساط این دوره پرداخت شده است');
+    return { plan, item: nextItem, course: c.course };
+  });
+
+  const origin = (process.env.PUBLIC_ORIGIN || 'https://saba-aramesh.ir').replace(/\/+$/, '');
+  const result = await gateway('request', {
+    amount: Number(prep.item.amount_irr),
+    currency: 'IRR',
+    description: `قسط ${prep.item.seq_no} از ${prep.plan.installments_count} شهریه دوره (${prep.course})`.slice(0, 200),
+    callback_url: `${origin}/api/v1/academy-payments/installment-return`,
+  });
+  if (result.code !== 100 || !/^A[a-zA-Z0-9]{35}$/.test(result.authority)) {
+    throw new BadGatewayException('درگاه زرین‌پال درخواست پرداخت قسط را تأیید نکرد');
+  }
+  await db.query('UPDATE installment_items SET payment_authority=$2 WHERE id=$1', [prep.item.id, result.authority]);
+  return {
+    url: startPay + result.authority,
+    plan_id: prep.plan.id,
+    item_id: prep.item.id,
+    seq_no: prep.item.seq_no,
+    amount_irr: Number(prep.item.amount_irr),
+  };
+}
+
+export async function payInstallmentItemOnline(db: DataSource, clientId: string, planId: string, itemId: string) {
+  if (!paymentEnabled()) throw new ServiceUnavailableException('درگاه پرداخت آنلاین فعال نیست');
+  await ensureInstallmentAuthorityCol(db);
+  const [row] = await db.query(
+    `SELECT i.*, p.client_id, p.reference_type, p.reference_id, p.installments_count
+     FROM installment_items i
+     JOIN installment_plans p ON p.id = i.plan_id
+     WHERE i.id = $1 AND i.plan_id = $2 AND p.client_id = $3`,
+    [itemId, planId, clientId],
+  );
+  if (!row) throw new NotFoundException('قسط مورد نظر یافت نشد');
+  if (row.status === 'paid') throw new ConflictException('این قسط قبلاً پرداخت شده است');
+
+  const origin = (process.env.PUBLIC_ORIGIN || 'https://saba-aramesh.ir').replace(/\/+$/, '');
+  const result = await gateway('request', {
+    amount: Number(row.amount_irr),
+    currency: 'IRR',
+    description: `پرداخت قسط ${row.seq_no} از ${row.installments_count} — مؤسسه آرامش بادصبا`.slice(0, 200),
+    callback_url: `${origin}/api/v1/academy-payments/installment-return`,
+  });
+  if (result.code !== 100 || !/^A[a-zA-Z0-9]{35}$/.test(result.authority)) {
+    throw new BadGatewayException('درگاه زرین‌پال درخواست را تأیید نکرد');
+  }
+  await db.query('UPDATE installment_items SET payment_authority=$2 WHERE id=$1', [row.id, result.authority]);
+  return { url: startPay + result.authority, amount_irr: Number(row.amount_irr), seq_no: row.seq_no };
+}
+
+export async function verifyInstallmentPayment(db: DataSource, authority: string) {
+  await ensureInstallmentAuthorityCol(db);
+  if (typeof authority !== 'string' || !/^A[a-zA-Z0-9]{35}$/.test(authority)) {
+    return { ok: false, refId: '' };
+  }
+  const [row] = await db.query(
+    `SELECT i.*, p.client_id, p.reference_type, p.reference_id, p.installments_count
+     FROM installment_items i
+     JOIN installment_plans p ON p.id = i.plan_id
+     WHERE i.payment_authority = $1`,
+    [authority],
+  );
+  if (!row) return { ok: false, refId: '' };
+  if (row.status === 'paid') return { ok: true, refId: String(row.payment_ref || '') };
+
+  const v = await gateway('verify', { authority, amount: Number(row.amount_irr) });
+  if (![100, 101].includes(v.code) || !/^\d{1,24}$/.test(String(v.ref_id)) || String(v.ref_id) === '0') {
+    return { ok: false, refId: '' };
+  }
+  const refId = String(v.ref_id);
+  await db.transaction(async (m) => {
+    await m.query(
+      "UPDATE installment_items SET status='paid', paid_at=now(), payment_ref=$2 WHERE id=$1 AND status IN ('pending','overdue')",
+      [row.id, refId],
+    );
+    await m.query(
+      "UPDATE installment_plans SET status='completed' WHERE id=$1 AND NOT EXISTS(SELECT 1 FROM installment_items WHERE plan_id=$1 AND status<>'paid')",
+      [row.plan_id],
+    );
+    if (row.reference_type === 'course') {
+      await m.query(
+        'INSERT INTO academy_enrolments(cohort,client_id) VALUES($1,$2) ON CONFLICT DO NOTHING',
+        [row.reference_id, row.client_id],
+      );
+    }
+  });
+
+  void (async () => {
+    try {
+      const [cl] = await db.query('SELECT full_name,username,email FROM client_accounts WHERE id=$1', [row.client_id]);
+      const name = cl?.full_name || cl?.username || 'دانشجو';
+      const toman = Math.round(Number(row.amount_irr) / 10).toLocaleString('fa-IR') + ' تومان';
+      fireEmail(cl?.email, 'installment_paid', {
+        subject: `رسید پرداخت قسط ${row.seq_no} از ${row.installments_count} — آرامش بادصبا`,
+        title: `پرداخت قسط ${row.seq_no} با موفقیت تأیید شد`,
+        intro: `${name} عزیز، پرداخت قسط شماره ${row.seq_no} از ${row.installments_count} شما با موفقیت ثبت شد.`,
+        rows: [
+          ['مبلغ قسط', toman],
+          ['کد رهگیری زرین‌پال', refId],
+        ],
+        ctaUrl: PUB_ORIGIN() + '/account/?tab=finance',
+        ctaLabel: 'مشاهده طرح اقساط در پنل کاربری',
+      });
+      fireEmail(ADMIN_EMAIL(), 'installment_paid_admin', {
+        subject: `پرداخت قسط آنلاین (${name})`,
+        title: `پرداخت قسط ${row.seq_no} از ${row.installments_count}`,
+        intro: `مبلغ: ${toman} | کد پیگیری: ${refId}`,
+      });
+    } catch {}
+  })();
+
+  return { ok: true, refId };
+}
+
+@Controller('api/v1/academy-payments') export class TuitionController{constructor(@Inject(DataSource) private db:DataSource){} @Get('return') @Header('Cache-Control','no-store') @Redirect('/account/',303) async callback(@Query('Authority') a:string,@Query('Status') s:string){if(s==='OK')await verifyTuition(this.db,a);return {url:'/account/'}} @Get('installment-return') @Header('Cache-Control','no-store') @Redirect('/account/?tab=finance',303) async installmentCallback(@Query('Authority') a:string,@Query('Status') s:string){if(s==='OK'){try{const r=await verifyInstallmentPayment(this.db,a);if(r.ok)return {url:'/account/?tab=finance&installment_paid=1&ref='+encodeURIComponent(r.refId)};}catch{}}return {url:'/account/?tab=finance&installment_paid=0'};}}
