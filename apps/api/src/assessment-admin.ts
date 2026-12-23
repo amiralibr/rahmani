@@ -1,3 +1,5 @@
+import { chromium as playwright } from 'playwright-core';
+import { chromiumRuntime } from './chromium-loader';
 import {autoFillObjectPairs,autoTranslateSchemaBilingual,slugifyFromText} from './auto-translate';
 import {BadRequestException,ConflictException,Body,Controller,Get,Inject,NotFoundException,Param,ParseUUIDPipe,Patch,Post,Query,Req,UseGuards} from '@nestjs/common';
 import {DataSource,MigrationInterface,QueryRunner} from 'typeorm';
@@ -281,9 +283,166 @@ Sample questions: ${JSON.stringify(sampleQs)}`;
   return merged;
 }
 
+
+async function callGeminiProxyJson(systemPrompt: string, userPrompt: string, timeoutMs = 60000): Promise<any | null> {
+  const proxyUrl = (process.env.AI_PROXY_URL || '').trim();
+  const secret = (process.env.SOCIAL_SYNC_SECRET || '').trim();
+  if (!proxyUrl || !secret) return null;
+  try {
+    const r = await fetch(proxyUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-social-sync-secret': secret,
+      },
+      body: JSON.stringify({
+        system: systemPrompt,
+        prompt: userPrompt,
+        expect_json: true,
+      }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!r.ok) return null;
+    const d: any = await r.json().catch(() => null);
+    const txt = typeof d?.text === 'string' ? d.text.trim() : '';
+    return txt ? extractJsonObject(txt) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function extractAssessmentViaOfflineChromium(rawHtml: string, filename: string): Promise<any | null> {
+  let browser: any = null;
+  try {
+    const rt = await chromiumRuntime();
+    const execPath = await rt.executablePath();
+    if (!execPath) return null;
+    browser = await playwright.launch({
+      executablePath: execPath,
+      args: [...rt.args, '--disable-gpu', '--no-sandbox'],
+      headless: true,
+    });
+    const ctx = await browser.newContext({ javaScriptEnabled: true, offline: true });
+    const page = await ctx.newPage();
+    await page.route('**/*', (route: any) => route.abort());
+    await page.setContent(rawHtml, { waitUntil: 'domcontentloaded', timeout: 8000 }).catch(() => {});
+    await page.waitForTimeout(450);
+
+    const snapshot: any = await page.evaluate(() => {
+      const safeClone = (val: any, depth = 0): any => {
+        if (depth > 4 || val === null || val === undefined) return undefined;
+        if (typeof val === 'string') return val.slice(0, 600);
+        if (typeof val === 'number' || typeof val === 'boolean') return val;
+        if (Array.isArray(val)) return val.slice(0, 260).map((x) => safeClone(x, depth + 1)).filter((x) => x !== undefined);
+        if (typeof val === 'object') {
+          const out: Record<string, any> = {};
+          let count = 0;
+          for (const k of Object.keys(val)) {
+            if (count++ > 40) break;
+            if (/^(__|on|style|parent|owner|child|window|document)/i.test(k)) continue;
+            const v = safeClone(val[k], depth + 1);
+            if (v !== undefined) out[k] = v;
+          }
+          return out;
+        }
+        return undefined;
+      };
+
+      const title = (document.querySelector('h1')?.textContent || document.title || '').trim();
+      const desc = (document.querySelector('header p, .subtitle, .desc, meta[name="description"]')?.textContent || '').trim();
+
+      // 1. Inspect global JS variables added by inline scripts
+      const winData: Record<string, any> = {};
+      const defaultKeys = new Set(Object.getOwnPropertyNames(Object.getPrototypeOf(window)));
+      for (const k of Object.keys(window)) {
+        if (defaultKeys.has(k)) continue;
+        if (/^(webkit|chrome|caches|cookieStore|speechSynthesis|localStorage|sessionStorage|performance|navigation|navigator|location|history|screen|document|window|self|frames|top|parent|opener|crypto|indexedDB|visualViewport|clientInformation|customElements|styleMedia|trustedTypes)$/i.test(k)) continue;
+        try {
+          const v = (window as any)[k];
+          if (Array.isArray(v) && v.length >= 2) {
+            winData[k] = safeClone(v);
+          } else if (v && typeof v === 'object' && !v.nodeType && !(v instanceof Window)) {
+            const keys = Object.keys(v);
+            if (keys.length >= 2 && keys.length <= 40) winData[k] = safeClone(v);
+          }
+        } catch {}
+      }
+
+      // 2. Inspect rendered DOM radio groups & question cards
+      const domQuestions: Array<{ t: string; o?: Array<{ v: number; l: string }> }> = [];
+      const seen = new Set<string>();
+      const radioMap = new Map<string, HTMLInputElement[]>();
+      document.querySelectorAll('input[type="radio"]').forEach((el) => {
+        const inp = el as HTMLInputElement;
+        if (!inp.name) return;
+        const arr = radioMap.get(inp.name) || [];
+        arr.push(inp);
+        radioMap.set(inp.name, arr);
+      });
+      radioMap.forEach((inputs) => {
+        if (inputs.length < 2) return;
+        const container = inputs[0].closest('fieldset, .question, .q-item, .q-card, .item, tr, li, div');
+        if (!container) return;
+        const clone = container.cloneNode(true) as HTMLElement;
+        clone.querySelectorAll('input, label, button, select').forEach((n) => n.remove());
+        const t = (clone.textContent || '').replace(/\s+/g, ' ').trim();
+        if (t.length < 8 || seen.has(t)) return;
+        seen.add(t);
+        const o = inputs.map((inp, idx) => {
+          const lbl = inp.closest('label')?.textContent || document.querySelector(`label[for="${inp.id}"]`)?.textContent || inp.value || String(idx);
+          const numV = Number(inp.value);
+          return { v: Number.isFinite(numV) ? numV : idx, l: lbl.replace(/\s+/g, ' ').trim().slice(0, 80) };
+        });
+        domQuestions.push({ t: t.slice(0, 500), o });
+      });
+
+      return { title, desc, winData, domQuestions };
+    });
+
+    // If window variables contain rich JS data, feed them directly into our existing local analyzer via synthetic JSON script!
+    const winJson = JSON.stringify(snapshot?.winData || {});
+    if (winJson.length > 80) {
+      const syntheticHtml = `<html><head><title>${cleanSafeText(snapshot.title || filename, 180)}</title></head><body><h1>${cleanSafeText(snapshot.title || '', 180)}</h1><script>var __RUNTIME_DATA__ = ${winJson};</script></body></html>`;
+      const fromWin = extractAssessmentLocallyFromHtml(syntheticHtml, filename);
+      if (fromWin && Array.isArray(fromWin.questions) && fromWin.questions.length >= 3) {
+        return fromWin;
+      }
+    }
+
+    if (Array.isArray(snapshot?.domQuestions) && snapshot.domQuestions.length >= 3) {
+      const qs = snapshot.domQuestions.map((q: any, idx: number) => ({
+        id: `q_${idx + 1}`,
+        s: 'general',
+        t: cleanSafeText(q.t, 500),
+        r: false,
+        ...(Array.isArray(q.o) && q.o.length >= 2 ? { o: q.o } : {}),
+      }));
+      return {
+        title_fa: cleanSafeText(snapshot.title || filename.replace(/\.html?$/i, ''), 180),
+        title_en: makeEnglishFallbackTitle(filename, snapshot.title || ''),
+        description_fa: cleanSafeText(snapshot.desc || '', 1200),
+        instructions_fa: 'لطفاً به تمامی گویه‌ها با دقت پاسخ دهید.',
+        category: guessCategoryFromText(snapshot.title || filename),
+        ageLabel_fa: 'عمومی',
+        durationMin: Math.max(5, Math.ceil(qs.length * 0.35)),
+        forms: ['self'],
+        ageGroups: ['all'],
+        subscales: [{ key: 'general', name: 'شاخص کل', dir: 'direct' }],
+        questions: qs,
+      };
+    }
+    return null;
+  } catch (err: any) {
+    console.warn('[parse-html] offline chromium inspection skipped:', err?.message || err);
+    return null;
+  } finally {
+    if (browser) await browser.close().catch(() => {});
+  }
+}
+
 async function callAiHtmlExtractor(rawHtml: string, filename: string): Promise<any> {
   const prepared = prepareHtmlForChunkedAi(rawHtml);
-  const chunks = splitTextIntoChunks(prepared, 3400, 16);
+  const chunks = splitTextIntoChunks(prepared, 7000, 24);
   if (!chunks.length) {
     throw new BadRequestException('محتوای قابل استخراج در فایل HTML یافت نشد.');
   }
@@ -318,7 +477,7 @@ Chunk ${i + 1} of ${chunks.length}
 Known subscales so far: ${knownSubs || 'none'}
 SOURCE CHUNK:
 ${chunks[i]}`;
-    const res = await callOllamaJson(chunkSystemPrompt, userPrompt, 1200, 75000);
+    const res = (await callGeminiProxyJson(chunkSystemPrompt, userPrompt, 60000)) || (await callOllamaJson(chunkSystemPrompt, userPrompt, 1600, 75000));
     if (!res || typeof res !== 'object') continue;
 
     if (!titleFa && typeof res.title_fa === 'string' && res.title_fa.trim()) titleFa = cleanSafeText(res.title_fa, 180);
@@ -1587,7 +1746,7 @@ function buildValidatedBilingualPayload(extracted: any, filename: string) {
   const html=typeof body?.html==='string'?body.html:'';
   const filename=typeof body?.filename==='string'?body.filename:'assessment.html';
   if(!html.trim()||html.length<80)throw new BadRequestException('فایل HTML معتبر نیست یا خالی است.');
-  if(html.length>3_800_000)throw new BadRequestException('حداکثر حجم مجاز فایل HTML برابر ۳.۸ مگابایت است.');
+  if(html.length>6_000_000)throw new BadRequestException('حداکثر حجم مجاز فایل HTML برابر ۶ مگابایت است.');
 
   let extracted:any=null;
   let extractor:'local'|'ai'='local';
@@ -1596,6 +1755,16 @@ function buildValidatedBilingualPayload(extracted: any, filename: string) {
   }catch(err:any){
    console.warn('[parse-html] local extractor error:', err?.message||err);
    extracted=null;
+  }
+
+  // If static parser missed questions or returned null on a JS-heavy HTML file, run isolated offline Chromium inspection and pick the more complete result
+  const staticCount = Array.isArray(extracted?.questions) ? extracted.questions.length : 0;
+  if (!extracted || (staticCount < 12 && html.length > 6000)) {
+   const runtimeExtracted = await extractAssessmentViaOfflineChromium(html, filename);
+   const runtimeCount = Array.isArray(runtimeExtracted?.questions) ? runtimeExtracted.questions.length : 0;
+   if (runtimeCount > staticCount) {
+    extracted = runtimeExtracted;
+   }
   }
 
   if(extracted){

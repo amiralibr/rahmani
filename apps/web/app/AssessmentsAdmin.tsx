@@ -247,8 +247,8 @@ export default function AssessmentsAdmin({
     setHtmlInfo('');
     setHtmlErr('');
     setHtmlFileName(file.name);
-    if (file.size > 3_600_000) {
-      const msg = t('حداکثر حجم فایل HTML برای استخراج هوشمند ۳.۶ مگابایت است.', 'HTML file limit is 3.6 MB.');
+    if (file.size > 5_800_000) {
+      const msg = t('حداکثر حجم فایل HTML برای استخراج هوشمند ۵.۸ مگابایت است.', 'HTML file limit is 3.6 MB.');
       setHtmlErr(msg);
       setErr(msg);
       return;

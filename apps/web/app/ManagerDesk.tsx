@@ -2,6 +2,7 @@
 import WebinarsAdmin from './WebinarsAdmin';
 import AdminGuideDesk from './AdminGuideDesk';
 import SocialSyncAdmin from './SocialSyncAdmin';
+import FeaturedArticleTranslator from './FeaturedArticleTranslator';
 import {useState, useEffect, type ReactNode} from 'react';
 import AssessmentsAdmin from './AssessmentsAdmin';import {SupportQueue,AcademyManager} from './SupportAcademyDesk';
 import FinanceAdvancedDesk from './FinanceAdvancedDesk';
@@ -441,6 +442,7 @@ export default function ManagerDesk({en,role,refundApprover,busy,run,request,ope
   </div>
 
   <div className="sp-section-stack" hidden={!show('cms')} style={show('cms')?undefined:{display:"none"}}>
+   <FeaturedArticleTranslator en={en} request={request} run={run} busy={busy}/>
    <SocialSyncAdmin en={en} request={request} run={run} busy={busy}/>
    <CmsManager en={en} request={request} run={run} busy={busy}/>
    <JournalManager en={en} busy={busy} run={run} request={request}/>
