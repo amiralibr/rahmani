@@ -35,6 +35,62 @@ export default function Specialists({ en }: { en: boolean }) {
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
   const [fileNames, setFileNames] = useState<Record<string, string>>({});
+  const [agreement, setAgreement] = useState<{ version: string; sha256: string; title: string; intro: string; articles: Array<{ title: string; body: string }>; final_declaration: string } | null>(null);
+  const [agreementAccepted, setAgreementAccepted] = useState(false);
+  const [phoneInput, setPhoneInput] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [otpBusy, setOtpBusy] = useState(false);
+  const [otpResend, setOtpResend] = useState(0);
+  const [otpMsg, setOtpMsg] = useState('');
+
+  useEffect(() => {
+    fetch('/api/v1/specialists/agreement', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d?.version) setAgreement(d); })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (otpResend <= 0) return;
+    const id = setTimeout(() => setOtpResend((s) => Math.max(0, s - 1)), 1000);
+    return () => clearTimeout(id);
+  }, [otpResend]);
+
+  async function requestSpecialistOtp() {
+    setError('');
+    setOtpMsg('');
+    if (!agreementAccepted) {
+      setError(t('ابتدا متن توافق‌نامه همکاری مستقل را مطالعه کرده و تیک پذیرش آن را فعال کنید.', 'Please read and accept the collaboration agreement first.'));
+      return;
+    }
+    const cleanPhone = phoneInput.trim();
+    if (!cleanPhone) {
+      setError(t('لطفاً شماره موبایل خود را وارد کنید.', 'Please enter your mobile number.'));
+      return;
+    }
+    setOtpBusy(true);
+    try {
+      const r = await fetch('/api/v1/specialists/applications/otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: cleanPhone }),
+        cache: 'no-store',
+      });
+      const d = await r.json().catch(() => null);
+      if (!r.ok) {
+        const msg = Array.isArray(d?.message) ? d.message.join(' · ') : String(d?.message || '');
+        throw new Error(msg || t('ارسال کد پیامکی انجام نشد.', 'Could not send SMS verification code.'));
+      }
+      setOtpSent(true);
+      setOtpResend(60);
+      setOtpMsg(t('کد تأیید ۶ رقمی به شماره موبایل شما پیامک شد. برای نهایی کردن پذیرش توافق‌نامه و ثبت درخواست، کد را وارد کنید.', 'A 6-digit verification code was sent to your mobile number. Enter it below to complete your application.'));
+    } catch (err: any) {
+      setError(err instanceof Error ? err.message : t('خطا در ارسال کد تأیید پیامکی.', 'SMS error.'));
+    } finally {
+      setOtpBusy(false);
+    }
+  }
 
   async function load() {
     setLoading(true);
@@ -81,6 +137,15 @@ export default function Specialists({ en }: { en: boolean }) {
     e.preventDefault();
     setError('');
     setNotice('');
+    if (!agreementAccepted || !agreement?.version) {
+      setError(t('بدون مطالعه و پذیرش «توافق‌نامه همکاری مستقل»، امکان ادامه و ثبت درخواست وجود ندارد.', 'You must accept the Independent Collaboration Agreement to proceed.'));
+      return;
+    }
+    const cleanOtp = otpCode.replace(/[۰-۹]/g, (c) => String(c.charCodeAt(0) - 0x06f0)).replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x0660)).replace(/\D/g, '').trim();
+    if (!/^[0-9]{6}$/.test(cleanOtp)) {
+      setError(t('برای ثبت قانونی پذیرش توافق‌نامه، ابتدا کد تأیید پیامکی ۶ رقمی را دریافت و وارد کنید.', 'Please request and enter the 6-digit SMS verification code before submitting.'));
+      return;
+    }
     setSending(true);
     const form = e.currentTarget;
     const values = new FormData(form);
@@ -110,6 +175,9 @@ export default function Specialists({ en }: { en: boolean }) {
     for (const [, file] of selected) {
       upload.append('files', file, file.name);
     }
+    upload.append('agreement_accepted', 'true');
+    upload.append('agreement_version', agreement.version);
+    upload.append('otp_code', cleanOtp);
     try {
       const r = await fetch('/api/v1/specialists/applications', {
         method: 'POST',
@@ -133,6 +201,11 @@ export default function Specialists({ en }: { en: boolean }) {
       }
       form.reset();
       setFileNames({});
+      setAgreementAccepted(false);
+      setPhoneInput('');
+      setOtpSent(false);
+      setOtpCode('');
+      setOtpMsg('');
       setNotice(
         t(
           'درخواست همکاری شما با موفقیت ثبت شد. مدارک به‌صورت محرمانه توسط مدیر علمی بررسی و نتیجه به شما اطلاع داده می‌شود.',
@@ -376,7 +449,7 @@ export default function Specialists({ en }: { en: boolean }) {
                 </label>
                 <label>
                   {t('شماره تماس', 'Phone')}
-                  <input name="phone" required maxLength={32} dir="ltr" placeholder="09..." />
+                  <input name="phone" required maxLength={32} dir="ltr" placeholder="09123456789" value={phoneInput} onChange={(e) => { setPhoneInput(e.target.value); setOtpSent(false); setOtpCode(''); setOtpMsg(''); }} />
                 </label>
                 <label>
                   {t('ایمیل', 'Email')}
@@ -455,9 +528,152 @@ export default function Specialists({ en }: { en: boolean }) {
                 </p>
               )}
 
+
+              <div
+                style={{
+                  marginTop: 18,
+                  padding: '16px 18px',
+                  borderRadius: 14,
+                  border: '2px solid #1b5e8a',
+                  background: '#f7fbfe',
+                  display: 'grid',
+                  gap: 12,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <h3 style={{ margin: 0, color: '#0d3a5c', fontSize: 16 }}>
+                    {agreement?.title || t('توافق‌نامه همکاری مستقل و پذیرش شرایط استفاده از سامانه تخصصی آرامش باد صبا', 'Independent Collaboration Agreement — Aramesh Badsaba')}
+                  </h3>
+                  {agreement?.version && (
+                    <span style={{ fontSize: 12, padding: '3px 10px', borderRadius: 99, background: '#e3f0fa', color: '#0d3a5c', fontWeight: 700 }} dir="ltr">
+                      {t('نسخه', 'Version')}: {agreement.version}
+                    </span>
+                  )}
+                </div>
+                <p style={{ margin: 0, fontSize: 13.5, color: '#334e63', lineHeight: 1.8 }}>
+                  {agreement?.intro || t('مطالعه و پذیرش این توافق‌نامه و تأیید آن با کد پیامکی، پیش‌شرط الزامی ثبت درخواست همکاری متخصصان است.', 'Reading and accepting this agreement with SMS verification is mandatory before submitting your application.')}
+                </p>
+                <div
+                  style={{
+                    maxHeight: 290,
+                    overflowY: 'auto',
+                    padding: '14px 16px',
+                    borderRadius: 10,
+                    background: '#ffffff',
+                    border: '1px solid #cddfeb',
+                    fontSize: 13.5,
+                    lineHeight: 1.9,
+                    color: '#1e3344',
+                  }}
+                >
+                  {(agreement?.articles || []).map((art, idx) => (
+                    <div key={idx} style={{ marginBottom: 14 }}>
+                      <strong style={{ display: 'block', color: '#0d3a5c', marginBottom: 4 }}>{art.title}</strong>
+                      {art.body.split('\n').map((line, li) => (
+                        <p key={li} style={{ margin: '0 0 4px' }}>{line}</p>
+                      ))}
+                    </div>
+                  ))}
+                  <p style={{ margin: '10px 0 0', fontWeight: 700, color: '#0d3a5c' }}>
+                    {t('نام سامانه: آرامش باد صبا', 'Platform: Aramesh Badsaba')}
+                  </p>
+                </div>
+
+                <label
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'row',
+                    alignItems: 'flex-start',
+                    gap: 10,
+                    padding: '10px 12px',
+                    borderRadius: 10,
+                    background: agreementAccepted ? '#eaf7f0' : '#fff8ec',
+                    border: agreementAccepted ? '1px solid #27a96c' : '1px solid #e6c27a',
+                    cursor: 'pointer',
+                    fontSize: 13.5,
+                    fontWeight: 600,
+                    color: '#102a43',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={agreementAccepted}
+                    onChange={(e) => setAgreementAccepted(e.target.checked)}
+                    style={{ width: 18, height: 18, marginTop: 3, flexShrink: 0 }}
+                  />
+                  <span>
+                    {agreement?.final_declaration ||
+                      'اینجانب با اطلاع از ماهیت همکاری مستقل، شرایط مالی، حدود مسئولیت‌ها و تعهدات حرفه‌ای، کلیه مفاد این توافق‌نامه را پذیرفته و صحت اطلاعات و مدارک بارگذاری‌شده را تأیید می‌کنم.'}
+                  </span>
+                </label>
+
+                <div
+                  style={{
+                    padding: '12px 14px',
+                    borderRadius: 10,
+                    background: '#ffffff',
+                    border: '1px solid #d5e4ee',
+                    display: 'grid',
+                    gap: 10,
+                    opacity: agreementAccepted ? 1 : 0.65,
+                  }}
+                >
+                  <strong style={{ fontSize: 14, color: '#0d3a5c' }}>
+                    {t('تأیید هویت پیامکی برای امضای الکترونیکی توافق‌نامه (الزامی)', 'SMS Identity Verification for Agreement Acceptance (Required)')}
+                  </strong>
+                  <p style={{ margin: 0, fontSize: 12.5, color: '#4c6579' }}>
+                    {t(
+                      'مطابق قانون تجارت الکترونیکی، نسخه دقیق توافق‌نامه، تاریخ و ساعت پذیرش و شماره موبایل تأییدشده با پیامک به‌عنوان مستند قانونی ثبت می‌شود.',
+                      'Agreement version, timestamp, and SMS-verified mobile number are recorded as electronic acceptance evidence.',
+                    )}
+                  </p>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      className="outline"
+                      disabled={!agreementAccepted || otpBusy || otpResend > 0 || !phoneInput.trim()}
+                      onClick={() => void requestSpecialistOtp()}
+                    >
+                      {otpBusy
+                        ? t('در حال ارسال پیامک…', 'Sending SMS…')
+                        : otpResend > 0
+                          ? t(`ارسال مجدد پس از ${otpResend} ثانیه`, `Resend in ${otpResend}s`)
+                          : otpSent
+                            ? t('ارسال مجدد کد تأیید پیامکی', 'Resend SMS code')
+                            : t('دریافت کد تأیید پیامکی', 'Send SMS verification code')}
+                    </button>
+                    {otpSent && (
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        dir="ltr"
+                        maxLength={6}
+                        value={otpCode}
+                        onChange={(e) => setOtpCode(e.target.value.replace(/[^0-9۰-۹٠-٩]/g, '').slice(0, 6))}
+                        placeholder={t('کد ۶ رقمی پیامک', '6-digit SMS code')}
+                        style={{ maxWidth: 190, textAlign: 'center', letterSpacing: 4, fontWeight: 700 }}
+                        required
+                      />
+                    )}
+                  </div>
+                  {otpMsg && <small style={{ color: '#0f7a49', fontWeight: 600 }}>{otpMsg}</small>}
+                </div>
+              </div>
+
               <div className="sp-submit-row">
-                <button type="submit" className="solid" disabled={sending}>
-                  {sending ? t('در حال ارسال…', 'Submitting…') : t('ثبت درخواست همکاری', 'Submit application')}
+                <button
+                  type="submit"
+                  className="solid"
+                  disabled={sending || !agreementAccepted || !otpSent || otpCode.trim().length < 6}
+                  title={
+                    !agreementAccepted
+                      ? t('ابتدا توافق‌نامه همکاری را مطالعه و تیک پذیرش را بزنید', 'Accept the collaboration agreement first')
+                      : !otpSent || otpCode.trim().length < 6
+                        ? t('کد تأیید پیامکی ۶ رقمی را دریافت و وارد کنید', 'Verify your mobile number via SMS code')
+                        : ''
+                  }
+                >
+                  {sending ? t('در حال ارسال و ثبت قانونی…', 'Submitting…') : t('تأیید توافق‌نامه و ثبت نهایی درخواست همکاری', 'Accept Agreement & Submit Application')}
                 </button>
               </div>
             </form>

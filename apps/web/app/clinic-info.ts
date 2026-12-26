@@ -4,13 +4,13 @@ export const CLINIC = {
   mobile: '09022770662',
   mobileTel: '09022770662',
   email: 'info@saba-aramesh.ir',
-  postalFa: '۱۴۷۳۱۷۷۹۳۵',
-  postalEn: '1473177935',
-  addressFa: 'تهران، محله باغ فیض، خیابان مالک اشتر، کوچه امام حسین، پلاک ۱۵، طبقه ۴، واحد ۱۶',
-  addressEn: 'Unit 16, 4th Floor, No. 15, Imam Hossein Alley, Malek Ashtar St., Bagh-e Feyz, Tehran, Iran',
-  neshanUrl: 'https://nshn.ir/_bvo1T5xME2q',
-  lat: 35.7456599,
-  lng: 51.329951,
+  postalFa: '۱۴۶۱۶۴۶۶۳۹',
+  postalEn: '1461646639',
+  addressFa: 'تهران، صادقیه، ابتدای جلال آل احمد، طبقه ششم',
+  addressEn: '6th Floor, Beginning of Jalal Al-e-Ahmad Blvd., Sadeghiyeh, Tehran, Iran',
+  neshanUrl: 'https://neshan.org/maps/places/35.7219,51.3372',
+  lat: 35.721900,
+  lng: 51.337200,
 } as const;
 
 export function osmEmbedUrl(lat: number, lng: number): string {

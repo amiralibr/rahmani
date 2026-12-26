@@ -26,7 +26,7 @@ const jsonLd=[
       "@type":"PostalAddress",
       streetAddress:"خیابان اشرفی اصفهانی، خیابان ناطق نوری، خیابان امام رضا، کوچه امام حسین، پلاک ۱۵، واحد ۱۶",
       addressLocality:"تهران",
-      postalCode:"1473177935",
+      postalCode:"1461646639",
       addressCountry:"IR"
     },
     founder:{"@type":"Person",name:"دکتر ابوالفضل رحمانی بادی",jobTitle:"روان‌شناس آموزشی و مؤسس"}

@@ -181,14 +181,23 @@ function signWebinarRoomUrl(
       'config.participantsPane.hideMoreActionsButton=true',
       'config.participantsPane.hideMuteAllButton=true',
     );
+    if (!allowChat || !allowMic || !allowCam) {
+      hashParts.push('config.disableShortcuts=true');
+    }
     if (!allowChat) {
-      hashParts.push('config.disableChat=true');
+      hashParts.push('config.disableChat=true', 'config.disablePolls=true');
     }
     if (muteOnEntry || !allowMic) {
       hashParts.push('config.startWithAudioMuted=true');
     }
+    if (!allowMic) {
+      hashParts.push('config.startAudioMuted=0');
+    }
     if (muteOnEntry || !allowCam) {
       hashParts.push('config.startWithVideoMuted=true');
+    }
+    if (!allowCam) {
+      hashParts.push('config.startVideoMuted=0');
     }
   }
 
@@ -212,6 +221,7 @@ function signWebinarRoomUrl(
         id: subjectId,
         name: displayName || (isMod ? 'Moderator' : 'Participant'),
         moderator: isMod,
+        affiliation: isMod ? 'owner' : 'member',
       },
       features: {
         recording: isMod,

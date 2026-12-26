@@ -25,7 +25,7 @@ const jsonLd=[
       "@type":"PostalAddress",
       streetAddress:"Unit 16, No. 15, Imam Hossein Alley, Imam Reza St., Nategh Nouri St., Ashrafi Esfahani Blvd.",
       addressLocality:"Tehran",
-      postalCode:"1473177935",
+      postalCode:"1461646639",
       addressCountry:"IR"
     },
     founder:{"@type":"Person",name:"Dr. Abolfazl Rahmani Badi",jobTitle:"Educational Psychologist & Founder"}
