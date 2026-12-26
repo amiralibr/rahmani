@@ -39,6 +39,261 @@ export function scoreUniversalAssessment(
     counts[q.subscale] = (counts[q.subscale] || 0) + 1;
   }
 
+  // 0a) Konkur & Grade 12 Success Pathway Assessment (konkur_pathway)
+  if (mode === 'konkur_pathway') {
+    const num = (id: string, fallback = 0) => {
+      const v = Number(answers[id]);
+      return Number.isFinite(v) ? v : fallback;
+    };
+    const e1 = clamp(num('kp_e1', 5500), 0, 10000);
+    const e2 = clamp(num('kp_e2', 5500), 0, 10000);
+    const e3 = clamp(num('kp_e3', 5500), 0, 10000);
+    const tGoal = clamp(num('kp_t', 7000), 5050, 10000);
+    const nRem = clamp(num('kp_n', 6), 0, 50);
+    const ad = clamp(num('kp_ad', 60), 0, 100);
+    const cv = clamp(num('kp_cv', 60), 0, 100);
+    const hr = clamp(num('kp_hr', 30), 0, 110);
+
+    const slope = Math.round((e3 - e1) / 2);
+    const proj = Math.min(10000, Math.round(e3 + slope * nRem));
+    const den = Math.max(100, tGoal - 5000);
+    const att = clamp(((e3 - 5000) / den) * 100, 0, 100);
+    const prj = clamp(((proj - 5000) / den) * 100, 0, 100);
+    const perf = Math.round(0.5 * att + 0.5 * prj);
+    const beh = Math.round((ad + cv) / 2);
+
+    const psychSubs = (schema.subscales || []).filter((s: any) => s.key !== 'perf_inputs');
+    const subscales: Record<string, any> = {};
+    const dimArr: Array<{ key: string; name: string; short: string; pct: number; rec: string }> = [];
+
+    const pctLvl = (p: number) => (p < 40 ? 'نیازمند مداخله' : p < 60 ? 'متوسط' : p < 80 ? 'خوب' : 'عالی');
+    const pctCol = (p: number) => (p < 40 ? '#d64545' : p < 60 ? '#e5a21f' : p < 80 ? '#3b9a5a' : '#0b7d6e');
+
+    for (const sub of psychSubs) {
+      const cnt = Math.max(1, counts[sub.key] || 4);
+      const sum = rawSums[sub.key] || 0;
+      const pct = clamp(Math.round((sum / (cnt * 4)) * 100), 0, 100);
+      subscales[sub.key] = { score: pct, raw: sum, max: 100, level: pctLvl(pct) };
+      dimArr.push({ key: sub.key, name: sub.name, short: sub.short || sub.name, pct, rec: sub.rec || '' });
+    }
+
+    const psy = dimArr.length ? Math.round(dimArr.reduce((a, b) => a + b.pct, 0) / dimArr.length) : 0;
+    const overall = clamp(Math.round(0.5 * psy + 0.2 * beh + 0.3 * perf), 0, 100);
+    const gap = tGoal - e3;
+    const need = nRem > 0 ? Math.round(gap / nRem) : gap;
+    const pathStatus =
+      proj >= tGoal
+        ? { label: 'در مسیر هدف', color: '#3b9a5a' }
+        : proj >= tGoal - 300
+          ? { label: 'انحراف جزئی', color: '#e5a21f' }
+          : { label: 'انحراف قابل‌توجه', color: '#d64545' };
+
+    subscales.perf_inputs = { score: perf, raw: e3, max: 100, level: pathStatus.label };
+
+    const sortedAsc = [...dimArr].sort((a, b) => a.pct - b.pct);
+    const lowItems = sortedAsc.filter((x) => x.pct < 70).slice(0, 3);
+    const hiItems = sortedAsc.slice(-2).reverse();
+    const slSign = slope >= 0 ? '+' : '';
+
+    const recommendations: any[] = [
+      {
+        subscale: `تحلیل روند تراز و پیش‌بینی مسیر کنکور (${pathStatus.label})`,
+        color: pathStatus.color,
+        items: [
+          `ترکیب وزنی شاخص کلی (${overall}٪): عوامل روان‌شناختی ${psy}٪ (وزن ۵۰٪) · رفتار مطالعه ${beh}٪ (پایبندی ${ad}٪، پوشش منابع ${cv}٪، مطالعه هفتگی ${hr} ساعت — وزن ۲۰٪) · عملکرد و روند آزمون‌ها ${perf}٪ (وزن ۳۰٪).`,
+          `روند تراز سه آزمون اخیر: ${e1} → ${e2} → ${e3} (شیب رشد: ${slSign}${slope} تراز در هر آزمون).`,
+          `تراز هدف: ${tGoal} | پیش‌بینی تراز در کنکور بر پایه روند فعلی (${nRem} آزمون باقی‌مانده): ${proj}.`,
+          gap > 0
+            ? `فاصله فعلی تا هدف: ${gap} تراز${nRem > 0 ? ` (نیاز به رشد میانگین حدود ${need} تراز در هر آزمون)` : ''}.`
+            : 'تراز فعلی به سطح هدف رسیده یا از آن فراتر رفته است — تثبیت روند فعلی توصیه می‌شود.',
+          ...(proj < tGoal
+            ? ['انحراف از مسیر: بر پایه روند فعلی، تراز پیش‌بینی‌شده کمتر از هدف است؛ علاوه بر اصلاح مؤلفه‌های ضعیف، هدف را مرحله‌ای کنید و با مشاور تحصیلی برنامه را بازنگری نمایید.']
+            : []),
+        ],
+      },
+      {
+        subscale: 'نقاط قوت اصلی شما',
+        color: '#0b7d6e',
+        items: [hiItems.map((x) => `${x.short} (${x.pct}٪)`).join(' · ')],
+      },
+    ];
+
+    if (lowItems.length) {
+      for (const l of lowItems) {
+        recommendations.push({
+          subscale: `اولویت بهبود: ${l.short} (${l.pct}٪ — ${pctLvl(l.pct)})`,
+          color: pctCol(l.pct),
+          items: [l.rec],
+        });
+      }
+    } else {
+      recommendations.push({
+        subscale: 'وضعیت مؤلفه‌های روان‌شناختی',
+        color: '#3b9a5a',
+        items: ['همه‌ی مؤلفه‌ها در سطح مطلوب است؛ روند فعلی مطالعه و مرور را حفظ کنید.'],
+      });
+    }
+
+    if (schema.scientificBasis_fa) {
+      recommendations.push({
+        subscale: 'مبانی علمی و راهنمای تکرار ارزیابی',
+        color: '#0b4a8f',
+        items: [schema.scientificBasis_fa],
+      });
+    }
+
+    return {
+      subscales,
+      total: {
+        hp: overall,
+        overall,
+        psy,
+        beh,
+        perf,
+        slope,
+        proj,
+        gap,
+        need,
+        level: `${pathStatus.label} (${pctLvl(overall)})`,
+        displayValue: `${overall}%`,
+        label_fa: 'شاخص کلی آمادگی و مسیر موفقیت کنکور',
+      },
+      recommendations,
+      extras: { mode, pathStatus, e1, e2, e3, tGoal, nRem, ad, cv, hr, psy, beh, perf, slope, proj },
+    };
+  }
+
+  // 0b) Employee Behavioral Competency & Organizational Health Battery (employee_competency)
+  if (mode === 'employee_competency') {
+    const lvl3 = (v: number) => (v >= 70 ? 'بالا' : v >= 40 ? 'متوسط' : 'نیازمند توجه');
+    const avgArr = (arr: number[]) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
+
+    const secTraitBuckets: Record<string, Record<string, number[]>> = {
+      big5: {},
+      uwes: {},
+      self_comp: {},
+      copsoq: {},
+    };
+    let whoSum = 0;
+    let sjtScoreSum = 0;
+    let sjtCount = 0;
+
+    for (const q of qs) {
+      const selVal = Number(answers[q.id]);
+      const opt = (q.options || []).find((o: any) => Number(o.value) === selVal);
+      if (q.subscale === 'big5') {
+        const pct = clamp((selVal / 4) * 100, 0, 100);
+        const tr = q.trait || 'عمومی';
+        (secTraitBuckets.big5[tr] = secTraitBuckets.big5[tr] || []).push(pct);
+      } else if (q.subscale === 'who5') {
+        whoSum += selVal;
+      } else if (q.subscale === 'uwes') {
+        const pct = clamp((selVal / 6) * 100, 0, 100);
+        const tr = q.trait || 'عمومی';
+        (secTraitBuckets.uwes[tr] = secTraitBuckets.uwes[tr] || []).push(pct);
+      } else if (q.subscale === 'sjt') {
+        const sc = typeof opt?.score === 'number' ? opt.score : selVal;
+        sjtScoreSum += sc;
+        sjtCount++;
+      } else if (q.subscale === 'self_comp') {
+        const pct = clamp((selVal / 4) * 100, 0, 100);
+        const tr = q.trait || 'عمومی';
+        (secTraitBuckets.self_comp[tr] = secTraitBuckets.self_comp[tr] || []).push(pct);
+      } else if (q.subscale === 'copsoq') {
+        const pct = clamp((selVal / 4) * 100, 0, 100);
+        const tr = q.trait || 'عمومی';
+        (secTraitBuckets.copsoq[tr] = secTraitBuckets.copsoq[tr] || []).push(pct);
+      }
+    }
+
+    const traitAvgMap = (bucket: Record<string, number[]>) => {
+      const out: Record<string, number> = {};
+      for (const [k, arr] of Object.entries(bucket)) out[k] = Math.round(avgArr(arr));
+      return out;
+    };
+
+    const bigMap = traitAvgMap(secTraitBuckets.big5);
+    const uwesMap = traitAvgMap(secTraitBuckets.uwes);
+    const selfMap = traitAvgMap(secTraitBuckets.self_comp);
+    const copMap = traitAvgMap(secTraitBuckets.copsoq);
+
+    const sBig = Math.round(avgArr(Object.values(bigMap)));
+    const sWho = clamp(Math.round(whoSum * 4), 0, 100);
+    const sUwes = Math.round(avgArr(Object.values(uwesMap)));
+    const sSjt = sjtCount ? clamp(Math.round((sjtScoreSum / (sjtCount * 3)) * 100), 0, 100) : 0;
+    const sSelf = Math.round(avgArr(Object.values(selfMap)));
+    const sCop = Math.round(avgArr(Object.values(copMap)));
+
+    const competencyLayer = Math.round((sBig + sSjt + sSelf) / 3);
+    const orgHealthLayer = Math.round((sWho + sUwes + sCop) / 3);
+    const overall = Math.round((competencyLayer + orgHealthLayer) / 2);
+
+    const subscales: Record<string, any> = {
+      big5: { score: sBig, raw: sBig, max: 100, level: lvl3(sBig) },
+      who5: { score: sWho, raw: whoSum, max: 100, level: lvl3(sWho) },
+      uwes: { score: sUwes, raw: sUwes, max: 100, level: lvl3(sUwes) },
+      sjt: { score: sSjt, raw: sjtScoreSum, max: 100, level: lvl3(sSjt) },
+      self_comp: { score: sSelf, raw: sSelf, max: 100, level: lvl3(sSelf) },
+      copsoq: { score: sCop, raw: sCop, max: 100, level: lvl3(sCop) },
+    };
+
+    const fmtMap = (m: Record<string, number>) => Object.entries(m).map(([k, v]) => `${k}: ${v} از ۱۰۰ (${lvl3(v)})`);
+
+    const recommendations: any[] = [
+      {
+        subscale: 'جمع‌بندی دو لایه کلیدی (شایستگی/صفت و سلامت سازمانی)',
+        color: '#0f766e',
+        items: [
+          `لایه شایستگی و صفت (شخصیت ${sBig}، قضاوت موقعیتی ${sSjt}، خودارزیابی شایستگی‌ها ${sSelf}): میانگین ${competencyLayer} از ۱۰۰ (${lvl3(competencyLayer)}).`,
+          `لایه سلامت سازمانی (بهزیستی روانی ${sWho}، تعامل شغلی ${sUwes}، محیط کار ${sCop}): میانگین ${orgHealthLayer} از ۱۰۰ (${lvl3(orgHealthLayer)}).`,
+          ...(sWho <= 50
+            ? ['هشدار تخصصی بهزیستی: نمره بهزیستی روانی (WHO-5) ۵۰ یا کمتر است؛ بررسی تکمیلی توسط روان‌شناس یا مشاور متخصص توصیه می‌شود.']
+            : []),
+        ],
+      },
+      {
+        subscale: 'نیمرخ پنج عامل بزرگ شخصیت (Big Five)',
+        color: '#1b5e8a',
+        items: fmtMap(bigMap),
+      },
+      {
+        subscale: 'مؤلفه‌های خودارزیابی ۸ شایستگی رفتاری',
+        color: '#0f766e',
+        items: fmtMap(selfMap),
+      },
+      {
+        subscale: 'مؤلفه‌های تعامل شغلی (UWES-9) و محیط کار (COPSOQ)',
+        color: '#3b6ea5',
+        items: [...fmtMap(uwesMap), ...fmtMap(copMap)],
+      },
+      {
+        subscale: 'راهنمای تفسیر حرفه‌ای و محدودیت‌ها',
+        color: '#64748b',
+        items: schema.defaultRecommendations || [],
+      },
+    ];
+
+    return {
+      subscales,
+      total: {
+        hp: overall,
+        competencyLayer,
+        orgHealthLayer,
+        level: `شایستگی: ${competencyLayer}/۱۰۰ · سلامت سازمانی: ${orgHealthLayer}/۱۰۰`,
+        displayValue: `${overall}/100`,
+        label_fa: 'شاخص تلفیقی شایستگی و سلامت سازمانی',
+      },
+      recommendations,
+      extras: {
+        mode,
+        competencyLayer,
+        orgHealthLayer,
+        crisisAlert: sWho <= 50 ? 'نمره بهزیستی روانی (WHO-5) ۵۰ یا کمتر است؛ بررسی تکمیلی توسط متخصص توصیه می‌شود.' : '',
+        details: { big5: bigMap, uwes: uwesMap, self_comp: selfMap, copsoq: copMap },
+      },
+    };
+  }
+
   // 1) Adolescent & Adult Emotional-Behavioral (health_index)
   if (mode === 'health_index') {
     const subscales: Record<string, any> = {};

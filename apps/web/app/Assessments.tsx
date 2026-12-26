@@ -1617,16 +1617,28 @@ export default function Assessments({ en = false }: { en?: boolean }) {
                                     const val = e.target.value === '' ? undefined : Math.max(0, Math.min(mx, Number(e.target.value)));
                                     setAnswers((prev) => ({ ...prev, [q.id]: val }));
                                   }}
-                                  style={{ maxWidth: 130 }}
+                                  style={{ maxWidth: 165 }}
                                 />
-                                <small>{t(`بازه مجاز: ۰ تا ${q.maxVal ?? 20}`, `Range: 0–${q.maxVal ?? 20}`)}</small>
+                                <small>{t(`بازه مجاز: ۰ تا ${Number(q.maxVal ?? 20).toLocaleString('fa-IR')}`, `Range: 0–${q.maxVal ?? 20}`)}</small>
                               </div>
                             ) : (
-                              <div className="saba-likert-grid">
-                                {(q.options || []).map((o: any) => {
-                                  const checked = Number(answers[q.id]) === Number(o.value);
+                              <div
+                                className="saba-likert-grid"
+                                style={
+                                  q.optionLayout === 'stack' || (q.options || []).some((o: any) => String(o.label || o.label_fa || '').length > 32)
+                                    ? { display: 'grid', gridTemplateColumns: '1fr', gap: 8 }
+                                    : undefined
+                                }
+                              >
+                                {(q.options || []).map((o: any, oi: number) => {
+                                  const checked = answers[q.id] !== undefined && Number(answers[q.id]) === Number(o.value);
+                                  const isStack = q.optionLayout === 'stack' || String(o.label || o.label_fa || '').length > 32;
                                   return (
-                                    <label key={o.value} className={'saba-likert-pill' + (checked ? ' selected' : '')}>
+                                    <label
+                                      key={`${q.id}-${oi}-${o.value}`}
+                                      className={'saba-likert-pill' + (checked ? ' selected' : '')}
+                                      style={isStack ? { justifyContent: 'flex-start', textAlign: 'start', padding: '10px 14px', lineHeight: 1.75 } : undefined}
+                                    >
                                       <input
                                         type="radio"
                                         name={q.id}

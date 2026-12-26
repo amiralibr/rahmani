@@ -325,7 +325,11 @@ async function extractAssessmentViaOfflineChromium(rawHtml: string, filename: st
     const ctx = await browser.newContext({ javaScriptEnabled: true, offline: true });
     const page = await ctx.newPage();
     await page.route('**/*', (route: any) => route.abort());
-    await page.setContent(rawHtml, { waitUntil: 'domcontentloaded', timeout: 8000 }).catch(() => {});
+    const exposedHtml = String(rawHtml || '').replace(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi, (m, code) => {
+      const promoted = String(code || '').replace(/(^|[;\n\r])\s*(?:const|let)\s+([A-Za-z_$][A-Za-z0-9_$]*\s*=)/g, '$1 var $2');
+      return m.replace(code, promoted);
+    });
+    await page.setContent(exposedHtml, { waitUntil: 'domcontentloaded', timeout: 8000 }).catch(() => {});
     await page.waitForTimeout(450);
 
     const snapshot: any = await page.evaluate(() => {
@@ -1160,6 +1164,17 @@ export function extractAssessmentLocallyFromHtml(rawHtml: string, filename: stri
   const extractNestedDomains = (arr: any[]): Array<{ key: string; name: string; name_en?: string; dir: string; levels?: any[]; qList: any[]; rec?: any }> => {
     const out: Array<{ key: string; name: string; name_en?: string; dir: string; levels?: any[]; qList: any[]; rec?: any }> = [];
     for (const item of arr) {
+      if (Array.isArray(item) && typeof item[0] === 'string' && Array.isArray(item[1]) && item[1].length >= 2 && item[1].every((x) => typeof x === 'string')) {
+        const nameFa = cleanSafeText(item[0], 120);
+        out.push({
+          key: `dom_${out.length + 1}`,
+          name: nameFa,
+          dir: 'direct',
+          qList: item[1],
+          rec: typeof item[2] === 'string' ? item[2] : undefined,
+        });
+        continue;
+      }
       if (!item || typeof item !== 'object') continue;
       const directQs = getNestedQuestionArray(item);
       if (directQs && directQs.some((x) => isLikelyQuestionText(extractQuestionTextFromItem(x)))) {
