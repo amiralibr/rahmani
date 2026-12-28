@@ -11,11 +11,12 @@ export interface UniversalHtmlParserDeps {
 let cachedChromPath: Promise<string> | null = null;
 async function launchChromiumSafe(chromiumRuntime: () => Promise<any>): Promise<any | null> {
   try {
-    const rt = await chromiumRuntime();
+    const rawRt = await chromiumRuntime();
+    const rt = typeof rawRt?.executablePath === 'function' ? rawRt : (rawRt?.default || rawRt);
     if (!cachedChromPath) {
       cachedChromPath = Promise.resolve()
-        .then(() => rt.executablePath())
-        .then((p: string) => { if (!p) throw new Error('no chromium'); return p; })
+        .then(() => (typeof rt?.executablePath === 'function' ? rt.executablePath() : rt?.executablePath))
+        .then((p: string) => { if (!p) throw new Error('no chromium executablePath'); return p; })
         .catch((e: any) => { cachedChromPath = null; throw e; });
     }
     const execPath = await cachedChromPath;
@@ -358,10 +359,12 @@ async function extractViaChromiumUniversal(rawHtml: string, filename: string, de
       if (loc && Array.isArray(loc.questions) && loc.questions.length >= 2) cands.push(loc);
     }
     if (Array.isArray(snap?.domQs) && snap.domQs.length >= 2) {
-      const subMap = new Map<string, any>();
+      const subMap = new Map<string, any>(), nameToKey = new Map<string, string>();
       const qs = snap.domQs.map((q: any, i: number) => {
-        const sk = q.s ? slugKey(q.s, `sec_${subMap.size + 1}`) : 'general';
-        if (!subMap.has(sk)) subMap.set(sk, { key: sk, name: q.s || 'شاخص کل', dir: 'direct' });
+        const sName = q.s || 'شاخص کل';
+        let sk = nameToKey.get(sName);
+        if (!sk) { sk = q.s ? slugKey(q.s, `sec_${subMap.size + 1}`) : 'general'; nameToKey.set(sName, sk); }
+        if (!subMap.has(sk)) subMap.set(sk, { key: sk, name: sName, dir: 'direct' });
         return { id: `q_${i + 1}`, s: sk, t: q.t, r: false, ...(q.qType === 'number' ? { qType: 'number', maxVal: q.maxVal || 100 } : {}), ...(Array.isArray(q.o) && q.o.length >= 2 ? { o: q.o } : {}) };
       });
       cands.push({ title_fa: cleanText(snap?.title || filename.replace(/\.html?$/i, ''), 160), description_fa: cleanText(snap?.desc || '', 1200), category: 'clinical', forms: ['self'], ageGroups: ['all'], subscales: Array.from(subMap.values()), questions: qs });
@@ -523,7 +526,7 @@ export async function extractAssessmentUniversally(rawHtml: string, filename: st
 
   let aiRes: any = null;
   if (incomplete) {
-    try { aiRes = await extractViaUniversalAi(rawHtml, filename, estimatedCount, deps); } catch {}
+    try { aiRes = await extractViaUniversalAi(rawHtml, filename, estimatedCount, deps); } catch (e: any) { console.warn('[universal-html-parser] ai error:', e?.message || e); }
   }
   const aiCnt = Array.isArray(aiRes?.questions) ? aiRes.questions.length : 0;
 
