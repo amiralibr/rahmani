@@ -261,7 +261,7 @@ export async function buildGroupPdf(bundle:GroupBundle){
   let browser:any;
   try{
     const runtime=await chromiumRuntime();
-    const executablePath=await runtime.executablePath();
+    const executablePath=await getSafeChromiumPath(runtime);
     if(!executablePath)throw new Error('Chromium executable not available');
     browser=await playwright.launch({executablePath,args:runtime.args,headless:true});
     const page=await browser.newPage();
@@ -275,6 +275,24 @@ export async function buildGroupPdf(bundle:GroupBundle){
 @Controller('api/v1/manager/assessments/groups') @UseGuards(ManagerGuard) export class AssessmentExportsController{constructor(@Inject(DataSource) private db:DataSource){}
  @Get(':groupId/export.xlsx') async excel(@Param('groupId',ParseUUIDPipe) groupId:string,@Res() res:Response){const file=await buildGroupWorkbook(await loadGroup(this.db,groupId));res.status(200).set({'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','Content-Disposition':`attachment; filename="assessment-group-${groupId}.xlsx"`,'Cache-Control':'no-store'}).send(Buffer.from(file as ArrayBuffer));}
  @Get(':groupId/export.pdf') async pdf(@Param('groupId',ParseUUIDPipe) groupId:string,@Res() res:Response){const file=await buildGroupPdf(await loadGroup(this.db,groupId));res.status(200).set({'Content-Type':'application/pdf','Content-Disposition':`attachment; filename="assessment-group-${groupId}.pdf"`,'Cache-Control':'no-store'}).send(Buffer.from(file));}
+}
+
+
+let cachedChromiumExecPath: Promise<string> | null = null;
+async function getSafeChromiumPath(runtime: any): Promise<string> {
+  if (!cachedChromiumExecPath) {
+    cachedChromiumExecPath = Promise.resolve()
+      .then(() => runtime.executablePath())
+      .then((p: string) => {
+        if (!p) throw new Error('Chromium executable not available');
+        return p;
+      })
+      .catch((e: any) => {
+        cachedChromiumExecPath = null;
+        throw e;
+      });
+  }
+  return cachedChromiumExecPath;
 }
 
 export async function buildIndividualPdf(row: any, lang: 'fa' | 'en' = 'fa'): Promise<Buffer> {
@@ -467,9 +485,21 @@ export async function buildIndividualPdf(row: any, lang: 'fa' | 'en' = 'fa'): Pr
   let browser: any;
   try {
     const runtime = await chromiumRuntime();
-    const executablePath = await runtime.executablePath();
+    const executablePath = await getSafeChromiumPath(runtime);
     if (!executablePath) throw new Error('Chromium executable not available');
-    browser = await playwright.launch({ executablePath, args: runtime.args, headless: true });
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        browser = await playwright.launch({ executablePath, args: runtime.args, headless: true });
+        break;
+      } catch (err: any) {
+        const msg = String(err?.message || err);
+        if ((err?.code === 'ETXTBSY' || msg.includes('ETXTBSY')) && attempt < 3) {
+          await new Promise((r) => setTimeout(r, 350 * (attempt + 1)));
+          continue;
+        }
+        throw err;
+      }
+    }
     const page = await browser.newPage();
     await page.setContent(html, { waitUntil: 'networkidle' });
     await page.evaluate(() => document.fonts.ready);

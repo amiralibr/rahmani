@@ -1177,7 +1177,7 @@ export function extractAssessmentLocallyFromHtml(rawHtml: string, filename: stri
       }
       if (!item || typeof item !== 'object') continue;
       const directQs = getNestedQuestionArray(item) || (Array.isArray(item.q) && item.q.length >= 2 ? item.q.map((row: any) => Array.isArray(row) ? (typeof row[1] === 'string' ? { t: row[1], r: Boolean(row[2]) } : String(row[0] || '')) : row) : null);
-      if (directQs && directQs.some((x) => isLikelyQuestionText(extractQuestionTextFromItem(x)))) {
+      if (directQs && directQs.some((x: any) => isLikelyQuestionText(extractQuestionTextFromItem(x)))) {
         const rawKey = String(item.key || item.id || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
         const nameFa = cleanSafeText(item.name_fa || item.name || item.title_fa || item.title || item.label || item.n || `بخش ${out.length + 1}`, 120);
         out.push({
