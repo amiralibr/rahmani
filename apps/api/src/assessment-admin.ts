@@ -1,3 +1,4 @@
+import { extractAssessmentUniversally } from './universal-html-parser';
 import { chromium as playwright } from 'playwright-core';
 import { chromiumRuntime } from './chromium-loader';
 import {autoFillObjectPairs,autoTranslateSchemaBilingual,slugifyFromText} from './auto-translate';
@@ -551,10 +552,10 @@ ${chunks[i]}`;
 }
 
 function normalizeOptionsList(rawOpts: any[], reverse = false): any[] {
-  const mapped = rawOpts.slice(0, 7).map((o: any, idx: number) => {
+  const mapped = rawOpts.slice(0, 12).map((o: any, idx: number) => {
     const rawVal = o?.value ?? o?.v;
     const valNum = Number.isFinite(Number(rawVal)) ? Math.round(Number(rawVal)) : idx;
-    const value = Math.max(0, Math.min(100, valNum));
+    const value = Math.max(0, Math.min(1000, valNum));
     const labelFa = cleanSafeText(o?.label_fa || o?.label || o?.l || o?.label_en || String(value), 120);
     const labelEn = cleanSafeText(o?.label_en || '', 120);
     return {
@@ -1604,21 +1605,24 @@ function buildValidatedBilingualPayload(extracted: any, filename: string) {
       .replace(/^_+|_+$/g, '');
     const subscale = subMap.has(qSubRaw) ? qSubRaw : firstSubKey;
 
-    const customOpts = Array.isArray(q.options) && q.options.length >= 2
-      ? q.options
-      : Array.isArray(q.o) && q.o.length >= 2
-        ? q.o
-        : sharedLikert;
+    const isNumeric = q.qType === 'number' || q.type === 'number';
+    const scaleRef = typeof q.scale === 'string' && clean.scales && Array.isArray(clean.scales[q.scale]) && clean.scales[q.scale].length >= 2
+      ? clean.scales[q.scale] : null;
+    const customOpts = Array.isArray(q.options) && q.options.length >= 2 ? q.options : Array.isArray(q.o) && q.o.length >= 2 ? q.o : scaleRef || sharedLikert;
     const isReverse = Boolean(q.r === true || q.reverse === true);
-    const options = normalizeOptionsList(customOpts, isReverse);
-
+    let options: any[];
+    let maxValNum: number | undefined;
+    if (isNumeric) {
+      maxValNum = Math.max(1, Math.min(100000, Math.round(Number(q.maxVal ?? q.max ?? 100) || 100)));
+      options = [{ value: 0, label: '0', label_fa: '0', label_en: '0' }, { value: maxValNum, label: String(maxValNum), label_fa: String(maxValNum), label_en: String(maxValNum) }];
+    } else {
+      options = normalizeOptionsList(customOpts, isReverse);
+    }
     questions.push({
-      id: qid,
-      form,
-      ageGroup,
-      subscale,
-      text_fa: textFa || textEn,
+      id: qid, form, ageGroup, subscale, text_fa: textFa || textEn,
       ...(textEn ? { text_en: textEn } : {}),
+      ...(isNumeric ? { qType: 'number', maxVal: maxValNum } : {}),
+      ...(isReverse ? { reverse: true } : {}),
       options,
     });
   }
@@ -1629,7 +1633,7 @@ function buildValidatedBilingualPayload(extracted: any, filename: string) {
 
   const subscales = Array.from(subMap.values()).map((sub: any) => {
     const subQs = questions.filter((q) => q.subscale === sub.key && q.form === forms[0] && q.ageGroup === ageGroups[0]);
-    const calcMax = subQs.reduce((acc, q) => acc + Math.max(...q.options.map((o: any) => o.value)), 0);
+    const calcMax = subQs.reduce((acc, q) => acc + (q.qType === 'number' ? Math.min(100, Number(q.maxVal || 100)) : Math.max(0, ...(q.options || []).map((o: any) => Number(o.value) || 0))), 0);
     const maxScore = Math.max(
       1,
       Math.min(1000, sub.maxScore >= 1 && sub.maxScore <= 1000 ? sub.maxScore : calcMax || 10),
@@ -1763,46 +1767,18 @@ function buildValidatedBilingualPayload(extracted: any, filename: string) {
   if(!html.trim()||html.length<80)throw new BadRequestException('فایل HTML معتبر نیست یا خالی است.');
   if(html.length>6_000_000)throw new BadRequestException('حداکثر حجم مجاز فایل HTML برابر ۶ مگابایت است.');
 
-  let extracted:any=null;
-  let extractor:'local'|'ai'='local';
-  try{
-   extracted=extractAssessmentLocallyFromHtml(html,filename);
-  }catch(err:any){
-   console.warn('[parse-html] local extractor error:', err?.message||err);
-   extracted=null;
+  let extracted: any = null;
+  let extractor: 'local' | 'chromium' | 'ai' | 'hybrid' = 'local';
+  try {
+    const uRes = await extractAssessmentUniversally(html, filename, {
+      chromiumRuntime, extractAssessmentLocallyFromHtml, enrichExtractedAssessmentWithLocalAi, callGeminiProxyJson, callOllamaJson,
+    });
+    extracted = uRes.extracted;
+    extractor = uRes.extractor;
+  } catch (err: any) {
+    console.error('[parse-html] universal extraction failed:', err?.message || err);
+    throw new BadRequestException(`ساختار سؤالات در این فایل HTML قابل تشخیص نبود (${String(err?.message || err).slice(0, 140)}).`);
   }
-
-  // If static parser missed questions or returned null on a JS-heavy HTML file, run isolated offline Chromium inspection and pick the more complete result
-  const staticCount = Array.isArray(extracted?.questions) ? extracted.questions.length : 0;
-  const hasInlineScript = /<script\b(?![^>]*\bsrc=)[^>]*>[\s\S]{400,}<\/script>/i.test(html);
-  if (!extracted || (hasInlineScript && staticCount < 80)) {
-   const runtimeExtracted = await extractAssessmentViaOfflineChromium(html, filename);
-   const runtimeCount = Array.isArray(runtimeExtracted?.questions) ? runtimeExtracted.questions.length : 0;
-   if (runtimeCount > staticCount) {
-    extracted = runtimeExtracted;
-   }
-  }
-
-  if(extracted){
-   try{
-    extracted=await enrichExtractedAssessmentWithLocalAi(extracted,filename);
-   }catch(err:any){
-    console.warn('[parse-html] non-fatal local AI enrichment skipped:', err?.message||err);
-   }
-  }else{
-   const scriptBlocks = Array.from(String(html || '').matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)).map((m: any) => String(m?.[1] || ''));
-   const dbgVars = extractBalancedJsDataVars(scriptBlocks.join('\n'), html);
-   const dbgSummary = Object.entries(dbgVars).slice(0, 25).map(([k, v]) => `${k}:${Array.isArray(v) ? 'arr(' + v.length + ')' : typeof v}`).join(', ');
-   console.warn(`[parse-html] local extractor returned null | file=${cleanSafeText(filename, 80)} | htmlLen=${html.length} | scripts=${scriptBlocks.length} | vars=[${dbgSummary}]`);
-   extractor='ai';
-   try{
-    extracted=await callAiHtmlExtractor(html,filename);
-   }catch(err:any){
-    console.error('[parse-html] AI fallback failed:', err?.message||err);
-    throw new BadRequestException(`ساختار سؤالات در فایل HTML قابل تشخیص نبود و هوش مصنوعی لوکال هم نتوانست سؤالات را استخراج کند (${String(err?.message||err).slice(0,120)}).`);
-   }
-  }
-
   const built=buildValidatedBilingualPayload(extracted,filename);
   if(!built.title_en)built.title_en=makeEnglishFallbackTitle(filename,built.title_fa);
 
@@ -1834,6 +1810,7 @@ function buildValidatedBilingualPayload(extracted: any, filename: string) {
    schema_json:schema,
    stats:{
     questions:(schema.questions||[]).length,
+     numericQuestions:(schema.questions||[]).filter((q:any)=>q.qType==='number').length,
     subscales:(schema.subscales||[]).length,
     forms:(schema.forms||[]).length,
     recommendations:(schema.recommendations||[]).length,
