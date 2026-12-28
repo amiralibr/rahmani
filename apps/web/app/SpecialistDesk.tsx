@@ -7,6 +7,7 @@ import {AcademyAssignmentsStaff} from './AcademyAssignmentsDesk';
 import {AcademyEnhancedStaff} from './AcademyFullDesk';
 import ClinicalAssessmentsDesk from './ClinicalAssessmentsDesk';
 import TherapyProtocolsDesk from './TherapyProtocolsDesk';
+import AcademicTrackingAdmin from './AcademicTrackingAdmin';
 import OnlineSessionRoom from './OnlineSessionRoom';
 type Session={id:string;service:number;mode:string;starts_at:string;status:string|null};
 type Props={en:boolean;busy:boolean;run:(f:()=>Promise<void>)=>Promise<void>;request:(path:string,opts?:RequestInit)=>Promise<any>};
@@ -25,5 +26,6 @@ export default function SpecialistDesk({en,busy,run,request}:Props){
   <AcademyEnhancedStaff en={en} busy={busy} run={run} request={request}/>
   <ClinicalAssessmentsDesk en={en} isManager={false} busy={busy} run={run} request={request}/>
   <TherapyProtocolsDesk en={en} busy={busy} run={run} request={request}/>
+  <AcademicTrackingAdmin en={en} isManager={false} busy={busy} run={run} request={request}/>
  </>;
 }

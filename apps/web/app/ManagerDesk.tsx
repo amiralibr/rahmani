@@ -1,4 +1,5 @@
 'use client';
+import AcademicTrackingAdmin from './AcademicTrackingAdmin';
 import WebinarsAdmin from './WebinarsAdmin';
 import AdminGuideDesk from './AdminGuideDesk';
 import SocialSyncAdmin from './SocialSyncAdmin';
@@ -293,7 +294,7 @@ function ClientDirectoryManager({en,busy,run,request}:{en:boolean;busy:boolean;r
  </details>;
 }
 
-type MgrTab='overview'|'operations'|'clients'|'cms'|'academy'|'webinars'|'assessments'|'finance'|'guide'|'all';
+type MgrTab='overview'|'operations'|'clients'|'cms'|'academy'|'webinars'|'assessments'|'tracking'|'finance'|'guide'|'all';
 
 function JournalManager({en,busy,run,request}:{en:boolean;busy:boolean;run:(f:()=>Promise<void>)=>Promise<void>;request:(path:string,opts?:RequestInit)=>Promise<any>}){
  const t=(a:string,b:string)=>en?b:a;
@@ -407,6 +408,7 @@ export default function ManagerDesk({en,role,refundApprover,busy,run,request,ope
   ['academy',t('آکادمی و گواهی‌ها','Academy & Certs')],
   ['webinars',t('وبینارها و کارگاه‌ها','Webinars')],
   ['assessments',t('آزمون‌های روان‌شناختی','Assessments')],
+  ['tracking',t('رصد تحصیلی','Academic Tracking')],
   ['guide',t('راهنمای پنل','Admin Guide')],
   ['finance',t('امور مالی','Finance')],
   ['all',t('همه بخش‌ها','All')],
@@ -466,6 +468,10 @@ export default function ManagerDesk({en,role,refundApprover,busy,run,request,ope
   <div className="sp-section-stack" hidden={!show('assessments')} style={show('assessments')?undefined:{display:"none"}}>
    <AssessmentsAdmin en={en} request={request} run={run} busy={busy}/>
    <ClinicalAssessmentsDesk en={en} isManager={true} busy={busy} run={run} request={request}/>
+  </div>
+
+  <div className="sp-section-stack" hidden={!show('tracking')} style={show('tracking')?undefined:{display:"none"}}>
+   <AcademicTrackingAdmin en={en} isManager={true} busy={busy} run={run} request={request}/>
   </div>
 
   <div className="sp-section-stack" hidden={!show('finance')} style={show('finance')?undefined:{display:"none"}}>
