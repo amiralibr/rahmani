@@ -214,7 +214,7 @@ export function buildKonkurPathwayTest() {
     { id: 'kp_n', text_fa: 'تعداد آزمون‌های آزمایشی باقی‌مانده تا کنکور (۰ تا ۵۰)', text_en: 'Number of mock exams remaining before Konkur (0–50)', maxVal: 50 },
     { id: 'kp_ad', text_fa: 'درصد پایبندی به برنامه مطالعاتی در ماه اخیر (۰ تا ۱۰۰٪)', text_en: 'Study plan adherence % (0–100)', maxVal: 100 },
     { id: 'kp_cv', text_fa: 'درصد پوشش منابع و بودجه‌بندی تا امروز (۰ تا ۱۰۰٪)', text_en: 'Curriculum & resources coverage % to date (0–100)', maxVal: 100 },
-    { id: 'kp_hr', text_fa: 'میانگین ساعت مطالعه هفتگی (۰ تا ۱۱۰ ساعت)', text_en: 'Average weekly study hours (0–110)', maxVal: 110 },
+    { id: 'kp_hr', text_fa: 'میانگین ساعت مطالعه روزانه (۰ تا ۱۱ ساعت)', text_en: 'Average daily study hours (0–11)', maxVal: 11 },
   ].map((x) => ({
     id: x.id,
     form: 'self',
@@ -555,16 +555,7 @@ export async function ensureRahmaniCustomAssessments(db: DataSource) {
         version_label, instructions_fa, instructions_en,
         is_paid, price_irr, status, schema_json
       ) VALUES ($1,$2,$3,$4,$5,$6,'1.0',$7,$8,false,0,'published',$9::jsonb)
-      ON CONFLICT (slug) DO UPDATE SET
-        title_fa = EXCLUDED.title_fa,
-        title_en = EXCLUDED.title_en,
-        description_fa = EXCLUDED.description_fa,
-        description_en = EXCLUDED.description_en,
-        instructions_fa = EXCLUDED.instructions_fa,
-        instructions_en = EXCLUDED.instructions_en,
-        schema_json = EXCLUDED.schema_json,
-        status = 'published',
-        updated_at = now()`,
+      ON CONFLICT (slug) DO NOTHING`,
       [
         randomUUID(),
         it.slug,

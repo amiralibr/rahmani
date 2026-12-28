@@ -486,9 +486,52 @@ ${url}`));
           )}
 
           <div style={{ marginTop: 12, padding: '12px 14px', background: '#f4f8fb', border: '1px solid #d2e2ee', borderRadius: 10 }}>
-            <strong style={{ display: 'block', marginBottom: 8, color: '#0d3a5c', fontSize: 14 }}>
-              {t('مدیریت دسترسی شرکت‌کنندگان (چت، میکروفن، دوربین)', 'Participant Room Permissions (Chat, Mic, Camera)')}
-            </strong>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+              <strong style={{ color: '#0d3a5c', fontSize: 14 }}>
+                {t('مدیریت دسترسی شرکت‌کنندگان (چت، میکروفن، دوربین)', 'Participant Room Permissions (Chat, Mic, Camera)')}
+              </strong>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="outline"
+                  disabled={busy}
+                  style={{ background: '#fff1f0', borderColor: '#d64545', color: '#9c1c12', fontWeight: 700, fontSize: 12 }}
+                  onClick={() =>
+                    void run(async () => {
+                      await request(`/api/v1/manager/webinars/${details.webinar.id}`, {
+                        method: 'PATCH',
+                        body: JSON.stringify({ allow_participant_chat: false, allow_participant_mic: false, allow_participant_cam: false, mute_on_entry: true }),
+                      });
+                      await loadAll();
+                      await loadDetails(details.webinar.id);
+                    })
+                  }
+                >
+                  {t('بستن یکجای چت، میکروفن و دوربین مخاطبان', 'Lock Chat, Mic & Camera')}
+                </button>
+                <button
+                  type="button"
+                  className="outline"
+                  disabled={busy}
+                  style={{ background: '#eaf7f0', borderColor: '#1f8f5b', color: '#115a37', fontWeight: 700, fontSize: 12 }}
+                  onClick={() =>
+                    void run(async () => {
+                      await request(`/api/v1/manager/webinars/${details.webinar.id}`, {
+                        method: 'PATCH',
+                        body: JSON.stringify({ allow_participant_chat: true, allow_participant_mic: true, allow_participant_cam: true }),
+                      });
+                      await loadAll();
+                      await loadDetails(details.webinar.id);
+                    })
+                  }
+                >
+                  {t('باز کردن همه دسترسی‌ها', 'Unlock All')}
+                </button>
+              </div>
+            </div>
+            <p style={{ margin: '0 0 8px', fontSize: 12.5, color: '#456073' }}>
+              {t('نکته: پس از تغییر هر گزینه، شرکت‌کنندگانی که جدید وارد اتاق می‌شوند (یا صفحه اتاق را رفرش کنند) با دسترسی جدید وارد می‌شوند.', 'Note: Changes take effect immediately for new entrants (or when existing attendees refresh).')}
+            </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
               {[
                 { key: 'allow_participant_chat', labelFa: 'چت شرکت‌کنندگان', labelEn: 'Participant Chat', val: details.webinar.allow_participant_chat !== false },

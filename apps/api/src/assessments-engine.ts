@@ -52,7 +52,7 @@ export function scoreUniversalAssessment(
     const nRem = clamp(num('kp_n', 6), 0, 50);
     const ad = clamp(num('kp_ad', 60), 0, 100);
     const cv = clamp(num('kp_cv', 60), 0, 100);
-    const hr = clamp(num('kp_hr', 30), 0, 110);
+    const hr = clamp(num('kp_hr', 6), 0, 11);
 
     const slope = Math.round((e3 - e1) / 2);
     const proj = Math.min(10000, Math.round(e3 + slope * nRem));
@@ -100,7 +100,7 @@ export function scoreUniversalAssessment(
         subscale: `تحلیل روند تراز و پیش‌بینی مسیر کنکور (${pathStatus.label})`,
         color: pathStatus.color,
         items: [
-          `ترکیب وزنی شاخص کلی (${overall}٪): عوامل روان‌شناختی ${psy}٪ (وزن ۵۰٪) · رفتار مطالعه ${beh}٪ (پایبندی ${ad}٪، پوشش منابع ${cv}٪، مطالعه هفتگی ${hr} ساعت — وزن ۲۰٪) · عملکرد و روند آزمون‌ها ${perf}٪ (وزن ۳۰٪).`,
+          `ترکیب وزنی شاخص کلی (${overall}٪): عوامل روان‌شناختی ${psy}٪ (وزن ۵۰٪) · رفتار مطالعه ${beh}٪ (پایبندی ${ad}٪، پوشش منابع ${cv}٪، مطالعه روزانه ${hr} ساعت — وزن ۲۰٪) · عملکرد و روند آزمون‌ها ${perf}٪ (وزن ۳۰٪).`,
           `روند تراز سه آزمون اخیر: ${e1} → ${e2} → ${e3} (شیب رشد: ${slSign}${slope} تراز در هر آزمون).`,
           `تراز هدف: ${tGoal} | پیش‌بینی تراز در کنکور بر پایه روند فعلی (${nRem} آزمون باقی‌مانده): ${proj}.`,
           gap > 0

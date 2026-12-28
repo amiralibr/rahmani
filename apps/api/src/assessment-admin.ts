@@ -1164,7 +1164,7 @@ export function extractAssessmentLocallyFromHtml(rawHtml: string, filename: stri
   const extractNestedDomains = (arr: any[]): Array<{ key: string; name: string; name_en?: string; dir: string; levels?: any[]; qList: any[]; rec?: any }> => {
     const out: Array<{ key: string; name: string; name_en?: string; dir: string; levels?: any[]; qList: any[]; rec?: any }> = [];
     for (const item of arr) {
-      if (Array.isArray(item) && typeof item[0] === 'string' && Array.isArray(item[1]) && item[1].length >= 2 && item[1].every((x) => typeof x === 'string')) {
+      if (Array.isArray(item) && typeof item[0] === 'string' && Array.isArray(item[1]) && item[1].length >= 2 && item[1].every((x: any) => typeof x === 'string')) {
         const nameFa = cleanSafeText(item[0], 120);
         out.push({
           key: `dom_${out.length + 1}`,
@@ -1176,7 +1176,7 @@ export function extractAssessmentLocallyFromHtml(rawHtml: string, filename: stri
         continue;
       }
       if (!item || typeof item !== 'object') continue;
-      const directQs = getNestedQuestionArray(item);
+      const directQs = getNestedQuestionArray(item) || (Array.isArray(item.q) && item.q.length >= 2 ? item.q.map((row: any) => Array.isArray(row) ? (typeof row[1] === 'string' ? { t: row[1], r: Boolean(row[2]) } : String(row[0] || '')) : row) : null);
       if (directQs && directQs.some((x) => isLikelyQuestionText(extractQuestionTextFromItem(x)))) {
         const rawKey = String(item.key || item.id || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
         const nameFa = cleanSafeText(item.name_fa || item.name || item.title_fa || item.title || item.label || item.n || `بخش ${out.length + 1}`, 120);
@@ -1774,7 +1774,8 @@ function buildValidatedBilingualPayload(extracted: any, filename: string) {
 
   // If static parser missed questions or returned null on a JS-heavy HTML file, run isolated offline Chromium inspection and pick the more complete result
   const staticCount = Array.isArray(extracted?.questions) ? extracted.questions.length : 0;
-  if (!extracted || (staticCount < 12 && html.length > 6000)) {
+  const hasInlineScript = /<script\b(?![^>]*\bsrc=)[^>]*>[\s\S]{400,}<\/script>/i.test(html);
+  if (!extracted || (hasInlineScript && staticCount < 80)) {
    const runtimeExtracted = await extractAssessmentViaOfflineChromium(html, filename);
    const runtimeCount = Array.isArray(runtimeExtracted?.questions) ? runtimeExtracted.questions.length : 0;
    if (runtimeCount > staticCount) {

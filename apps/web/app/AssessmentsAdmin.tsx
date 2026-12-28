@@ -591,7 +591,26 @@ export default function AssessmentsAdmin({
                           onChange={(e) => updateQText(q.id, e.target.value)}
                           style={{ width: '100%', marginBottom: 6 }}
                         />
-                        {Array.isArray(q.options) && q.options.length > 0 && (
+                        {q.qType === 'number' ? (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12 }}>
+                            <span>{t('سقف عدد مجاز (از ۰ تا):', 'Max allowed number (0 to):')}</span>
+                            <input
+                              type="number"
+                              min={1}
+                              max={100000}
+                              dir="ltr"
+                              value={Number(q.maxVal ?? 100)}
+                              onChange={(e) => {
+                                const mv = Math.max(1, Number(e.target.value) || 1);
+                                setEditSchema((prev: any) => ({
+                                  ...prev,
+                                  questions: prev.questions.map((it: any) => (it.id === q.id ? { ...it, maxVal: mv } : it)),
+                                }));
+                              }}
+                              style={{ width: 110, fontSize: 12, padding: '4px 6px' }}
+                            />
+                          </div>
+                        ) : Array.isArray(q.options) && q.options.length > 0 && (
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                             {q.options.map((o: any, oi: number) => (
                               <input
@@ -653,10 +672,12 @@ export default function AssessmentsAdmin({
                     </div>
                   </div>
 
-                  <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
+                  <div style={{ marginTop: 12, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                     <button type="button" className="solid" disabled={busy} onClick={() => void saveQuestionEditor()}>
                       {<><Bi name="bi-floppy" /> {t('ذخیره نهایی تغییرات سؤالات', 'Save all question changes')}</>}
                     </button>
+                    {notice && <span style={{ color: '#0f7a49', fontSize: 13, fontWeight: 700 }}>{notice}</span>}
+                    {err && <span style={{ color: '#b91c1c', fontSize: 13, fontWeight: 700 }}>{err}</span>}
                   </div>
                 </div>
               )}

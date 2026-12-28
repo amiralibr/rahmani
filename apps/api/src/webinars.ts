@@ -151,9 +151,11 @@ function signWebinarRoomUrl(
     'hangup',
   ];
 
+  const restrictedMedia = !isMod && (!allowMic || !allowCam || !allowChat);
   const hashParts = [
     `userInfo.displayName=${encodeURIComponent(JSON.stringify(displayName || (isMod ? 'Host' : 'Participant')))}`,
-    'config.prejoinPageEnabled=true',
+    `config.prejoinPageEnabled=${restrictedMedia ? 'false' : 'true'}`,
+    `config.prejoinConfig.enabled=${restrictedMedia ? 'false' : 'true'}`,
     'config.disableInviteFunctions=true',
     'config.hideAddRoomButton=true',
     `config.toolbarButtons=${encodeURIComponent(JSON.stringify(isMod ? hostToolbar : participantToolbar))}`,
@@ -199,6 +201,9 @@ function signWebinarRoomUrl(
     if (!allowCam) {
       hashParts.push('config.startVideoMuted=0');
     }
+    if (!allowMic && !allowCam) {
+      hashParts.push('config.disableInitialGUM=true', 'config.startSilent=false');
+    }
   }
 
   const hash = `#${hashParts.join('&')}`;
@@ -222,12 +227,16 @@ function signWebinarRoomUrl(
         name: displayName || (isMod ? 'Moderator' : 'Participant'),
         moderator: isMod,
         affiliation: isMod ? 'owner' : 'member',
+        allow_chat: isMod ? true : allowChat,
+        allow_mic: isMod ? true : allowMic,
+        allow_cam: isMod ? true : allowCam,
       },
       features: {
         recording: isMod,
         livestreaming: false,
         'screen-sharing': isMod,
         'file-upload': isMod,
+        chat: isMod ? true : allowChat,
       },
     },
   };

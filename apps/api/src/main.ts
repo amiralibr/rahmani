@@ -41,6 +41,7 @@ async function main(){
   app.use('/api/v1/journal/submissions',json({limit:'64kb'}));
   app.use('/api/v1/manager/cms',json({limit:'512kb'}));
   app.use('/api/v1/manager/featured-articles',json({limit:'4mb'}));
+  app.use('/api/v1/manager/assessments/tests',json({limit:'6mb'}));
   app.use('/api/v1/manager/assessments/tests/import',json({limit:'6mb'}));
  app.use('/api/v1/manager/assessments/tests/parse-html',json({limit:'6mb'}));
   app.use('/api/v1/assessments',json({limit:'64kb'}));

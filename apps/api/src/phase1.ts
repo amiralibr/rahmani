@@ -38,7 +38,7 @@ import {ReceptionGuard} from './reception';
 class AssignmentInput { @IsUUID() client_id!:string; @IsUUID() specialist_id!:string; }
 @Controller('api/v1/assignments') @UseGuards(ReceptionGuard) export class AssignmentsController {
  constructor(@Inject(DataSource) private db:DataSource){}
- @Get('specialists') specialists(){return this.db.query("SELECT id,username FROM staff_accounts WHERE active AND role='specialist' ORDER BY username")}
+ @Get('specialists') specialists(){return this.db.query("SELECT sa.id, sa.username, COALESCE((SELECT sp.full_name FROM specialist_applications sp WHERE sp.status='approved' AND sp.approved_staff_id=sa.id ORDER BY sp.updated_at DESC LIMIT 1), CASE WHEN sa.username='dr_rahmani' THEN 'دکتر ابوالفضل رحمانی بادی' ELSE sa.username END) AS full_name, sa.role FROM staff_accounts sa WHERE sa.active AND sa.role IN ('specialist','manager','super_admin') ORDER BY CASE WHEN sa.username='dr_rahmani' THEN 0 ELSE 1 END, sa.username")}
  @Get('clients') clients(){return this.db.query('SELECT c.id,c.username,a.specialist_id FROM client_accounts c LEFT JOIN client_assignments a ON a.client_id=c.id AND a.ended_at IS NULL ORDER BY c.username LIMIT 500')}
  @Get(':client') async current(@Param('client',ParseUUIDPipe) client:string){return this.db.query('SELECT id,client_id,specialist_id,assigned_by,assigned_at FROM client_assignments WHERE client_id=$1 AND ended_at IS NULL',[client]);}
  @Post() async assign(@Body() b:AssignmentInput,@Req() req:{staff:{id:string}}){
@@ -60,5 +60,5 @@ class HoursInput { @IsUUID() specialist_id!:string; @IsInt() @Min(0) @Max(6) wee
 @Controller('api/v1/availability/working-hours') @UseGuards(ReceptionGuard) export class WorkingHoursController {
  constructor(@Inject(DataSource) private db:DataSource){}
  @Get(':specialist') list(@Param('specialist',ParseUUIDPipe) id:string){return this.db.query('SELECT id,weekday,starts_local,ends_local,branch_id,active FROM specialist_working_hours WHERE specialist_id=$1 ORDER BY weekday,starts_local',[id]);}
- @Post() async add(@Body() b:HoursInput,@Req() req:{staff:{id:string}}){const [r]=await this.db.query(`INSERT INTO specialist_working_hours(id,specialist_id,weekday,starts_local,ends_local) SELECT gen_random_uuid(),$1,$2,$3::time,$4::time WHERE $4::time>$3::time AND EXISTS(SELECT 1 FROM staff_accounts WHERE id=$1 AND active AND role='specialist') RETURNING id,specialist_id,weekday,starts_local,ends_local`,[b.specialist_id,b.weekday,b.starts_local,b.ends_local]);if(!r)throw new BadRequestException();return r;}
+ @Post() async add(@Body() b:HoursInput,@Req() req:{staff:{id:string}}){const [r]=await this.db.query(`INSERT INTO specialist_working_hours(id,specialist_id,weekday,starts_local,ends_local) SELECT gen_random_uuid(),$1,$2,$3::time,$4::time WHERE $4::time>$3::time AND EXISTS(SELECT 1 FROM staff_accounts WHERE id=$1 AND active AND role IN ('specialist','manager','super_admin')) RETURNING id,specialist_id,weekday,starts_local,ends_local`,[b.specialist_id,b.weekday,b.starts_local,b.ends_local]);if(!r)throw new BadRequestException();return r;}
 }
