@@ -21,6 +21,42 @@ function fmtToman(irr: number, en: boolean) {
     : `${toman.toLocaleString('fa-IR')} تومان`;
 }
 
+function RadarChart({
+  now,
+  prev,
+  en,
+}: {
+  now: number[];
+  prev?: number[] | null;
+  en: boolean;
+}) {
+  const poly = (sc: number[]) =>
+    [[0, -1], [1, 0], [0, 1], [-1, 0]]
+      .map(([dx, dy], i) => `${(150 + dx * (Number(sc[i] ?? 0) * 0.9)).toFixed(1)},${(120 + dy * (Number(sc[i] ?? 0) * 0.9)).toFixed(1)}`)
+      .join(' ');
+  return (
+    <div style={{ margin: '6px 0 12px' }}>
+      <svg viewBox="0 0 300 240" style={{ width: '100%', maxWidth: 340, display: 'block', margin: '0 auto', direction: 'ltr' }} role="img" aria-label={en ? 'Radar chart' : 'نمودار راداری'}>
+        {[25, 50, 75, 100].map((g) => (
+          <polygon key={g} points={poly([g, g, g, g])} fill="none" stroke="#9ab" strokeWidth="0.7" />
+        ))}
+        <line x1="150" y1="30" x2="150" y2="210" stroke="#ccd8df" strokeWidth="0.7" />
+        <line x1="60" y1="120" x2="240" y2="120" stroke="#ccd8df" strokeWidth="0.7" />
+        {prev && <polygon points={poly(prev)} fill="none" stroke="#d9822b" strokeDasharray="4" strokeWidth="2" />}
+        <polygon points={poly(now)} fill="rgba(15,107,110,0.32)" stroke="#0f6b6e" strokeWidth="2.2" />
+        {[[150, 18], [268, 124], [150, 232], [32, 124]].map(([x, y], i) => (
+          <text key={i} x={x} y={y} textAnchor="middle" fontSize="12" fontWeight="700" fill="#0d3a5c">{i + 1}</text>
+        ))}
+      </svg>
+      {prev && (
+        <p style={{ textAlign: 'center', fontSize: 12, color: '#9a5400', margin: '2px 0 0' }}>
+          {en ? 'Dashed orange line: previous evaluation' : 'خط‌چین نارنجی: ارزیابی قبلی'}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function TrendChart({
   evaluations,
   domains,
@@ -116,7 +152,7 @@ export default function AcademicTracking({ en = false }: { en?: boolean }) {
   const [notice, setNotice] = useState('');
 
   // Evaluation answers (8 items, 1..5)
-  const [answers, setAnswers] = useState<number[]>(Array(8).fill(0));
+  const [answers, setAnswers] = useState<number[]>([]);
   // Specialist notes draft keyed by evaluation id
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
 
@@ -144,6 +180,7 @@ export default function AcademicTracking({ en = false }: { en?: boolean }) {
     try {
       const d = await apiFetch('/me', {}, tok);
       setMe(d);
+      if (Array.isArray(d?.items)) setAnswers((prev) => prev.length === d.items.length ? prev : Array(d.items.length).fill(0));
       if (d?.students) {
         const drafts: Record<string, string> = {};
         for (const s of d.students) {
@@ -269,14 +306,16 @@ export default function AcademicTracking({ en = false }: { en?: boolean }) {
     e.preventDefault();
     setErr('');
     setNotice('');
-    if (answers.some((x) => x < 1 || x > 5)) {
-      setErr(t('لطفاً به همه ۸ پرسش پاسخ دهید.', 'Please answer all 8 questions.'));
+    const totalQ = Array.isArray(me?.items) ? me.items.length : answers.length;
+    if (!totalQ || answers.length !== totalQ || answers.some((x) => x < 1 || x > 5)) {
+      const rem = answers.filter((x) => x < 1 || x > 5).length;
+      setErr(t(`لطفاً به همه ${totalQ} پرسش پاسخ دهید (${rem} پرسش باقی مانده است).`, `Please answer all ${totalQ} questions (${rem} remaining).`));
       return;
     }
     setBusy(true);
     try {
       await apiFetch('/evaluations', { method: 'POST', body: JSON.stringify({ answers }) });
-      setAnswers(Array(8).fill(0));
+      setAnswers(Array(totalQ).fill(0));
       setNotice(t('ارزیابی ماهانه شما ثبت و کارنامه کوتاه آماده شد.', 'Monthly evaluation saved and report card generated.'));
       await loadMe(token);
     } catch (ex: any) {
@@ -637,40 +676,54 @@ export default function AcademicTracking({ en = false }: { en?: boolean }) {
                 style={{ background: '#fff', border: '2px solid #0f6b6e', borderRadius: 14, padding: 20, marginBottom: 20 }}
               >
                 <h2 style={{ margin: '0 0 6px', color: '#0d3a5c', fontSize: 18 }}>{t('ارزیابی ماهانه این دوره (رایگان)', 'This Month’s Evaluation (Free)')}</h2>
-                <p style={{ margin: '0 0 14px', fontSize: 13.5, color: '#4a6274' }}>
-                  {t('بر اساس وضعیت یک ماه اخیر، به هر ۸ گویه صادقانه پاسخ دهید:', 'Answer all 8 statements honestly based on the past month:')}
+                <p style={{ margin: '0 0 14px', fontSize: 13.5, color: '#4a6274', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                  <span>{t(`بر اساس وضعیت یک ماه اخیر، به همه ${(me.items || []).length} گویه این دوره در ۴ حوزه پاسخ دهید:`, `Answer all ${(me.items || []).length} statements across 4 domains based on the past month:`)}</span>
+                  <strong style={{ color: '#0f6b6e' }}>
+                    {t('پاسخ‌داده‌شده:', 'Answered:')} {answers.filter((x) => x >= 1 && x <= 5).length} / {(me.items || []).length}
+                  </strong>
                 </p>
-                {(me.items as EvalItem[]).map((item, idx) => (
-                  <div key={idx} style={{ padding: '12px 0', borderBottom: '1px solid #e6eff3' }}>
-                    <div style={{ fontWeight: 600, marginBottom: 8, color: '#173042' }}>
-                      {idx + 1}. {en ? item.en : item.fa}
-                    </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                      {[1, 2, 3, 4, 5].map((v) => {
-                        const sel = answers[idx] === v;
-                        return (
-                          <button
-                            key={v}
-                            type="button"
-                            onClick={() => setAnswers((prev) => prev.map((x, i) => (i === idx ? v : x)))}
-                            style={{
-                              padding: '7px 14px',
-                              borderRadius: 99,
-                              border: sel ? '2px solid #0f6b6e' : '1px solid #c6dae2',
-                              background: sel ? '#0f6b6e' : '#f4f9fb',
-                              color: sel ? '#fff' : '#1b3545',
-                              fontWeight: sel ? 700 : 500,
-                              cursor: 'pointer',
-                              fontSize: 13,
-                            }}
-                          >
-                            {en ? LIKERT_EN[v - 1] : LIKERT_FA[v - 1]}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
+                {domains.map((dom, dIdx) => {
+                  const domItems = (me.items as EvalItem[]).map((it, idx) => ({ it, idx })).filter((x) => x.it.domainIndex === dIdx);
+                  if (!domItems.length) return null;
+                  return (
+                    <fieldset key={dom.key} style={{ border: '1px solid #cde0e8', borderRadius: 12, padding: '12px 16px', marginBottom: 14, background: '#fafdfe' }}>
+                      <legend style={{ padding: '0 10px', fontWeight: 800, color: dom.color, fontSize: 14.5 }}>
+                        {dIdx + 1}. {en ? dom.en : dom.fa} ({domItems.length} {t('پرسش', 'items')})
+                      </legend>
+                      {domItems.map(({ it, idx }) => (
+                        <div key={idx} style={{ padding: '10px 0', borderBottom: '1px solid #e6eff3' }}>
+                          <div style={{ fontWeight: 600, marginBottom: 8, color: '#173042', fontSize: 14 }}>
+                            {idx + 1}. {en ? it.en : it.fa}
+                          </div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                            {[1, 2, 3, 4, 5].map((v) => {
+                              const sel = answers[idx] === v;
+                              return (
+                                <button
+                                  key={v}
+                                  type="button"
+                                  onClick={() => setAnswers((prev) => prev.map((x, i) => (i === idx ? v : x)))}
+                                  style={{
+                                    padding: '6px 13px',
+                                    borderRadius: 99,
+                                    border: sel ? `2px solid ${dom.color}` : '1px solid #c6dae2',
+                                    background: sel ? dom.color : '#fff',
+                                    color: sel ? '#fff' : '#1b3545',
+                                    fontWeight: sel ? 700 : 500,
+                                    cursor: 'pointer',
+                                    fontSize: 12.5,
+                                  }}
+                                >
+                                  {en ? LIKERT_EN[v - 1] : LIKERT_FA[v - 1]}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </fieldset>
+                  );
+                })}
                 <div style={{ marginTop: 16 }}>
                   <button type="submit" className="solid" disabled={busy}>
                     {busy ? t('در حال ثبت…', 'Submitting…') : t('ثبت ارزیابی و مشاهده کارنامه فوری', 'Submit Evaluation & View Card')}
@@ -739,8 +792,11 @@ export default function AcademicTracking({ en = false }: { en?: boolean }) {
             {(!me.evaluations || !me.evaluations.length) && (
               <p style={{ color: '#526878' }}>{t('هنوز ارزیابی ثبت نشده است. فرم بالا را تکمیل کنید.', 'No evaluations yet.')}</p>
             )}
-            {(me.evaluations || []).map((ev: any) => {
+            {(me.evaluations || []).map((ev: any, evIdx: number) => {
               const sc: number[] = Array.isArray(ev.scores) ? ev.scores : [0, 0, 0, 0];
+              const prevEv = (me.evaluations || [])[evIdx + 1];
+              const prevSc: number[] | null = Array.isArray(prevEv?.scores) ? prevEv.scores : null;
+              const normSc: number[] | null = Array.isArray(ev.stage_norm) ? ev.stage_norm : null;
               const lowIdx = Number(ev.lowest_domain ?? 0);
               const lowDom = domains[lowIdx];
               return (
@@ -773,13 +829,28 @@ export default function AcademicTracking({ en = false }: { en?: boolean }) {
                     </span>
                   </div>
 
+                  <RadarChart now={sc} prev={prevSc} en={en} />
                   {domains.map((d, di) => {
                     const val = Number(sc[di] ?? 0);
+                    const delta = prevSc ? val - Number(prevSc[di] ?? 0) : null;
+                    const normVal = normSc ? Number(normSc[di] ?? 0) : null;
                     return (
                       <div key={d.key} style={{ marginBottom: 10 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 4 }}>
-                          <span>{en ? d.en : d.fa}</span>
-                          <strong style={{ color: d.color }}>{val} {t('از ۱۰۰', '/ 100')}</strong>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, fontSize: 13.5, marginBottom: 4 }}>
+                          <span>{di + 1}. {en ? d.en : d.fa}</span>
+                          <span>
+                            <strong style={{ color: d.color }}>{val} {t('از ۱۰۰', '/ 100')}</strong>
+                            {delta !== null && (
+                              <span style={{ marginInlineStart: 6, fontSize: 12.5, color: delta >= 0 ? '#116b3d' : '#b42318', fontWeight: 700 }}>
+                                ({t('تغییر:', 'Δ')} <bdi>{delta >= 0 ? `+${delta}` : delta}</bdi>)
+                              </span>
+                            )}
+                            {normVal !== null && (
+                              <span style={{ marginInlineStart: 6, fontSize: 12, color: '#456073' }}>
+                                | {t('میانگین همین دوره در سامانه:', 'Stage norm:')} {normVal}
+                              </span>
+                            )}
+                          </span>
                         </div>
                         <div style={{ height: 10, background: '#e7f0f4', borderRadius: 99, overflow: 'hidden' }}>
                           <div style={{ width: `${val}%`, height: '100%', background: d.color, borderRadius: 99 }} />

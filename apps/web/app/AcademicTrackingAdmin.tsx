@@ -10,6 +10,22 @@ type Props = {
   request: (path: string, opts?: RequestInit) => Promise<any>;
 };
 
+function MiniRadar({ scores }: { scores: number[] }) {
+  const poly = (sc: number[]) =>
+    [[0, -1], [1, 0], [0, 1], [-1, 0]]
+      .map(([dx, dy], i) => `${(150 + dx * (Number(sc[i] ?? 0) * 0.9)).toFixed(1)},${(120 + dy * (Number(sc[i] ?? 0) * 0.9)).toFixed(1)}`)
+      .join(' ');
+  return (
+    <svg viewBox="0 0 300 240" style={{ width: '100%', maxWidth: 240, display: 'block', margin: '0 auto', direction: 'ltr' }}>
+      {[25, 50, 75, 100].map((g) => <polygon key={g} points={poly([g, g, g, g])} fill="none" stroke="#9ab" strokeWidth="0.7" />)}
+      <polygon points={poly(scores)} fill="rgba(15,107,110,0.32)" stroke="#0f6b6e" strokeWidth="2.2" />
+      {[[150, 18], [268, 124], [150, 232], [32, 124]].map(([x, y], i) => (
+        <text key={i} x={x} y={y} textAnchor="middle" fontSize="12" fontWeight="700" fill="#0d3a5c">{i + 1}</text>
+      ))}
+    </svg>
+  );
+}
+
 export default function AcademicTrackingAdmin({ en, isManager, busy, run, request }: Props) {
   const t = (fa: string, eng: string) => (en ? eng : fa);
   const loc = en ? 'en-GB' : 'fa-IR-u-ca-persian-nu-arabext';
@@ -81,12 +97,12 @@ export default function AcademicTrackingAdmin({ en, isManager, busy, run, reques
   async function downloadCsv() {
     setError('');
     try {
-      const res = await request('/api/v1/manager/academic-tracking/export.csv');
+      const res = await request('/api/v1/manager/academic-tracking/export.xlsx');
       if (!res?.blob) throw new Error(t('خروجی اکسل آماده نشد.', 'CSV download failed.'));
       const url = URL.createObjectURL(res.blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = res.filename || 'saba-academic-tracking-report.csv';
+      a.download = res.filename || 'saba-academic-tracking-report.xlsx';
       document.body.append(a);
       a.click();
       a.remove();
@@ -178,7 +194,7 @@ export default function AcademicTrackingAdmin({ en, isManager, busy, run, reques
             {t('مشاهده صفحه عمومی رصد تحصیلی', 'Open Public Portal')}
           </a>
           <button type="button" className="outline" disabled={busy} onClick={() => void downloadCsv()}>
-            {t('خروجی اکسل (CSV)', 'Export Excel (CSV)')}
+            {t('خروجی اکسل (XLSX)', 'Export Excel (XLSX)')}
           </button>
           <button type="button" className="outline" onClick={() => window.print()}>
             {t('چاپ / PDF گزارش', 'Print / PDF')}
@@ -263,6 +279,30 @@ export default function AcademicTrackingAdmin({ en, isManager, busy, run, reques
                 <div style={{ fontSize: 13, marginBottom: 4 }}>{en ? d.en : d.fa}</div>
                 <strong style={{ fontSize: 20, color: d.color }}>{stats.domain_averages?.[i] ?? 0}</strong>
                 <small> / 100</small>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {Array.isArray(data?.stage_groups) && data.stage_groups.some((g: any) => g.student_count > 0) && (
+        <div className="desk-item">
+          <strong style={{ display: 'block', marginBottom: 6, color: '#0d3a5c' }}>
+            {t('ارزیابی گروهی به تفکیک دوره (آخرین کارنامه هر دانش‌آموز)', 'Group Evaluation by Stage (Latest per Student)')}
+          </strong>
+          <small style={{ color: '#4c6475', display: 'block', marginBottom: 10 }}>
+            {t('محورها: ۱. مهارت مطالعه · ۲. انگیزه و برنامه‌ریزی · ۳. آرامش و سلامت روان · ۴. محیط آموزشی و خانواده', 'Axes: 1. Study · 2. Motivation · 3. Calmness · 4. Environment')}
+          </small>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 12 }}>
+            {data.stage_groups.filter((g: any) => g.student_count > 0).map((g: any) => (
+              <div key={g.stage} style={{ background: '#f7fbfd', border: '1px solid #cde0e8', borderRadius: 12, padding: 12, textAlign: 'center' }}>
+                <strong style={{ color: '#0d3a5c', display: 'block', marginBottom: 4 }}>
+                  {en ? g.en : g.fa} ({g.student_count} {t('نفر', 'students')})
+                </strong>
+                <MiniRadar scores={g.averages || [0, 0, 0, 0]} />
+                <small style={{ color: '#3b5669' }}>
+                  {t('میانگین‌ها:', 'Avgs:')} {(g.averages || []).join(' | ')}
+                </small>
               </div>
             ))}
           </div>
