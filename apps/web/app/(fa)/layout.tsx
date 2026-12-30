@@ -24,7 +24,7 @@ const jsonLd=[
     sameAs:["https://t.me/moshaveranirandrrahmani","https://instagram.com/dr.rahmani.psychologist"],
     address:{
       "@type":"PostalAddress",
-      streetAddress:"خیابان اشرفی اصفهانی، خیابان ناطق نوری، خیابان امام رضا، کوچه امام حسین، پلاک ۱۵، واحد ۱۶",
+      streetAddress:"تهران، صادقیه، ابتدای جلال آل احمد، پلاک ۴۶۳، طبقه ششم",
       addressLocality:"تهران",
       postalCode:"1461646639",
       addressCountry:"IR"

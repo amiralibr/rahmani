@@ -1636,7 +1636,7 @@ function buildValidatedBilingualPayload(extracted: any, filename: string) {
     const calcMax = subQs.reduce((acc, q) => acc + (q.qType === 'number' ? Math.min(100, Number(q.maxVal || 100)) : Math.max(0, ...(q.options || []).map((o: any) => Number(o.value) || 0))), 0);
     const maxScore = Math.max(
       1,
-      Math.min(1000, sub.maxScore >= 1 && sub.maxScore <= 1000 ? sub.maxScore : calcMax || 10),
+      Math.min(10000, sub.maxScore >= 1 && sub.maxScore <= 10000 ? sub.maxScore : calcMax || 10),
     );
     let levels = (sub.levels || [])
       .filter((l: any) => l && Number.isFinite(Number(l.max)))
@@ -1648,7 +1648,7 @@ function buildValidatedBilingualPayload(extracted: any, filename: string) {
           label: labelFa,
           label_fa: labelFa,
           ...(labelEn ? { label_en: labelEn } : {}),
-          max: Math.max(0, Math.min(1000, Math.round(Number(l.max)))),
+          max: Math.max(0, Math.min(10000, Math.round(Number(l.max)))),
           color: cleanSafeText(l.color || (idx === 0 ? '#2f855a' : idx === 1 ? '#d69e2e' : '#c53030'), 24),
         };
       })
@@ -1768,13 +1768,15 @@ function buildValidatedBilingualPayload(extracted: any, filename: string) {
   if(html.length>6_000_000)throw new BadRequestException('حداکثر حجم مجاز فایل HTML برابر ۶ مگابایت است.');
 
   let extracted: any = null;
-  let extractor: 'local' | 'chromium' | 'ai' | 'hybrid' = 'local';
+  let extractor: 'local' | 'vm' | 'chromium' | 'ai' | 'hybrid' = 'local';
+  let estimatedCount = 0;
   try {
     const uRes = await extractAssessmentUniversally(html, filename, {
       chromiumRuntime, extractAssessmentLocallyFromHtml, enrichExtractedAssessmentWithLocalAi, callGeminiProxyJson, callOllamaJson,
     });
     extracted = uRes.extracted;
     extractor = uRes.extractor;
+    estimatedCount = uRes.estimatedCount || 0;
   } catch (err: any) {
     console.error('[parse-html] universal extraction failed:', err?.message || err);
     throw new BadRequestException(`ساختار سؤالات در این فایل HTML قابل تشخیص نبود (${String(err?.message || err).slice(0, 140)}).`);
@@ -1811,6 +1813,9 @@ function buildValidatedBilingualPayload(extracted: any, filename: string) {
    stats:{
     questions:(schema.questions||[]).length,
      numericQuestions:(schema.questions||[]).filter((q:any)=>q.qType==='number').length,
+     reverseQuestions:(schema.questions||[]).filter((q:any)=>q.reverse===true).length,
+     estimatedCount,
+     subscaleBreakdown:(schema.subscales||[]).map((s:any)=>({key:s.key,name:s.name_fa||s.name||s.key,count:(schema.questions||[]).filter((q:any)=>q.subscale===s.key).length})),
     subscales:(schema.subscales||[]).length,
     forms:(schema.forms||[]).length,
     recommendations:(schema.recommendations||[]).length,

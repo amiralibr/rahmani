@@ -105,6 +105,7 @@ export default function AssessmentsAdmin({
   const [impInstEn, setImpInstEn] = useState('');
   const [htmlBusy, setHtmlBusy] = useState(false);
   const [htmlInfo, setHtmlInfo] = useState('');
+  const [htmlAudit, setHtmlAudit] = useState<any>(null);
   const [htmlErr, setHtmlErr] = useState('');
   const [htmlFileName, setHtmlFileName] = useState('');
   const [impSlug, setImpSlug] = useState('');
@@ -245,6 +246,7 @@ export default function AssessmentsAdmin({
     setErr('');
     setNotice('');
     setHtmlInfo('');
+    setHtmlAudit(null);
     setHtmlErr('');
     setHtmlFileName(file.name);
     if (file.size > 5_800_000) {
@@ -269,9 +271,10 @@ export default function AssessmentsAdmin({
       setImpInstFa(res.instructions_fa || '');
       setImpInstEn(res.instructions_en || '');
       setRaw(JSON.stringify(res.schema_json, null, 2));
+      setHtmlAudit({ stats: res.stats || {}, sample: (res.schema_json?.questions || []).slice(0, 10) });
       setHtmlInfo(
         t(
-          `فایل HTML با موفقیت استخراج شد (${res.stats?.extractor === 'local' ? 'پارسر مستقیم' : res.stats?.extractor === 'chromium' ? 'مرورگر ایزوله' : res.stats?.extractor === 'hybrid' ? 'ترکیبی هوشمند' : 'هوش مصنوعی Gemini'}): ${res.stats?.questions || 0} سؤال در ${res.stats?.subscales || 0} خرده‌مقیاس${res.stats?.recommendations ? ` + ${res.stats.recommendations} بسته توصیه` : ''}${res.stats?.bilingual ? ' (دوزبانه FA+EN)' : ' (نسخه فارسی آماده ذخیره)'}. اکنون وضعیت را روی «منتشرشده» بگذارید و دکمه «اعتبارسنجی و ذخیره آزمون» را بزنید.`,
+          `فایل HTML با موفقیت استخراج شد (${res.stats?.extractor === 'local' ? 'پارسر مستقیم' : res.stats?.extractor === 'vm' ? 'موتور AST/VM عمیق' : res.stats?.extractor === 'chromium' ? 'مرورگر ایزوله (Wizard/DOM)' : res.stats?.extractor === 'hybrid' ? 'ترکیبی هوشمند' : 'هوش مصنوعی Gemini'}): ${res.stats?.questions || 0} سؤال در ${res.stats?.subscales || 0} خرده‌مقیاس${res.stats?.recommendations ? ` + ${res.stats.recommendations} بسته توصیه` : ''}${res.stats?.bilingual ? ' (دوزبانه FA+EN)' : ' (نسخه فارسی آماده ذخیره)'}. اکنون وضعیت را روی «منتشرشده» بگذارید و دکمه «اعتبارسنجی و ذخیره آزمون» را بزنید.`,
           `HTML extracted (${res.stats?.extractor || 'universal'}): ${res.stats?.questions || 0} questions across ${res.stats?.subscales || 0} subscales${res.stats?.bilingual ? ' (FA+EN)' : ''}. Set status to Published and click "Validate and save".`,
         ),
       );
