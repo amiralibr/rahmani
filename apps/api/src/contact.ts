@@ -27,7 +27,7 @@ import {AssessmentPayments1795046400039} from './assessment-payments';
 import {AssessmentAdminController,AssessmentEnhancements1795046400052} from './assessment-admin';
 import {AssessmentExportsController} from './assessment-exports';
 import {CmsSchema1795046400040,CmsSeed1795046400041,CmsPublicController,CmsManagerController} from './cms';
-import {SpecialistOnboarding1795046400042,SpecialistPublicController,SpecialistApplicationsManagerController} from './specialist-onboarding';
+import {SpecialistOnboarding1795046400042,SpecialistPublicController,SpecialistApplicationsManagerController,SpecialistOwnProfileController,SpecialistOwnProfileController} from './specialist-onboarding';
 import {ClientConsent1795046400043,ClientConsentsManagerController} from './client-consent';
 import {SupportAcademy1795046400045,SupportStaffGuard,SupportClientController,SupportStaffController,AcademyLessonManagerController,AcademyLessonsPublicController,AcademyCertificatesManagerController,AcademyCertificatesPublicController,ClientAcademyCertificatesController} from './support-academy';
 import {AcademyAssignments1795046400046,AcademyAssignmentsStaffController,AcademyAssignmentsClientController,AcademyTutorGuard} from './academy-assignments';

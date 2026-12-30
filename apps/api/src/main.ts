@@ -55,6 +55,7 @@ async function main(){
   app.use('/api/v1/reception',json({limit:'32kb'}));
   app.use('/api/v1/branches',json({limit:'16kb'}));
   app.use('/api/v1/manager/specialist-applications',json({limit:'32kb'}));
+  app.use('/api/v1/specialist/profile',json({limit:'32kb'}));
   app.use('/api/v1/specialist/assessments',json({limit:'32kb'}));
   app.use('/api/v1/clinical-assessments',json({limit:'32kb'}));
   app.use('/api/v1/crm',json({limit:'16kb'}));

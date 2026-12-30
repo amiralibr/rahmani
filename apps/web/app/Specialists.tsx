@@ -21,6 +21,7 @@ type Specialist = {
   branch_name_fa?: string;
   branch_name_en?: string;
   has_photo?: boolean;
+  updated_at?: string;
 };
 
 export default function Specialists({ en }: { en: boolean }) {
@@ -35,6 +36,7 @@ export default function Specialists({ en }: { en: boolean }) {
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
   const [fileNames, setFileNames] = useState<Record<string, string>>({});
+  const [photoPreview, setPhotoPreview] = useState('');
   const [agreement, setAgreement] = useState<{ version: string; sha256: string; title: string; intro: string; articles: Array<{ title: string; body: string }>; final_declaration: string } | null>(null);
   const [agreementAccepted, setAgreementAccepted] = useState(false);
   const [phoneInput, setPhoneInput] = useState('');
@@ -169,6 +171,7 @@ export default function Specialists({ en }: { en: boolean }) {
       ['degree', values.get('degree') as File | null],
       ['license', values.get('license') as File | null],
       ['specialty_cert', values.get('specialty_cert') as File | null],
+      ['photo', values.get('photo') as File | null],
     ];
     const selected = docs.filter((pair): pair is [string, File] => Boolean(pair[1] && pair[1].size > 0));
     upload.append('doc_types', JSON.stringify(selected.map(([kind]) => kind)));
@@ -201,6 +204,7 @@ export default function Specialists({ en }: { en: boolean }) {
       }
       form.reset();
       setFileNames({});
+      if (photoPreview) { URL.revokeObjectURL(photoPreview); setPhotoPreview(''); }
       setAgreementAccepted(false);
       setPhoneInput('');
       setOtpSent(false);
@@ -319,9 +323,10 @@ export default function Specialists({ en }: { en: boolean }) {
                     <div className="sp-pro-card-top">
                       {item.has_photo ? (
                         <img
-                          src={`/api/v1/specialists/public/${item.id}/photo`}
+                          src={`/api/v1/specialists/public/${item.id}/photo?v=${encodeURIComponent(item.updated_at || '')}`}
                           alt={item.full_name}
                           className="sp-pro-avatar"
+                          style={{ objectFit: 'cover', objectPosition: 'center 20%' }}
                         />
                       ) : (
                         <div className="sp-pro-avatar sp-pro-initials" aria-hidden="true">
@@ -482,6 +487,44 @@ export default function Specialists({ en }: { en: boolean }) {
               </div>
 
               <div className="sp-docs-block">
+                                <div style={{ marginBottom: 16, padding: '14px 16px', borderRadius: 12, border: '1px dashed #6da4bd', background: '#f5fafd', display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+                  {photoPreview ? (
+                    <img src={photoPreview} alt="" style={{ width: 84, height: 84, borderRadius: '50%', objectFit: 'cover', objectPosition: 'center 20%', border: '2px solid #0f6b6e', flexShrink: 0 }} />
+                  ) : (
+                    <div style={{ width: 84, height: 84, borderRadius: '50%', background: '#e3eff5', color: '#395a6e', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, textAlign: 'center', padding: 6, flexShrink: 0 }}>
+                      {t('تصویر رسمی', 'Portrait')}
+                    </div>
+                  )}
+                  <label className="sp-doc-field" style={{ flex: 1, minWidth: 230, margin: 0 }}>
+                    <span>{t('تصویر رسمی پرسنلی متخصص (برای نمایش در پروفایل و صفحه معرفی — JPG/PNG/WebP)', 'Official Specialist Portrait Photo (for public profile — JPG/PNG/WebP)')}</span>
+                    <input
+                      type="file"
+                      name="photo"
+                      accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                      onChange={(ev) => {
+                        const input = ev.currentTarget;
+                        const file = input.files?.[0];
+                        if (photoPreview) URL.revokeObjectURL(photoPreview);
+                        if (file && file.size > 5 * 1024 * 1024) {
+                          input.value = '';
+                          setPhotoPreview('');
+                          setFileNames((prev) => ({ ...prev, photo: '' }));
+                          setError(t('حجم تصویر رسمی باید حداکثر ۵ مگابایت باشد.', 'Portrait photo must be 5 MB or smaller.'));
+                          return;
+                        }
+                        setError('');
+                        if (file) {
+                          setPhotoPreview(URL.createObjectURL(file));
+                          setFileNames((prev) => ({ ...prev, photo: `${file.name} (${(file.size / (1024 * 1024)).toFixed(1)} MB)` }));
+                        } else {
+                          setPhotoPreview('');
+                          setFileNames((prev) => ({ ...prev, photo: '' }));
+                        }
+                      }}
+                    />
+                    <small role="status">{fileNames.photo || t('اختیاری · پس‌زمینه ساده، حداکثر ۵ مگابایت (بعداً از پنل متخصص هم قابل تغییر است)', 'Optional · max 5 MB (can also be updated later from specialist panel)')}</small>
+                  </label>
+                </div>
                 <h3>{t('بارگذاری مدارک', 'Upload documents')}</h3>
                 <div className="sp-docs-grid">
                   {docInputs.map(([name, label, required]) => (

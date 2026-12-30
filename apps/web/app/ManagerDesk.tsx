@@ -191,10 +191,16 @@ function SpecialistProfileEditor({item,en,busy,run,request,onSaved}:{item:any;en
    </div>
    <button className="solid" disabled={busy}>{t('ذخیرهٔ پروفایل عمومی','Save public profile')}</button>
   </form>
-  <form onSubmit={e=>{e.preventDefault();const inp=e.currentTarget.elements.namedItem('photo') as HTMLInputElement|null;const file=inp?.files?.[0];if(!file)return;const up=new FormData();up.append('photo',file,file.name);void run(async()=>{await request(`/api/v1/manager/specialist-applications/${item.id}/photo`,{method:'POST',body:up});await onSaved()})}} encType="multipart/form-data">
-   <label>{t('بارگذاری تصویر پرتره متخصص (JPEG/PNG/WebP تا ۵ مگابایت)','Upload specialist portrait (JPEG/PNG/WebP up to 5 MB)')}<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required/></label>
-   <button className="outline" disabled={busy}>{item.has_photo?t('تغییر تصویر پرتره','Replace portrait'):t('بارگذاری پرتره','Upload portrait')}</button>
-  </form>
+  <div style={{display:'flex',alignItems:'center',gap:14,flexWrap:'wrap',marginTop:10,padding:10,borderRadius:10,background:'#f5fafc',border:'1px solid #cde0e8'}}>
+   {item.has_photo?<img src={`/api/v1/manager/specialist-applications/${item.id}/photo?v=${encodeURIComponent(item.updated_at||'')}`} alt={item.full_name} style={{width:76,height:76,borderRadius:'50%',objectFit:'cover',objectPosition:'center 20%',border:'2px solid #0f6b6e'}}/>:<div style={{width:76,height:76,borderRadius:'50%',background:'#e2eef4',color:'#3b5c70',display:'flex',alignItems:'center',justifyContent:'center',fontSize:11,textAlign:'center',padding:4}}>{t('بدون تصویر رسمی','No portrait')}</div>}
+   <form style={{flex:1,minWidth:220}} onSubmit={e=>{e.preventDefault();const fEl=e.currentTarget;const inp=fEl.elements.namedItem('photo') as HTMLInputElement|null;const file=inp?.files?.[0];if(!file)return;const up=new FormData();up.append('photo',file,file.name);void run(async()=>{await request(`/api/v1/manager/specialist-applications/${item.id}/photo`,{method:'POST',body:up});fEl.reset();await onSaved()})}} encType="multipart/form-data">
+    <label>{t('تصویر رسمی پرسنلی متخصص (JPEG/PNG/WebP تا ۵ مگابایت)','Official specialist portrait (JPEG/PNG/WebP up to 5 MB)')}<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required/></label>
+    <div className="actions">
+     <button className="solid" disabled={busy}>{item.has_photo?t('تغییر تصویر رسمی','Replace portrait'):t('بارگذاری تصویر رسمی','Upload portrait')}</button>
+     {item.has_photo&&<button type="button" className="outline" disabled={busy} onClick={()=>{if(window.confirm(t('تصویر رسمی این متخصص حذف شود؟','Remove this specialist portrait?')))void run(async()=>{await request(`/api/v1/manager/specialist-applications/${item.id}/photo`,{method:'DELETE'});await onSaved()})}}>{t('حذف تصویر','Remove photo')}</button>}
+    </div>
+   </form>
+  </div>
  </details>;
 }
 
@@ -232,6 +238,7 @@ function SpecialistApplicationsAdmin({en,role,busy,run,request}:{en:boolean;role
    <p>{item.bio_en}</p>
    <p>{t('شماره پروانه','Licence number')}: <bdi>{item.license_number}</bdi></p>
    {item.agreement_accepted_at?<div style={{margin:'8px 0',padding:'8px 12px',borderRadius:8,background:'#edf8f2',border:'1px solid #b5dfc8',fontSize:13,color:'#125434'}}><strong>{t('پذیرش قانونی توافق‌نامه همکاری مستقل ✓','Independent Collaboration Agreement Accepted ✓')}</strong><div>{t('نسخه: ','Version: ')}<bdi>{item.agreement_version}</bdi> · {t('زمان پذیرش: ','Accepted at: ')}{new Date(item.agreement_accepted_at).toLocaleString(en?'en-GB':'fa-IR-u-ca-persian-nu-arabext',{timeZone:'Asia/Tehran',dateStyle:'medium',timeStyle:'short'})}{item.agreement_phone_e164?<> · {t('موبایل احرازشده با پیامک: ','SMS-verified mobile: ')}<bdi>{item.agreement_phone_e164}</bdi></>:null}{item.agreement_ip?<> · IP: <bdi>{item.agreement_ip}</bdi></>:null}</div>{item.agreement_hash&&<small dir="ltr" style={{opacity:0.8}}>SHA-256: {String(item.agreement_hash).slice(0,24)}…</small>}</div>:<p style={{color:'#9a3412',fontSize:13}}>{t('سابقه پذیرش توافق‌نامه جدید برای این درخواست ثبت نشده است (درخواست قدیمی).','Legacy application without new electronic agreement record.')}</p>}
+   {item.status!=='approved'&&item.has_photo&&<div style={{display:'flex',alignItems:'center',gap:10,margin:'8px 0'}}><img src={`/api/v1/manager/specialist-applications/${item.id}/photo?v=${encodeURIComponent(item.updated_at||'')}`} alt={item.full_name} style={{width:60,height:60,borderRadius:'50%',objectFit:'cover',objectPosition:'center 20%',border:'2px solid #0f6b6e'}}/><small>{t('تصویر رسمی بارگذاری‌شده توسط متقاضی','Official portrait uploaded by applicant')}</small></div>}
    <h4>{t('مدارک','Documents')}</h4>
    {(item.documents||[]).map((doc:any)=><div key={doc.id} className="actions"><span>{doc.doc_type} · {doc.original_name} · {Number(doc.size_bytes).toLocaleString(en?'en':'fa')} B</span><button type="button" className="outline" disabled={!elevated||busy} title={!elevated?t('فقط مدیر ارشد مجاز است','Only super_admin may download'):''} onClick={()=>void download(item.id,doc)}>{t('دانلود امن','Secure download')}</button></div>)}
    {item.status==='approved'&&<SpecialistProfileEditor item={item} en={en} busy={busy} run={run} request={request} onSaved={load}/>}
