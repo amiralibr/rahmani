@@ -49,6 +49,8 @@ async function main(){
   app.use('/api/v1/staff/academy',json({limit:'64kb'}));
   app.use('/api/v1/client/academy',json({limit:'64kb'}));
   app.use('/api/v1/manager/academy',json({limit:'64kb'}));
+  app.use('/api/v1/academy-hub',json({limit:'64kb'}));
+  app.use('/api/v1/manager/academy-hub',json({limit:'256kb'}));
   app.use('/api/v1/support/threads',json({limit:'32kb'}));
   app.use('/api/v1/staff/support/threads',json({limit:'32kb'}));
   app.use('/api/v1/feedback',json({limit:'16kb'}));

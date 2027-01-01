@@ -17,7 +17,7 @@ export function navItems(en:boolean){
     {key:'home' as NavKey,href:base,label:en?'Home':'صفحه اصلی'},
     {key:'services' as NavKey,href:base+'services/',label:en?'Services':'خدمات'},
     {key:'specialists' as NavKey,href:base+'specialists/',label:en?'Team':'متخصصان'},
-    {key:'academy' as NavKey,href:base+'academy/',label:en?'Academy':'آکادمی'},
+    {key:'academy' as NavKey,href:base+'academy/',label:en?'Academy':'آکادمی آموزش'},
     {key:'webinars' as NavKey,href:base+'webinars/',label:en?'Webinars':'وبینارها'},
     {key:'journal' as NavKey,href:base+'journal/',label:en?'Journal':'مجله'},
     {key:'assessments' as NavKey,href:base+'assessments/',label:en?'Tests':'آزمون‌ها'},

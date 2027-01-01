@@ -8,6 +8,7 @@ import {useState, useEffect, type ReactNode} from 'react';
 import AssessmentsAdmin from './AssessmentsAdmin';import {SupportQueue,AcademyManager} from './SupportAcademyDesk';
 import FinanceAdvancedDesk from './FinanceAdvancedDesk';
 import {AcademyAssignmentsStaff} from './AcademyAssignmentsDesk';
+import AcademyHubAdmin from './AcademyHubAdmin';
 import {AcademyEnhancedStaff} from './AcademyFullDesk';
 import ClinicalAssessmentsDesk from './ClinicalAssessmentsDesk';
 import {PublishCohort} from './Cohorts';
@@ -459,6 +460,7 @@ export default function ManagerDesk({en,role,refundApprover,busy,run,request,ope
   </div>
 
   <div className="sp-section-stack" hidden={!show('academy')} style={show('academy')?undefined:{display:"none"}}>
+   <AcademyHubAdmin en={en} request={request} run={run} busy={busy}/>
    <PublishCohort en={en} request={request} run={run} busy={busy} managerMode={true}/>
    <AcademyManager en={en} request={request} busy={busy}/>
    <AcademyAssignmentsStaff en={en} busy={busy} run={run} request={request}/>
