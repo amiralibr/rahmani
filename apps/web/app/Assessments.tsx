@@ -981,7 +981,10 @@ export default function Assessments({ en = false }: { en?: boolean }) {
 
   const open = async (x: Test, presetGroup?: any, presetPaymentId?: string) => {
     setMessage('');
-    const r = await fetch('/api/v1/assessments/' + x.slug, { cache: 'no-store' });
+    const qs = new URLSearchParams();
+    if (presetGroup?.access_code) qs.set('groupCode', String(presetGroup.access_code));
+    if (presetPaymentId) qs.set('paymentId', String(presetPaymentId));
+    const r = await fetch('/api/v1/assessments/' + x.slug + (qs.toString() ? '?' + qs.toString() : ''), { credentials: 'include', cache: 'no-store' });
     if (!r.ok) {
       setMessage(t('بارگذاری آزمون ممکن نشد.', 'Could not load assessment.'));
       return;
@@ -1021,7 +1024,7 @@ export default function Assessments({ en = false }: { en?: boolean }) {
       const r = await fetch('/api/v1/assessments/' + item.slug + '/checkout', { method: 'POST', credentials: 'include' });
       const data = await r.json().catch(() => ({}));
       if (r.status === 401) {
-        setMessage(t('برای پرداخت آنلاین، ابتدا از منوی بالای سایت وارد «حساب کاربری» خود شوید و سپس همین صفحه را باز کنید.', 'Please sign in to your Client Account first to pay online.'));
+        setMessage(t('ابتدا باید ثبت‌نام و پرداخت را انجام دهید تا آزمون برای شما فعال شود. برای پرداخت آنلاین، روی دکمهٔ «ورود / ثبت‌نام در حساب کاربری» کلیک کنید و سپس پرداخت را انجام دهید.', 'Please sign in or register first, then complete payment to unlock this assessment.'));
         return;
       }
       if (!r.ok) {
@@ -1033,7 +1036,7 @@ export default function Assessments({ en = false }: { en?: boolean }) {
         return;
       }
       if (data.payment_id) {
-        setPaymentId(data.payment_id);
+        await open(item, group || undefined, data.payment_id);
         setMessage(t('پرداخت تأیید شد. اکنون می‌توانید آزمون را تکمیل و ثبت کنید.', 'Payment verified. You can now submit the assessment.'));
       }
     } catch {
@@ -1154,11 +1157,11 @@ export default function Assessments({ en = false }: { en?: boolean }) {
       });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) {
-        setMessage(
-          Array.isArray(data.message)
-            ? data.message.join(' · ')
-            : data.message || t('ثبت پاسخ‌ها ناموفق بود. لطفاً دوباره تلاش کنید.', 'Submission failed. Please try again.')
-        );
+        const rawErr = Array.isArray(data.message) ? data.message.join(' · ') : String(data.message || '');
+        const faErr = !en && /payment|unauthorized|forbidden|verified personal/i.test(rawErr)
+          ? 'ابتدا باید ثبت‌نام و پرداخت را انجام دهید تا آزمون برای شما فعال شود.'
+          : rawErr;
+        setMessage(faErr || t('ثبت پاسخ‌ها ناموفق بود. لطفاً دوباره تلاش کنید.', 'Submission failed. Please try again.'));
         return;
       }
       setSubmissionId(data.id || null);
@@ -1368,25 +1371,57 @@ export default function Assessments({ en = false }: { en?: boolean }) {
               />
             ) : (
               <>
-              {item.is_paid && !group?.is_paid_by_org && !paymentId && (
-                <div className="saba-guide-banner" style={{ borderInlineStartColor: '#C8860A', background: '#fffaf0' }}>
-                  <strong><Bi name="bi-credit-card" /> {t('آزمون غیررایگان — پرداخت آنلاین از طریق زرین‌پال', 'Paid Assessment — Online Payment')}</strong>
-                  <p>
+              {(item.is_paid && !group?.is_paid_by_org && !paymentId) ? (
+                <div className="saba-guide-banner" style={{ borderInlineStartColor: '#C8860A', background: '#fffaf0', padding: '18px 20px' }}>
+                  <strong style={{ fontSize: 16, display: 'block', marginBottom: 8 }}>
+                    <Bi name="bi-lock-fill" /> {t('آزمون تخصصی غیررایگان — ابتدا ثبت‌نام و پرداخت انجام دهید', 'Paid Assessment — Register & Pay to Unlock')}
+                  </strong>
+                  <p style={{ margin: '0 0 10px', lineHeight: 1.9 }}>
                     {t(
-                      `هزینه این آزمون ${Number(item.price_irr || 0).toLocaleString('fa-IR')} ریال (${Math.round(Number(item.price_irr || 0) / 10).toLocaleString('fa-IR')} تومان) است. برای ثبت و دریافت گزارش PDF، ابتدا پرداخت آنلاین را تکمیل کنید یا از صفحه قبل با کد گروهی وارد شوید.`,
-                      `This assessment costs ${Number(item.price_irr || 0).toLocaleString()} IRR. Complete online payment first or join via a group access code.`
+                      `هزینه این آزمون ${Math.round(Number(item.price_irr || 0) / 10).toLocaleString('fa-IR')} تومان (${Number(item.price_irr || 0).toLocaleString('fa-IR')} ریال) است. ابتدا باید ثبت‌نام و پرداخت را انجام دهید تا سؤالات آزمون برای شما فعال شود.`,
+                      `This assessment costs ${Number(item.price_irr || 0).toLocaleString()} IRR. Please sign in and complete online payment first to unlock the questions.`
                     )}
                   </p>
-                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
+                  {message && (
+                    <div role="alert" style={{ margin: '10px 0 12px', padding: '10px 14px', borderRadius: 10, background: '#fdecec', border: '1px solid #f0b6b6', color: '#9f1d1d', fontWeight: 700, fontSize: 14, lineHeight: 1.8 }}>
+                      {message}
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
                     <button type="button" className="solid" disabled={paying} onClick={startCheckout}>
                       {paying ? t('در حال انتقال به درگاه زرین‌پال…', 'Redirecting to payment gateway…') : t('پرداخت آنلاین و فعال‌سازی آزمون', 'Pay online & unlock assessment')}
                     </button>
                     <a className="outline" href={(en ? '/en' : '') + '/account/'}>
-                      {t('ورود به حساب کاربری', 'Client login')}
+                      {t('ورود / ثبت‌نام در حساب کاربری', 'Sign in / Register')}
                     </a>
                   </div>
+                  <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px dashed #e2cfa4', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <span style={{ fontSize: 13, color: '#5c4920' }}>{t('کد گروهی یا سازمانی دارید؟', 'Have an organization/group code?')}</span>
+                    <input
+                      value={code}
+                      onChange={(e) => setCode(e.target.value)}
+                      placeholder={t('کد گروهی را وارد کنید', 'Enter group code')}
+                      style={{ maxWidth: 200, padding: '6px 10px', borderRadius: 8, border: '1px solid #cbb687', background: '#fff' }}
+                    />
+                    <button
+                      type="button"
+                      className="outline"
+                      onClick={async () => {
+                        const clean = toLatinDigits(code).trim();
+                        if (!clean) { setMessage(t('کد گروهی را وارد کنید.', 'Enter a group code.')); return; }
+                        setMessage('');
+                        const gr = await fetch('/api/v1/assessments/groups/lookup?code=' + encodeURIComponent(clean), { cache: 'no-store' });
+                        if (!gr.ok) { setMessage(t('کد گروهی واردشده معتبر یا فعال نیست.', 'Group code is invalid or inactive.')); return; }
+                        const gd = await gr.json();
+                        await open(item, gd);
+                      }}
+                    >
+                      {t('فعال‌سازی با کد گروهی', 'Unlock with code')}
+                    </button>
+                  </div>
                 </div>
-              )}
+              ) : (
+              <>
               {item.is_paid && paymentId && (
                 <div className="saba-guide-banner" style={{ borderInlineStartColor: '#27A96C', background: '#eefaf3' }}>
                   <strong><Bi name="bi-check-circle-fill" /> {t('پرداخت شما تأیید شده است', 'Payment verified')}</strong>
@@ -1733,6 +1768,8 @@ export default function Assessments({ en = false }: { en?: boolean }) {
                   </>
                 )}
               </form>
+              </>
+              )}
               </>
             )}
           </>

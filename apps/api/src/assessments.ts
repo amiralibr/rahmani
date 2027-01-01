@@ -61,7 +61,30 @@ export function scoreBadSaba(schema:any,form:string,age:string,answers:any){cons
  @Get('groups/:id/export.xlsx') async excel(@Param('id') id:string,@Res() res:Response){throw new ServiceUnavailableException('Use /api/v1/manager/assessments/groups/:groupId/export.xlsx');}
  @Get('groups/:id/export.pdf') async pdf(@Param('id') id:string,@Res() res:Response){throw new ServiceUnavailableException('Use /api/v1/manager/assessments/groups/:groupId/export.pdf');}
  @Get(':slug/my-payment') async myPayment(@Param('slug') slug:string,@Headers('cookie') cookie?:string){const clientId=await this.client(cookie);if(!clientId)return {payment_id:null};const [row]=await this.db.query("SELECT b.payment_id FROM psych_test_payment_bindings b JOIN psych_tests t ON t.id=b.test_id WHERE t.slug=$1 AND b.client_id=$2 AND b.status='verified' AND b.consumed_submission IS NULL ORDER BY b.verified_at DESC LIMIT 1",[slug,clientId]);return {payment_id:row?.payment_id||null};}
- @Get(':slug') async get(@Param('slug') slug:string){const [x]=await this.db.query("SELECT id,slug,title_fa,title_en,description_fa,description_en,version_label,instructions_fa,instructions_en,is_paid,price_irr,course_slug,schema_json FROM psych_tests WHERE slug=$1 AND status='published'",[slug]);if(!x)throw new NotFoundException();return x;}
+ @Get(':slug') async get(@Param('slug') slug:string,@Query('groupCode') groupCode?:string,@Query('paymentId') paymentId?:string,@Headers('cookie') cookie?:string,@Headers('authorization') auth?:string){
+  const [x]=await this.db.query("SELECT id,slug,title_fa,title_en,description_fa,description_en,version_label,instructions_fa,instructions_en,is_paid,price_irr,course_slug,schema_json FROM psych_tests WHERE slug=$1 AND status='published'",[slug]);
+  if(!x)throw new NotFoundException();
+  if(!x.is_paid)return {...x,locked:false};
+  let unlocked=Boolean(await this.staff(auth));
+  if(!unlocked&&groupCode){
+   const norm=String(groupCode).replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-1776)).replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-1632)).trim().replace(/\s+/g,'-');
+   const [g]=await this.db.query("SELECT id FROM psych_test_groups WHERE LOWER(TRIM(access_code))=LOWER($1) AND test_id=$2 AND is_active AND is_paid_by_org=true AND (expires_at IS NULL OR expires_at>now()) LIMIT 1",[norm,x.id]);
+   if(g)unlocked=true;
+  }
+  if(!unlocked){
+   const cid=await this.client(cookie);
+   if(cid){
+    const [b]=paymentId&&/^[0-9a-f-]{36}$/i.test(paymentId)
+     ?await this.db.query("SELECT payment_id FROM psych_test_payment_bindings WHERE payment_id=$1 AND client_id=$2 AND test_id=$3 AND status='verified' AND consumed_submission IS NULL LIMIT 1",[paymentId,cid,x.id])
+     :await this.db.query("SELECT payment_id FROM psych_test_payment_bindings WHERE client_id=$1 AND test_id=$2 AND status='verified' AND consumed_submission IS NULL LIMIT 1",[cid,x.id]);
+    if(b)unlocked=true;
+   }
+  }
+  if(unlocked)return {...x,locked:false};
+  const sc=x.schema_json||{};
+  const qCount=Array.isArray(sc.questions)?sc.questions.length:0;
+  return {...x,locked:true,question_count:qCount,schema_json:{...sc,questions:[]}};
+ }
  @Post(':slug/checkout') async checkout(@Param('slug') slug:string,@Headers('cookie') cookie?:string){const clientId=await this.client(cookie);if(!clientId)throw new UnauthorizedException();const mock=process.env.RAHMANI_TEST_MODE==='1';return startAssessmentPayment(this.db,clientId,slug,async(amount,paymentId)=>{if(mock)return {authority:'MOCK-'+paymentId};if(!paymentEnabled())throw new ServiceUnavailableException('Payment gateway unavailable');const origin=process.env.PUBLIC_ORIGIN!;const data=await gateway('request',{amount,currency:'IRR',description:'Aramesh Badsaba Institute psychological assessment',callback_url:origin+'/api/v1/assessments/payment-return'});if(data.code!==100||typeof data.authority!=='string'||!/^A[A-Za-z0-9]{35}$/.test(data.authority))throw new ServiceUnavailableException('Gateway rejected assessment checkout');return {authority:data.authority,url:startPay+data.authority};},mock);}
  @Post(':slug/submit') async submit(@Param('slug') slug:string,@Body() b:any,@Headers('cookie') cookie?:string){
   const clientId=await this.client(cookie);

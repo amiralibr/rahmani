@@ -173,3 +173,24 @@ figcaption small{display:block}
 .hero-figure .arch{background:linear-gradient(160deg,#ffffff,#eaf2f7)!important}
 .hero-figure .arch .institute-avatar{background:transparent!important}
 .hero-figure .arch .institute-logo{filter:drop-shadow(0 6px 18px rgba(6,40,60,.16))}
+
+/* ── Landscape mobile & tablet header anti-overlap fix ─────────────── */
+@media(max-width:1180px){
+  .bar{gap:10px}
+  .bar>.brand{flex:1 1 0%;min-width:0;overflow:hidden}
+  .bar>.brand>span{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .bar>.brand small{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .bar-actions{flex:0 0 auto;flex-wrap:nowrap;gap:6px}
+}
+@media(max-width:960px) and (max-height:540px){
+  header{position:relative}
+  .bar{padding-block:6px;min-height:48px;gap:8px}
+  .bar>.brand .institute-logo.compact{height:34px}
+  .bar>.brand>span{font-size:14px;line-height:1.25}
+  .bar>.brand small{display:none}
+  .bar-actions .phone-number{display:none}
+  .bar-actions .phone-label{display:inline}
+  .bar-actions .phone-link,.bar-actions .lang,.bar-actions .portal-link,.bar-actions .solid.small,.bar-actions .nav-drawer>summary{
+    padding:5px 8px;font-size:12px;min-height:34px;white-space:nowrap
+  }
+}

@@ -6,7 +6,7 @@ import {
 import type { Response } from 'express';
 import { DataSource } from 'typeorm';
 import { createHash, randomBytes, randomInt, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
-import { deflateRawSync } from 'node:zlib';
+import {Controller,Get,Inject,NotFoundException,Param,ParseUUIDPipe,Res,UseGuards} from '@nestjs/common';import {DataSource} from 'typeorm';import type {Response} from 'express';import ExcelJS from 'exceljs';import {chromiumRuntime} from './chromium-loader';import {chromium as playwright} from 'playwright-core';import {readFile} from 'node:fs/promises';import {resolve} from 'node:path';import {ManagerGuard} from './panels';
 import { gateway, paymentEnabled, startPay } from './payments';
 import { ManagerGuard, SpecialistGuard } from './panels';
 
@@ -124,65 +124,28 @@ function csvSafeCell(v: unknown): string {
   return `"${s.replace(/"/g, '""')}"`;
 }
 
-// Pure-Node OpenXML RTL .xlsx generator (zero external dependencies)
-const CRC_TBL = (() => {
-  const t = new Uint32Array(256);
-  for (let i = 0; i < 256; i++) {
-    let c = i;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    t[i] = c >>> 0;
+async function buildRtlXlsx(rows: Array<Array<string | number>>): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'Aramesh Badsaba Institute';
+  wb.created = new Date();
+  const ws = wb.addWorksheet('گزارش رصد تحصیلی', {
+    views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }],
+  });
+  for (let i = 0; i < rows.length; i++) {
+    const r = ws.addRow(rows[i]);
+    if (i === 0) {
+      r.font = { bold: true, size: 11, color: { argb: 'FFFFFFFF' } };
+      r.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F6B6E' } };
+      r.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      r.height = 26;
+    } else {
+      r.alignment = { horizontal: 'right', vertical: 'middle', wrapText: true };
+    }
   }
-  return t;
-})();
-function crc32(buf: Buffer): number {
-  let c = 0xffffffff;
-  for (let i = 0; i < buf.length; i++) c = CRC_TBL[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-}
-function buildZip(entries: Array<{ name: string; data: Buffer }>): Buffer {
-  const locals: Buffer[] = [], centrals: Buffer[] = [];
-  let offset = 0;
-  for (const e of entries) {
-    const nameBuf = Buffer.from(e.name, 'utf8');
-    const comp = deflateRawSync(e.data);
-    const crc = crc32(e.data);
-    const lh = Buffer.alloc(30 + nameBuf.length);
-    lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(0, 6); lh.writeUInt16LE(8, 8);
-    lh.writeUInt16LE(0, 10); lh.writeUInt16LE(0, 12); lh.writeUInt32LE(crc, 14);
-    lh.writeUInt32LE(comp.length, 18); lh.writeUInt32LE(e.data.length, 22);
-    lh.writeUInt16LE(nameBuf.length, 26); lh.writeUInt16LE(0, 28); nameBuf.copy(lh, 30);
-    locals.push(lh, comp);
-
-    const ch = Buffer.alloc(46 + nameBuf.length);
-    ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(20, 4); ch.writeUInt16LE(20, 6); ch.writeUInt16LE(0, 8);
-    ch.writeUInt16LE(8, 10); ch.writeUInt16LE(0, 12); ch.writeUInt16LE(0, 14); ch.writeUInt32LE(crc, 16);
-    ch.writeUInt32LE(comp.length, 20); ch.writeUInt32LE(e.data.length, 24);
-    ch.writeUInt16LE(nameBuf.length, 28); ch.writeUInt16LE(0, 30); ch.writeUInt16LE(0, 32);
-    ch.writeUInt16LE(0, 34); ch.writeUInt16LE(0, 36); ch.writeUInt32LE(0, 38); ch.writeUInt32LE(offset, 42);
-    nameBuf.copy(ch, 46);
-    centrals.push(ch);
-    offset += lh.length + comp.length;
-  }
-  const cdBuf = Buffer.concat(centrals);
-  const eocd = Buffer.alloc(22);
-  eocd.writeUInt32LE(0x06054b50, 0); eocd.writeUInt16LE(0, 4); eocd.writeUInt16LE(0, 6);
-  eocd.writeUInt16LE(entries.length, 8); eocd.writeUInt16LE(entries.length, 10);
-  eocd.writeUInt32LE(cdBuf.length, 12); eocd.writeUInt32LE(offset, 16); eocd.writeUInt16LE(0, 20);
-  return Buffer.concat([...locals, cdBuf, eocd]);
-}
-function buildRtlXlsx(rows: Array<Array<string | number>>): Buffer {
-  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
-  const body = rows.map((row) => '<row>' + row.map((v) => typeof v === 'number' && Number.isFinite(v) ? `<c><v>${v}</v></c>` : `<c t="inlineStr"><is><t>${esc(String(v ?? ''))}</t></is></c>`).join('') + '</row>').join('');
-  const h = '<?xml version="1.0" encoding="UTF-8"?>';
-  const m = 'http://schemas.openxmlformats.org/';
-  const rel = (t: string, to: string) => `${h}<Relationships xmlns="${m}package/2006/relationships"><Relationship Id="rId1" Type="${m}officeDocument/2006/relationships/${t}" Target="${to}"/></Relationships>`;
-  return buildZip([
-    { name: '[Content_Types].xml', data: Buffer.from(`${h}<Types xmlns="${m}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`, 'utf8') },
-    { name: '_rels/.rels', data: Buffer.from(rel('officeDocument', 'xl/workbook.xml'), 'utf8') },
-    { name: 'xl/_rels/workbook.xml.rels', data: Buffer.from(rel('worksheet', 'worksheets/sheet1.xml'), 'utf8') },
-    { name: 'xl/workbook.xml', data: Buffer.from(`${h}<workbook xmlns="${m}spreadsheetml/2006/main" xmlns:r="${m}officeDocument/2006/relationships"><sheets><sheet name="report" sheetId="1" r:id="rId1"/></sheets></workbook>`, 'utf8') },
-    { name: 'xl/worksheets/sheet1.xml', data: Buffer.from(`${h}<worksheet xmlns="${m}spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0" rightToLeft="1"/></sheetViews><sheetData>${body}</sheetData></worksheet>`, 'utf8') },
-  ]);
+  const widths = [15, 22, 15, 24, 24, 15, 14, 18, 18, 20, 36];
+  widths.forEach((w, idx) => { ws.getColumn(idx + 1).width = w; });
+  const out = await wb.xlsx.writeBuffer();
+  return Buffer.from(out as ArrayBuffer);
 }
 
 async function getRbaSettings(db: DataSource) {
@@ -659,7 +622,7 @@ export class AcademicTrackingManagerController {
   @Get('export.xlsx')
   async exportXlsx(@Res() res: Response) {
     const headers = ['کد دانش‌آموز', 'نام دانش‌آموز', 'موبایل', 'دوره', 'متخصص', 'تاریخ ارزیابی', ...RBA_DOMAINS.map((d) => d.fa), 'تحلیل متخصص'];
-    const buf = buildRtlXlsx([headers, ...(await this.fetchExportRows())]);
+    const buf = await buildRtlXlsx([headers, ...(await this.fetchExportRows())]);
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', 'attachment; filename="saba-academic-tracking-report.xlsx"');
     res.setHeader('Cache-Control', 'private, no-store');
